@@ -334,8 +334,8 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
 
       {/* Official TC Letterhead Modal Preview */}
       {selectedTcForView && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative text-foreground max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-card border border-border rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative text-foreground max-h-[90vh] overflow-y-auto printable-document">
             {/* Certificate Header */}
             <div className="text-center pb-4 border-b border-border space-y-1">
               <div className="flex items-center justify-center gap-2 text-primary font-bold text-lg">
@@ -454,7 +454,7 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
             </div>
 
             {/* Modal Buttons */}
-            <div className="mt-6 flex gap-2 justify-end pt-3 border-t border-border">
+            <div className="mt-6 flex gap-2 justify-end pt-3 border-t border-border no-print">
               <button
                 onClick={() => window.print()}
                 className="px-3 py-2 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-lg text-xs font-semibold flex items-center gap-1.5"

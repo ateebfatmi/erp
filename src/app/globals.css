@@ -48,3 +48,75 @@ body {
   color: var(--foreground);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
+
+/* ========================================================
+   HIGH-FIDELITY INSTITUTIONAL PRINT & LETTERHEAD ENGINE
+   ======================================================== */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm 10mm 10mm 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10.5pt !important;
+    line-height: 1.35 !important;
+  }
+
+  /* Suppress application shells, navbars, sidebars, buttons */
+  nav,
+  aside,
+  header,
+  footer,
+  .no-print,
+  button,
+  [role="button"],
+  .fixed.inset-0.bg-slate-900\/50,
+  .fixed.inset-0.bg-slate-900\/60,
+  .fixed.inset-0.bg-slate-900\/40 {
+    display: none !important;
+  }
+
+  /* Reset shell overflow so multi-page documents print seamlessly */
+  html,
+  body,
+  main,
+  div {
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  /* Target canvas container to fill A4 sheet cleanly */
+  .printable-document,
+  .print-canvas {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    page-break-inside: avoid;
+  }
+
+  /* Retain high-contrast borders and badge fills */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Page break controls */
+  .page-break-before {
+    page-break-before: always !important;
+  }
+
+  .page-break-after {
+    page-break-after: always !important;
+  }
+
+  .avoid-break {
+    page-break-inside: avoid !important;
+  }
+}
+

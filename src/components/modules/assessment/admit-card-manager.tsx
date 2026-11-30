@@ -76,7 +76,7 @@ export function AdmitCardManager({
 
       {/* Blocking Notice if Shortage or Fee Dues */}
       {!releaseStatus.canDownload && (
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-xs text-rose-900 flex items-start gap-3 shadow-xs">
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-xs text-rose-900 flex items-start gap-3 shadow-xs print:hidden">
           <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <span className="font-bold text-sm block">Hall Ticket Withheld</span>
@@ -86,7 +86,7 @@ export function AdmitCardManager({
       )}
 
       {/* Official CBSE Printable Admit Card Letterhead */}
-      <Card className="bg-white border-2 border-slate-900 shadow-lg rounded-xl print:shadow-none print:border-none">
+      <Card className="bg-white border-2 border-slate-900 shadow-lg rounded-xl print:shadow-none print:border-none printable-document">
         <CardContent className="p-8 space-y-6">
           {/* Header */}
           <div className="border-b-2 border-slate-900 pb-4 text-center space-y-1 relative">

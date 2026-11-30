@@ -16,6 +16,7 @@ import {
   TrendingUp,
   FileText,
   Star,
+  Printer,
 } from 'lucide-react';
 import {
   StudentReportSummary,
@@ -52,7 +53,7 @@ export function CbseReportCardView({ role = 'student' }: Props) {
   const indicativePct = (parseFloat(cgpa) * 9.5).toFixed(1);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 printable-document">
       {/* Profile Header */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start gap-4">
@@ -75,7 +76,15 @@ export function CbseReportCardView({ role = 'student' }: Props) {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 no-print">
+          <Button
+            onClick={() => window.print()}
+            variant="outline"
+            className="text-xs h-9 gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            <Printer className="h-4 w-4" />
+            <span>Print Report Card</span>
+          </Button>
           <a href="/api/documents/report-card/aarav" target="_blank" rel="noreferrer">
             <Button className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-9 gap-2 shadow-xs cursor-pointer">
               <Download className="h-4 w-4" />
