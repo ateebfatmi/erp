@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import {
   CreditCard,
   Download,
+  Printer,
   Calendar,
   Building2,
   Receipt,
@@ -215,27 +216,38 @@ export function TeacherPayrollManager() {
             <Card className="border-slate-200 shadow-xs">
               <CardContent className="p-4">
                 <p className="text-xs text-slate-500 font-medium">Official Salary Slip</p>
-                <div className="mt-2">
+                <div className="mt-2 flex items-center gap-2">
                   <a
                     href="/api/documents/salary-slip/emp-01"
                     target="_blank"
                     rel="noopener noreferrer"
+                    className="flex-1"
                   >
                     <Button
                       size="sm"
-                      className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs flex items-center justify-center gap-1.5"
+                      className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      Download PDF Slip
+                      PDF Slip
                     </Button>
                   </a>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => window.print()}
+                    className="text-xs flex items-center gap-1 cursor-pointer"
+                    title="Print A4 Payslip"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                  </Button>
                 </div>
               </CardContent>
             </Card>
           </div>
 
           {/* Detailed Printable Stamped Slip Frame */}
-          <Card className="border-slate-300 shadow-md bg-white overflow-hidden">
+          <Card className="border-slate-300 shadow-md bg-white overflow-hidden printable-document">
             <div className="bg-slate-900 text-white px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold tracking-tight">
@@ -342,7 +354,7 @@ export function TeacherPayrollManager() {
                   <div className="divide-y divide-slate-100 text-xs">
                     <div className="p-3 flex justify-between">
                       <div>
-                        <span className="text-slate-700 block">Employees' Provident Fund (EPF)</span>
+                        <span className="text-slate-700 block">Employees&apos; Provident Fund (EPF)</span>
                         <span className="text-[10px] text-slate-400">12% on (Basic + DA) per EPFO</span>
                       </div>
                       <span className="font-mono font-medium text-slate-900">

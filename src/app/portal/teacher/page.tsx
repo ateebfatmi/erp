@@ -2,7 +2,19 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { CalendarCheck, BookOpen, FileText, Calendar, Clock, ArrowRight, UserCheck } from 'lucide-react';
+import {
+  CalendarCheck,
+  BookOpen,
+  FileText,
+  Calendar,
+  Clock,
+  ArrowRight,
+  Sparkles,
+  Fingerprint,
+  CreditCard,
+  Award,
+  Briefcase,
+} from 'lucide-react';
 import Link from 'next/link';
 
 export default function TeacherDashboardPage() {
@@ -134,14 +146,44 @@ export default function TeacherDashboardPage() {
               <CardTitle className="text-sm font-semibold">Faculty Quick Shortcuts</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
+              <Link href="/portal/teacher/my-attendance" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2 cursor-pointer">
+                  <Fingerprint className="h-4 w-4 text-emerald-600" /> My Biometric Clock-In
+                </Button>
+              </Link>
               <Link href="/portal/teacher/marks" className="block">
-                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
-                  <BookOpen className="h-4 w-4 text-indigo-600" /> Enter Term Marks & Grades
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2 cursor-pointer">
+                  <BookOpen className="h-4 w-4 text-indigo-600" /> Enter Term Marks &amp; Grades
                 </Button>
               </Link>
               <Link href="/portal/teacher/homework" className="block">
-                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
-                  <FileText className="h-4 w-4 text-blue-600" /> Create Homework Task
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2 cursor-pointer">
+                  <FileText className="h-4 w-4 text-blue-600" /> Homework &amp; Submissions
+                </Button>
+              </Link>
+              <Link href="/portal/teacher/lesson-plans" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2 cursor-pointer">
+                  <Sparkles className="h-4 w-4 text-amber-600" /> NEP 2020 Lesson Plans
+                </Button>
+              </Link>
+              <Link href="/portal/teacher/question-bank" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2 cursor-pointer">
+                  <Award className="h-4 w-4 text-purple-600" /> CBSE Question Bank
+                </Button>
+              </Link>
+              <Link href="/portal/teacher/leave" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2 cursor-pointer">
+                  <Briefcase className="h-4 w-4 text-rose-600" /> Apply Faculty Leave
+                </Button>
+              </Link>
+              <Link href="/portal/teacher/payroll" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2 cursor-pointer">
+                  <CreditCard className="h-4 w-4 text-teal-600" /> My Payslips &amp; Form-16
+                </Button>
+              </Link>
+              <Link href="/portal/teacher/timetable" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2 cursor-pointer">
+                  <Calendar className="h-4 w-4 text-slate-600" /> Weekly Timetable
                 </Button>
               </Link>
             </CardContent>
