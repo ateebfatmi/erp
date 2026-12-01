@@ -106,7 +106,7 @@ export function TeacherTimetableView() {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs no-print">
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Briefcase className="h-5 w-5 text-indigo-600" />
@@ -130,7 +130,7 @@ export function TeacherTimetableView() {
       </div>
 
       {/* KPI Workload Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 no-print">
         <Card className="border-slate-200 shadow-xs">
           <CardContent className="p-4 flex items-center gap-3">
             <div className="p-2.5 bg-blue-50 text-blue-600 rounded-lg">
@@ -185,7 +185,7 @@ export function TeacherTimetableView() {
       </div>
 
       {/* Weekday Switcher */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-print">
         {Object.keys(TEACHER_SCHEDULE).map((day) => (
           <button
             key={day}
@@ -202,7 +202,7 @@ export function TeacherTimetableView() {
       </div>
 
       {/* Day Schedule Card */}
-      <Card className="border-slate-200 shadow-xs">
+      <Card className="border-slate-200 shadow-xs printable-document">
         <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
           <div>
             <CardTitle className="text-sm font-semibold text-slate-900">

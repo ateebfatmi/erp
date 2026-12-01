@@ -108,7 +108,7 @@ export function StudentTimetableView() {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs no-print">
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Calendar className="h-5 w-5 text-indigo-600" />
@@ -132,7 +132,7 @@ export function StudentTimetableView() {
       </div>
 
       {/* Day Selector Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-print">
         {Object.keys(SCHEDULE_DATA).map((day) => (
           <button
             key={day}
@@ -150,7 +150,7 @@ export function StudentTimetableView() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Cols: Period Timeline for Selected Day */}
-        <div className="lg:col-span-2 space-y-3">
+        <div className="lg:col-span-2 space-y-3 printable-document">
           <Card className="border-slate-200 shadow-xs">
             <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
               <div>
