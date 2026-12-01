@@ -1,15 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Clock,
   CheckCircle2,
-  AlertTriangle,
-  Award,
-  BookOpen,
   ArrowRight,
   ArrowLeft,
   RotateCcw,
@@ -25,9 +22,20 @@ export function CbtExamRunner() {
   const [exam] = useState(SAMPLE_CBSE_EXAM);
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const answersRef = useRef<Record<string, string>>(answers);
   const [timeLeft, setTimeLeft] = useState(15 * 60); // 15 mins
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [result, setResult] = useState<CbtEvaluationResult | null>(null);
+
+  const handleSubmit = useCallback(() => {
+    const res = evaluateCbtSubmission(exam, answersRef.current);
+    setResult(res);
+    setIsSubmitted(true);
+  }, [exam]);
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
 
   // Timer countdown
   useEffect(() => {
@@ -43,7 +51,7 @@ export function CbtExamRunner() {
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, [isSubmitted, timeLeft]);
+  }, [isSubmitted, timeLeft, handleSubmit]);
 
   const formatTimer = (secs: number) => {
     const mins = Math.floor(secs / 60);
@@ -60,13 +68,8 @@ export function CbtExamRunner() {
     }));
   };
 
-  const handleSubmit = () => {
-    const res = evaluateCbtSubmission(exam, answers);
-    setResult(res);
-    setIsSubmitted(true);
-  };
-
   const handleRetake = () => {
+    answersRef.current = {};
     setAnswers({});
     setCurrentQIndex(0);
     setTimeLeft(15 * 60);

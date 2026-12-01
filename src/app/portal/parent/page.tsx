@@ -4,16 +4,27 @@ import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Users, CreditCard, CalendarCheck, BookOpen, Clock, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
+import { CreditCard, CalendarCheck, BookOpen, Clock, AlertCircle, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { formatCurrency } from '@/lib/utils';
+import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 
-export default async function ParentDashboardPage() {
+export default async function ParentDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ childId?: string }>;
+}) {
   const auth = await getVerifiedAuthContext();
+  const resolved = await searchParams;
   const enrollments = await repository.getEnrollments(auth.tenantId);
-  const child = enrollments[0]; // Aarav Mehta
+  const child =
+    enrollments.find((e) => e.id === resolved.childId) || enrollments[0];
+  const childrenOptions = enrollments.slice(0, 4).map((e) => ({
+    enrollmentId: e.id,
+    label: `${e.student?.full_name || 'Ward'} (${e.class_name || 'Class'} ${e.section_name || ''})`,
+  }));
   const feeAllocations = child ? await repository.getFeeAllocations(auth.tenantId, child.id) : [];
-  const unpaidDues = feeAllocations.filter((a) => a.status === 'unpaid');
+  const unpaidDues = feeAllocations.filter((a) => a.status === 'unpaid' || a.status === 'partially_paid');
   const totalDue = unpaidDues.reduce((acc, a) => acc + (a.due_amount - a.discount_amount - a.paid_amount), 0);
 
   return (
@@ -32,12 +43,11 @@ export default async function ParentDashboardPage() {
           </p>
         </div>
 
-        {/* Child Switcher Pill */}
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-xs py-1.5 px-3 font-semibold bg-slate-50 text-slate-800">
-            Switch Child: Aarav Mehta (10A)
-          </Badge>
-        </div>
+        {/* Child Switcher */}
+        <ParentChildSwitcher
+          childrenOptions={childrenOptions}
+          selectedChildId={child?.id || ''}
+        />
       </div>
 
       {/* KPI Cards */}
@@ -124,7 +134,7 @@ export default async function ParentDashboardPage() {
             <CardHeader className="p-4 border-b border-slate-200">
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
                 <Clock className="h-4 w-4 text-blue-600" />
-                Today Timetable Schedule for Aarav
+                Today Timetable Schedule for {child?.student?.full_name?.split(' ')[0] || 'Ward'}
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
