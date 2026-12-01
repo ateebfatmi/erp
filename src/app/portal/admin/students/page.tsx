@@ -1,11 +1,12 @@
 import React from 'react';
+import Link from 'next/link';
 import { repository } from '@/lib/database/repository';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Users, UserPlus, Search, Download, FileText, CheckCircle2, CreditCard, FileCheck, Award } from 'lucide-react';
+import { UserPlus, Search, Download, CheckCircle2, CreditCard, FileCheck, Award, FileSpreadsheet, X } from 'lucide-react';
 import { createStudentAction } from '@/modules/students/actions';
 import { formatDate } from '@/lib/utils';
 import { BulkImportModal } from '@/components/modules/students/bulk-import-modal';
@@ -35,23 +36,54 @@ export default async function StudentsPage({
           <Card>
             <CardHeader className="p-4 border-b border-slate-200">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="relative flex-1">
-                  <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Search by name, admission no, or roll no..."
-                    defaultValue={resolvedParams.search || ''}
-                    className="w-full pl-9 pr-4 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </div>
+                <form method="GET" action="/portal/admin/students" className="flex flex-wrap items-center gap-2 flex-1">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      name="search"
+                      placeholder="Search by name or admission no..."
+                      defaultValue={resolvedParams.search || ''}
+                      className="w-full pl-9 pr-4 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+                  <select
+                    name="classId"
+                    defaultValue={resolvedParams.classId || ''}
+                    className="h-8 px-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800"
+                  >
+                    <option value="">All Classes</option>
+                    {classes.map((cls) => (
+                      <option key={cls.id} value={cls.id}>
+                        {cls.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Button type="submit" size="sm" variant="secondary" className="h-8 text-xs cursor-pointer">
+                    Filter
+                  </Button>
+                  {(resolvedParams.search || resolvedParams.classId) && (
+                    <Link
+                      href="/portal/admin/students"
+                      className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 px-2 py-1"
+                    >
+                      <X className="h-3.5 w-3.5" /> Clear
+                    </Link>
+                  )}
+                </form>
                 <div className="flex items-center gap-2">
                   <BulkImportModal
                     classId={classes[0]?.id || 'class-10'}
                     sectionId={sections[0]?.id || 'sec-10-a'}
                     campusId={campuses[0]?.id || 'campus-vk-01'}
                   />
+                  <Link href="/portal/admin/imports">
+                    <Button variant="outline" size="sm" className="gap-1.5 text-xs text-blue-700 border-blue-200 bg-blue-50/40 hover:bg-blue-50 cursor-pointer">
+                      <FileSpreadsheet className="h-3.5 w-3.5" /> Excel Studio
+                    </Button>
+                  </Link>
                   <a href="/api/imports/template" download>
-                    <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+                    <Button variant="outline" size="sm" className="gap-1.5 text-xs cursor-pointer">
                       <Download className="h-3.5 w-3.5" /> Template
                     </Button>
                   </a>
@@ -73,7 +105,14 @@ export default async function StudentsPage({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {enrollments.map((enr) => (
+                    {enrollments.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-10 text-center text-xs text-slate-500">
+                          No students matched your current search or class filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      enrollments.map((enr) => (
                       <tr key={enr.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="py-3 px-3 font-mono font-medium text-blue-600">
                           {enr.student?.admission_number}
@@ -118,7 +157,8 @@ export default async function StudentsPage({
                           </div>
                         </td>
                       </tr>
-                    ))}
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
