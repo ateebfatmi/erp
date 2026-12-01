@@ -409,7 +409,7 @@ export function computeCounselingCellMetrics(
   );
 
   let highReadinessCount = 0;
-  const examFrequency: Record<EntranceExamCode, number> = {} as any;
+  const examFrequency = {} as Record<EntranceExamCode, number>;
 
   students.forEach((s) => {
     s.targetExams.forEach((e) => {

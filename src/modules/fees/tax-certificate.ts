@@ -87,11 +87,11 @@ export function convertNumberToIndianWords(num: number): string {
     return res;
   }
 
-  let crore = Math.floor(num / 10000000);
+  const crore = Math.floor(num / 10000000);
   let remainder = num % 10000000;
-  let lakh = Math.floor(remainder / 100000);
+  const lakh = Math.floor(remainder / 100000);
   remainder = remainder % 100000;
-  let thousand = Math.floor(remainder / 1000);
+  const thousand = Math.floor(remainder / 1000);
   remainder = remainder % 1000;
 
   const parts: string[] = [];

@@ -13,11 +13,13 @@ export interface StudentImportRow {
   guardian_phone?: string;
 }
 
+export type RawImportRow = Record<string, unknown>;
+
 export interface ImportValidationResult {
   validRows: StudentImportRow[];
   invalidRows: Array<{
     row: number;
-    data: any;
+    data: RawImportRow;
     errors: string[];
   }>;
   totalParsed: number;
@@ -26,7 +28,7 @@ export interface ImportValidationResult {
 /**
  * Validates parsed CSV rows against required schema and duplicate rules
  */
-export function validateStudentRows(rows: any[]): ImportValidationResult {
+export function validateStudentRows(rows: RawImportRow[]): ImportValidationResult {
   const validRows: StudentImportRow[] = [];
   const invalidRows: ImportValidationResult['invalidRows'] = [];
   const seenAdmissionNumbers = new Set<string>();
@@ -35,15 +37,17 @@ export function validateStudentRows(rows: any[]): ImportValidationResult {
     const rowNum = idx + 2; // considering header as row 1
     const errors: string[] = [];
 
-    const fullName = r.full_name || r['Full Name'] || r.fullName || '';
-    const admNo = r.admission_number || r['Admission Number'] || r.admissionNumber || '';
-    const dob = r.dob || r['Date of Birth'] || r['DOB'] || '2012-01-01';
-    let gender = (r.gender || r['Gender'] || 'male').toLowerCase();
-    if (!['male', 'female', 'other'].includes(gender)) gender = 'other';
+    const fullName = String(r.full_name ?? r['Full Name'] ?? r.fullName ?? '');
+    const admNo = String(r.admission_number ?? r['Admission Number'] ?? r.admissionNumber ?? '');
+    const dob = String(r.dob ?? r['Date of Birth'] ?? r['DOB'] ?? '2012-01-01');
+    const rawGender = String(r.gender ?? r['Gender'] ?? 'male').toLowerCase();
+    const gender: StudentImportRow['gender'] =
+      rawGender === 'male' || rawGender === 'female' ? rawGender : 'other';
 
-    const className = r.class_name || r['Class'] || r.class || 'Class 10';
-    const sectionName = r.section_name || r['Section'] || r.section || 'A';
-    const rollNo = r.roll_number || r['Roll Number'] || r.rollNo || '';
+    const className = String(r.class_name ?? r['Class'] ?? r.class ?? 'Class 10');
+    const sectionName = String(r.section_name ?? r['Section'] ?? r.section ?? 'A');
+    const rawRoll = r.roll_number ?? r['Roll Number'] ?? r.rollNo ?? '';
+    const rollNo = typeof rawRoll === 'number' ? rawRoll : String(rawRoll);
 
     if (!fullName.trim()) errors.push('Full name is required');
     if (!admNo.trim()) errors.push('Admission number is required');
@@ -57,7 +61,7 @@ export function validateStudentRows(rows: any[]): ImportValidationResult {
         full_name: fullName.trim(),
         admission_number: admNo.trim(),
         dob: dob.trim(),
-        gender: gender as any,
+        gender,
         class_name: className.trim(),
         section_name: sectionName.trim(),
         roll_number: rollNo,
@@ -76,7 +80,7 @@ export function validateStudentRows(rows: any[]): ImportValidationResult {
  * Parses raw CSV string
  */
 export function parseStudentCsv(csvContent: string): ImportValidationResult {
-  const parsed = Papa.parse(csvContent, {
+  const parsed = Papa.parse<RawImportRow>(csvContent, {
     header: true,
     skipEmptyLines: true,
   });

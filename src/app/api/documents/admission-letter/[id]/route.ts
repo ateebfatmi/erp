@@ -2,7 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { generateAdmissionOfferLetterPdf } from '@/modules/documents/pdf-generator';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
 
-const APPLICANTS: Record<string, any> = {
+interface ApplicantRecord {
+  name: string;
+  targetClass: string;
+  parentName: string;
+  parentAddress: string;
+  totalFee: number;
+}
+
+const APPLICANTS: Record<string, ApplicantRecord> = {
   'lead-01': {
     name: 'Vihaan Malhotra',
     targetClass: 'Class 9',
