@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -93,8 +94,8 @@ export function TeacherCpdManager({
       setCertNo('');
       setNotification('CPD training log submitted successfully! Awaiting principal endorsement.');
       setTimeout(() => setNotification(null), 4000);
-    } catch (err: any) {
-      alert(err.message || 'Failed to submit training record');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to submit training record');
     }
   };
 

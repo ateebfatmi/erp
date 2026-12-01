@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import {
   Award,
   Download,
@@ -142,7 +143,7 @@ export function StudentParentCertificateDesk({
   const handleCreateRequest = (e: React.FormEvent) => {
     e.preventDefault();
     if (!reqPurpose.trim()) {
-      alert('Please specify the purpose for the certificate.');
+      toast.error('Please specify the purpose for the certificate.');
       return;
     }
 
@@ -336,8 +337,12 @@ export function StudentParentCertificateDesk({
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => alert(`Tracking update: Application ${req.requestRef} is currently with Administrative Registrar Office.`)}
-                        className="text-xs h-8 text-slate-700"
+                        onClick={() =>
+                          toast.info(
+                            `Tracking update: Application ${req.requestRef} (${req.status}) is with the Administrative Registrar Office.`
+                          )
+                        }
+                        className="text-xs h-8 text-slate-700 cursor-pointer"
                       >
                         Check Status
                       </Button>

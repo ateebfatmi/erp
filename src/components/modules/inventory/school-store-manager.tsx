@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import {
   StoreItem,
   StoreOrder,
@@ -87,7 +88,7 @@ export function SchoolStoreManager({
       const existing = prev[item.id] || { quantity: 0 };
       const newQty = existing.quantity + 1;
       if (newQty > item.availableStock) {
-        alert(`Cannot add more than available stock (${item.availableStock} in stock)`);
+        toast.warning(`Cannot add more than available stock (${item.availableStock} in stock)`);
         return prev;
       }
       return {
@@ -142,8 +143,8 @@ export function SchoolStoreManager({
       setOrders([result.order, ...orders]);
       setCart({});
       setShowOrderSuccessModal(result.order);
-    } catch (err: any) {
-      alert(err.message || 'Error creating reservation');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error creating reservation');
     }
   };
 

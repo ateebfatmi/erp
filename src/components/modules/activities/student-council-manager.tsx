@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -71,8 +72,8 @@ export function StudentCouncilManager({
       setBallots((prev) => [newBallot, ...prev]);
       setNotification(`Your vote for ${candidate.name} (${POST_TITLES[candidate.post]}) has been securely recorded!`);
       setTimeout(() => setNotification(null), 4000);
-    } catch (err: any) {
-      alert(err.message || 'Voting error');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Voting error');
     }
   };
 

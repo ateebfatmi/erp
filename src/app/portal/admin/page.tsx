@@ -16,6 +16,11 @@ import {
   Receipt,
   CheckCircle2,
   BellRing,
+  FileSpreadsheet,
+  Smartphone,
+  ShieldCheck,
+  Award,
+  Calendar,
 } from 'lucide-react';
 import Link from 'next/link';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -250,22 +255,46 @@ export default async function AdminDashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
+              <Link href="/portal/admin/approvals" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start gap-2 text-xs">
+                  <CheckCircle2 className="h-4 w-4 text-amber-600" />
+                  Executive Approvals Inbox (4 Pending)
+                </Button>
+              </Link>
               <Link href="/portal/admin/attendance" className="block">
                 <Button variant="outline" size="sm" className="w-full justify-start gap-2 text-xs">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                  <CalendarCheck className="h-4 w-4 text-emerald-600" />
                   Mark Daily Section Attendance
                 </Button>
               </Link>
-              <Link href="/portal/admin/exams" className="block">
+              <Link href="/portal/admin/front-office" className="block">
                 <Button variant="outline" size="sm" className="w-full justify-start gap-2 text-xs">
-                  <ArrowUpRight className="h-4 w-4 text-blue-600" />
-                  Gradebook & Term Marks
+                  <ShieldCheck className="h-4 w-4 text-blue-600" />
+                  Front Office &amp; Visitor Gate Passes
                 </Button>
               </Link>
-              <Link href="/portal/admin/timetable" className="block">
+              <Link href="/portal/admin/imports" className="block">
                 <Button variant="outline" size="sm" className="w-full justify-start gap-2 text-xs">
-                  <CalendarCheck className="h-4 w-4 text-indigo-600" />
-                  View Weekly Timetable Grid
+                  <FileSpreadsheet className="h-4 w-4 text-indigo-600" />
+                  Excel Bulk Migration Studio
+                </Button>
+              </Link>
+              <Link href="/portal/admin/communication/dispatch" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start gap-2 text-xs">
+                  <Smartphone className="h-4 w-4 text-purple-600" />
+                  Automated SMS &amp; WhatsApp Gateway
+                </Button>
+              </Link>
+              <Link href="/portal/admin/certificates" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start gap-2 text-xs">
+                  <Award className="h-4 w-4 text-rose-600" />
+                  Certificate Studio &amp; Templates
+                </Button>
+              </Link>
+              <Link href="/portal/admin/holidays" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start gap-2 text-xs">
+                  <Calendar className="h-4 w-4 text-teal-600" />
+                  Holiday Gazette &amp; 220-Day Tracker
                 </Button>
               </Link>
             </CardContent>

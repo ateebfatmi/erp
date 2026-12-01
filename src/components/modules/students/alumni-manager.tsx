@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -335,8 +336,13 @@ export function AlumniManager() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => alert(`Simulating alumni contact connection to ${a.name} (${a.email})`)}
-                    className="text-xs h-7 text-blue-600 hover:text-blue-700"
+                    onClick={() => {
+                      toast.success(`Mentorship request drafted for ${a.name} (${a.email})`);
+                      if (typeof window !== 'undefined') {
+                        window.location.href = `mailto:${a.email}?subject=${encodeURIComponent(`VidyaOS Alumni Mentorship Request - ${a.name}`)}`;
+                      }
+                    }}
+                    className="text-xs h-7 text-blue-600 hover:text-blue-700 cursor-pointer"
                   >
                     Connect
                   </Button>

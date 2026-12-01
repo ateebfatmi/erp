@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -40,7 +41,10 @@ export function ParentTransportView() {
   const routeProg = calculateRouteProgress(telematics.stops);
 
   const handleCall = (title: string, phone: string) => {
-    alert(`Initiating phone call to ${title}: ${phone}`);
+    toast.info(`Connecting call via registered parent line: ${title} (${phone})`);
+    if (typeof window !== 'undefined') {
+      window.location.href = `tel:${phone.replace(/[^+\d]/g, '')}`;
+    }
   };
 
   const handleSos = () => {

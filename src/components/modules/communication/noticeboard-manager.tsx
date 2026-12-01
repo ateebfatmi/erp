@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -192,7 +193,7 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
             <div>
               <select
                 value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value as any)}
+                onChange={(e) => setSelectedCategory(e.target.value as NoticeCategory | 'ALL')}
                 className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="ALL">All Categories</option>
@@ -311,12 +312,33 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
                             variant="outline"
                             size="sm"
                             onClick={() => {
-                              alert(`Simulating PDF download for: ${notice.circularNo}. Official seal and barcode included.`);
+                              const doc = [
+                                `DELHI PUBLIC GLOBAL ACADEMY - OFFICIAL CIRCULAR`,
+                                `Circular No: ${notice.circularNo}`,
+                                `Date: ${notice.publishDate} | Audience: ${notice.targetAudience}`,
+                                `================================================`,
+                                ``,
+                                `SUBJECT: ${notice.title}`,
+                                ``,
+                                notice.summary,
+                                ``,
+                                notice.content,
+                                ``,
+                                `Issued by: ${notice.signedBy}`,
+                              ].join('\n');
+                              const blob = new Blob([doc], { type: 'text/plain;charset=utf-8' });
+                              const url = URL.createObjectURL(blob);
+                              const link = document.createElement('a');
+                              link.href = url;
+                              link.download = `${notice.circularNo.replace(/[^a-zA-Z0-9_-]/g, '_')}.txt`;
+                              link.click();
+                              URL.revokeObjectURL(url);
+                              toast.success(`Downloaded circular ${notice.circularNo}`);
                             }}
-                            className="text-xs h-8 flex items-center gap-1 text-slate-700"
+                            className="text-xs h-8 flex items-center gap-1 text-slate-700 cursor-pointer"
                           >
                             <Download className="h-3 w-3" />
-                            PDF Circular
+                            Download Circular
                           </Button>
                         </div>
                       </div>
@@ -458,7 +480,7 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
                     </label>
                     <select
                       value={newCategory}
-                      onChange={(e) => setNewCategory(e.target.value as any)}
+                      onChange={(e) => setNewCategory(e.target.value as NoticeCategory)}
                       className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
                       <option value="ACADEMIC">Academic</option>
@@ -475,7 +497,7 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
                     </label>
                     <select
                       value={newAudience}
-                      onChange={(e) => setNewAudience(e.target.value as any)}
+                      onChange={(e) => setNewAudience(e.target.value as TargetAudience)}
                       className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
                       <option value="ALL_SCHOOL">All School</option>

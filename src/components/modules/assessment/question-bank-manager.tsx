@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -119,7 +120,7 @@ export function QuestionBankManager() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
             <div>
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                Bloom's Taxonomy Cognitive Distribution (CBSE Acad-05/2017)
+                Bloom&apos;s Taxonomy Cognitive Distribution (CBSE Acad-05/2017)
               </span>
               <p className="text-xs text-slate-500 mt-0.5">
                 Target: Remembering (15-20%), Understanding (25-30%), Applying (25-30%), Analyzing/Evaluating (20-25%)
@@ -196,7 +197,7 @@ export function QuestionBankManager() {
           <div className="flex items-center gap-2 flex-wrap">
             <select
               value={selectedType}
-              onChange={(e) => setSelectedType(e.target.value as any)}
+              onChange={(e) => setSelectedType(e.target.value as QuestionType | 'ALL')}
               className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
             >
               <option value="ALL">All Question Types</option>
@@ -210,7 +211,7 @@ export function QuestionBankManager() {
 
             <select
               value={selectedCognitive}
-              onChange={(e) => setSelectedCognitive(e.target.value as any)}
+              onChange={(e) => setSelectedCognitive(e.target.value as CognitiveLevel | 'ALL')}
               className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
             >
               <option value="ALL">All Cognitive Levels</option>
@@ -303,7 +304,7 @@ export function QuestionBankManager() {
 
       {/* TAB 2: AUTO-GENERATED CBSE EXAM PAPER */}
       {activeTab === 'generate' && generatedPaper && (
-        <Card className="border-slate-300 shadow-md bg-white">
+        <Card className="border-slate-300 shadow-md bg-white printable-document">
           <CardHeader className="text-center pb-4 border-b border-slate-200">
             <div className="space-y-1">
               <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider">
@@ -375,12 +376,15 @@ export function QuestionBankManager() {
               </div>
             ))}
 
-            <div className="pt-4 border-t border-slate-200 flex justify-end gap-2">
+            <div className="pt-4 border-t border-slate-200 flex justify-end gap-2 no-print">
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => alert('Exporting question paper to print-ready PDF layout with school watermark.')}
-                className="text-xs h-8 flex items-center gap-1.5"
+                onClick={() => {
+                  toast.success('Opening print-ready CBSE Question Paper layout...');
+                  window.print();
+                }}
+                className="text-xs h-8 flex items-center gap-1.5 cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
                 Print / Export Paper PDF
@@ -443,7 +447,7 @@ export function QuestionBankManager() {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Cognitive Level *</label>
                   <select
                     value={newCognitive}
-                    onChange={(e) => setNewCognitive(e.target.value as any)}
+                    onChange={(e) => setNewCognitive(e.target.value as CognitiveLevel)}
                     className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
                   >
                     <option value="REMEMBERING">Remembering (Recall)</option>

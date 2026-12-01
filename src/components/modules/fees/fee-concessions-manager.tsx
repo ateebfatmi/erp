@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import {
   FeeConcessionApplication,
   ConcessionType,
@@ -152,8 +153,8 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
       setSelectedAppForSlip(newApp);
       setFeedback(`Concession application submitted for ${newApp.studentName} (${newApp.discountPercentage}% discount).`);
       setTimeout(() => setFeedback(null), 5000);
-    } catch (err: any) {
-      alert(err.message || 'Error processing concession');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error processing concession');
     }
   };
 

@@ -2,35 +2,46 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ClipboardList, Download, FileSpreadsheet, FileText, CheckCircle2, ShieldCheck, Users, Landmark, School } from 'lucide-react';
+import { ClipboardList, Download, FileSpreadsheet, FileText, School } from 'lucide-react';
 import { repository } from '@/lib/database/repository';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { generateUdiseCensusMetrics } from '@/modules/reports/udise-generator';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
+import type { StandardReportId } from '@/modules/reports/standard-reports';
 
-const STANDARD_REPORTS = [
+const STANDARD_REPORTS: Array<{
+  id: StandardReportId;
+  title: string;
+  domain: string;
+  formats: string[];
+  description: string;
+}> = [
   {
+    id: 'fee-collection',
     title: 'Daily Fee Collection & Cash Reconciliation',
     domain: 'Finance & Accounts',
-    formats: ['CSV', 'Excel', 'PDF'],
+    formats: ['Excel', 'PDF'],
     description: 'Detailed audit ledger of online Razorpay, UPI, and cash counter receipts with bank UTRs.',
   },
   {
+    id: 'attendance-summary',
     title: 'Monthly Section Attendance Summary & Shortage Warnings',
     domain: 'Attendance',
-    formats: ['PDF', 'Excel'],
+    formats: ['Excel', 'PDF'],
     description: 'Class-wise student attendance percentages highlighting students falling below CBSE 75% threshold.',
   },
   {
+    id: 'payroll-summary',
     title: 'Faculty Payroll Summary & Statutory Deductions',
     domain: 'Human Resources',
-    formats: ['PDF', 'Excel'],
+    formats: ['Excel', 'PDF'],
     description: 'EPF, ESI, TDS, and Professional Tax breakdown for all certified teaching and administrative staff.',
   },
   {
+    id: 'library-circulation',
     title: 'Library Book Circulation & Defaulter Registry',
     domain: 'Library Services',
-    formats: ['CSV', 'PDF'],
+    formats: ['Excel', 'PDF'],
     description: 'Currently loaned volumes, accession register, and overdue book penalty audit.',
   },
 ];
@@ -153,12 +164,16 @@ export default async function ReportsPage() {
             <p className="text-xs text-slate-500 leading-relaxed">{rep.description}</p>
 
             <div className="pt-2 flex items-center gap-2">
-              <Button size="sm" variant="outline" className="text-xs gap-1.5 text-blue-600">
-                <FileSpreadsheet className="h-3.5 w-3.5" /> Download Excel
-              </Button>
-              <Button size="sm" variant="ghost" className="text-xs gap-1.5 text-slate-700">
-                <FileText className="h-3.5 w-3.5" /> Export PDF
-              </Button>
+              <a href={`/api/reports/export?report=${rep.id}&format=xlsx`} download>
+                <Button size="sm" variant="outline" className="text-xs gap-1.5 text-blue-600 cursor-pointer">
+                  <FileSpreadsheet className="h-3.5 w-3.5" /> Download Excel
+                </Button>
+              </a>
+              <a href={`/api/reports/export?report=${rep.id}&format=pdf`} target="_blank" rel="noreferrer">
+                <Button size="sm" variant="ghost" className="text-xs gap-1.5 text-slate-700 cursor-pointer">
+                  <FileText className="h-3.5 w-3.5" /> Export PDF
+                </Button>
+              </a>
             </div>
           </Card>
         ))}

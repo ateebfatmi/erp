@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -90,8 +91,8 @@ export function PocsoSafetyManager({ role = 'admin' }: PocsoSafetyManagerProps) 
       setLocation('');
       setNotification(`Confidential Safety Concern logged (Ref: ${newReport.id}). Handled under strict POCSO privacy protocols.`);
       setTimeout(() => setNotification(null), 5000);
-    } catch (err: any) {
-      alert(err.message || 'Failed to file report');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to file report');
     }
   };
 

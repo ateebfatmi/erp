@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import {
   StaffAttendanceRecord,
   StaffMusterSummary,
@@ -167,8 +168,8 @@ export function StaffAttendanceManager({
         `Punch registered for ${record.staffName} at ${record.punchInTime} via ${record.terminalType}. Status: ${record.status.replace(/_/g, ' ')}.`
       );
       setTimeout(() => setFeedback(null), 5000);
-    } catch (err: any) {
-      alert(err.message || 'Error processing punch');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error processing punch');
     }
   };
 

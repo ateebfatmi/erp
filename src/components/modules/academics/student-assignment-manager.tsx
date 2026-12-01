@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -287,9 +288,27 @@ export function StudentAssignmentManager() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    alert(`Downloading worksheet reference PDF for ${asg.title}`);
+                    const content = [
+                      `DELHI PUBLIC GLOBAL ACADEMY - WORKSHEET`,
+                      `=======================================`,
+                      `Subject: ${asg.subject} (${asg.code})`,
+                      `Title: ${asg.title}`,
+                      `Faculty: ${asg.teacherName}`,
+                      `Due Date: ${asg.dueDate} | Max Marks: ${asg.maxMarks}`,
+                      ``,
+                      `INSTRUCTIONS:`,
+                      asg.instructions,
+                    ].join('\n');
+                    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `${asg.code}_${asg.id}_worksheet.txt`;
+                    link.click();
+                    URL.revokeObjectURL(url);
+                    toast.success(`Downloaded worksheet for ${asg.subject}`);
                   }}
-                  className="text-xs h-8 flex items-center gap-1 text-slate-700"
+                  className="text-xs h-8 flex items-center gap-1 text-slate-700 cursor-pointer"
                 >
                   <Download className="h-3 w-3" />
                   Worksheet

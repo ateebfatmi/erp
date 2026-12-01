@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import {
   TransferCertificateRecord,
   TcReasonForLeaving,
@@ -103,8 +104,8 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
       setSelectedTcForView(newTc);
       setFeedback(`Official Transfer Certificate ${newTc.tcNumber} issued successfully with digital seal.`);
       setTimeout(() => setFeedback(null), 5000);
-    } catch (err: any) {
-      alert(err.message || 'Error issuing Transfer Certificate');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error issuing Transfer Certificate');
     }
   };
 

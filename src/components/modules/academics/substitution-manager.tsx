@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -313,7 +314,7 @@ export function SubstitutionManager({ role = 'teacher', currentTeacherId = 'tch-
                     <label className="block text-xs font-medium text-slate-700 mb-1">Leave Type *</label>
                     <select
                       value={applyType}
-                      onChange={(e) => setApplyType(e.target.value as any)}
+                      onChange={(e) => setApplyType(e.target.value as FacultyLeaveType)}
                       className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
                       <option value="CASUAL_LEAVE">Casual Leave (CL)</option>
@@ -427,7 +428,7 @@ export function SubstitutionManager({ role = 'teacher', currentTeacherId = 'tch-
       {role === 'admin' && (
         <div className="space-y-6">
           {/* Arrangement Matrix Generator */}
-          <Card className="border-slate-200">
+          <Card className="border-slate-200 printable-document">
             <CardHeader className="pb-3 border-b border-slate-100">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -507,12 +508,15 @@ export function SubstitutionManager({ role = 'teacher', currentTeacherId = 'tch-
                 </table>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-2 no-print">
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => alert('Generating official printable daily Arrangement Slip PDF with Principal signature line.')}
-                  className="text-xs h-8 flex items-center gap-1.5 text-slate-700"
+                  onClick={() => {
+                    toast.success('Preparing Daily Arrangement Register print sheet...');
+                    window.print();
+                  }}
+                  className="text-xs h-8 flex items-center gap-1.5 text-slate-700 cursor-pointer"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   Print Daily Arrangement Register

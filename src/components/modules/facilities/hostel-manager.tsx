@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -69,7 +70,7 @@ export function HostelManager() {
 
     const targetRoom = rooms.find((r) => r.id === allotRoomId);
     if (!targetRoom || !canAllotBedInRoom(targetRoom)) {
-      alert('Selected room is already at full capacity!');
+      toast.warning('Selected room is already at full capacity!');
       return;
     }
 

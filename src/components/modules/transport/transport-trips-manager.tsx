@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -118,7 +119,7 @@ export function TransportTripsManager() {
     setIsDispatchModalOpen(false);
 
     if (newTrip.status === 'HELD_SAFETY_VIOLATION') {
-      alert(`SAFETY ALERT: ${newTrip.safetyViolationReason}`);
+      toast.error(`SAFETY ALERT: ${newTrip.safetyViolationReason}`);
     } else {
       setNotification(`Bus ${newTrip.busId} successfully dispatched on ${newTrip.routeNumber}.`);
       setTimeout(() => setNotification(null), 4000);
@@ -135,8 +136,8 @@ export function TransportTripsManager() {
       setConcludingTrip(null);
       setNotification(`Trip ${finished.id} safely concluded. Total distance run: ${finished.totalKmTravelled} km.`);
       setTimeout(() => setNotification(null), 4000);
-    } catch (err: any) {
-      alert(err.message || 'Error concluding trip');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error concluding trip');
     }
   };
 
@@ -178,8 +179,8 @@ export function TransportTripsManager() {
       setIsDelayModalOpen(false);
       setNotification(`Multichannel Delay Broadcast dispatched for ${newAlert.busNumber} (~${newAlert.delayMinutes} min delay via ${newAlert.channels.join(', ')}).`);
       setTimeout(() => setNotification(null), 5000);
-    } catch (err: any) {
-      alert(err.message || 'Error creating delay broadcast');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error creating delay broadcast');
     }
   };
 
