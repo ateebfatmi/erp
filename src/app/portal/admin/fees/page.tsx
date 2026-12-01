@@ -5,10 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { CreditCard, Receipt, AlertCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, CreditCard, Receipt } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { recordFeePaymentAction } from '@/modules/fees/actions';
 import { UnifiedFeesHub } from '@/components/modules/fees/unified-fees-hub';
+import { TriplicateReceiptTriggerButton } from '@/components/modules/fees/triplicate-fee-receipt-modal';
 
 export default async function FeesPage() {
   const auth = await getVerifiedAuthContext();
@@ -26,7 +27,13 @@ export default async function FeesPage() {
     'use server';
     const allocationId = String(formData.get('allocationId'));
     const amount = Number(formData.get('amount') || 0);
-    const paymentMethod = String(formData.get('paymentMethod')) as any;
+    const paymentMethod = String(formData.get('paymentMethod')) as
+      | 'razorpay'
+      | 'upi'
+      | 'cash'
+      | 'cheque'
+      | 'bank_transfer'
+      | 'dd';
     const referenceNumber = String(formData.get('referenceNumber') || '');
 
     const currentAlloc = feeAllocations.find((a) => a.id === allocationId);
@@ -216,7 +223,8 @@ export default async function FeesPage() {
                         <td className="px-4 py-3 font-bold text-emerald-600">
                           {formatCurrency(tx.total_amount)}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-right space-x-2.5 whitespace-nowrap">
+                          <TriplicateReceiptTriggerButton tx={tx} compact />
                           <a
                             href={`/api/documents/fee-receipt/${tx.id}`}
                             target="_blank"

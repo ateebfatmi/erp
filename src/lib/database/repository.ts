@@ -264,6 +264,72 @@ class ErpRepository {
     return this.employees.filter((emp) => emp.tenant_id === tenantId);
   }
 
+  async createEmployee(
+    tenantId: string,
+    payload: {
+      employeeCode: string;
+      fullName: string;
+      designation: string;
+      department: string;
+      email: string;
+      phone: string;
+      joiningDate: string;
+      basicSalary: number;
+    }
+  ): Promise<Employee> {
+    const newEmp: Employee = {
+      id: `emp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      tenant_id: tenantId,
+      campus_id: this.campuses[0]?.id,
+      employee_code: payload.employeeCode,
+      full_name: payload.fullName,
+      email: payload.email,
+      phone: payload.phone,
+      joining_date: payload.joiningDate || new Date().toISOString().slice(0, 10),
+      department_name: payload.department,
+      designation_name: payload.designation,
+      basic_salary: payload.basicSalary,
+      status: 'active',
+    };
+    this.employees.push(newEmp);
+    return newEmp;
+  }
+
+  async createOpeningFeeAllocation(
+    tenantId: string,
+    payload: {
+      admissionNumber: string;
+      studentName: string;
+      feeHead: string;
+      arrearsAmount: number;
+      advanceBalance: number;
+      dueDate: string;
+    }
+  ): Promise<StudentFeeAllocation> {
+    const matchedEnrollment = this.enrollments.find(
+      (e) =>
+        e.tenant_id === tenantId &&
+        e.student?.admission_number.toLowerCase() === payload.admissionNumber.toLowerCase()
+    );
+    const enrollmentId = matchedEnrollment?.id || `enr-ext-${payload.admissionNumber}`;
+    const dueAmount = Math.max(0, payload.arrearsAmount);
+    const paidAmount = Math.min(dueAmount, Math.max(0, payload.advanceBalance));
+    const alloc: StudentFeeAllocation = {
+      id: `alloc-imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      tenant_id: tenantId,
+      enrollment_id: enrollmentId,
+      structure_id: 'opening-balance-import',
+      title: `${payload.feeHead} (${payload.studentName})`,
+      due_date: payload.dueDate,
+      due_amount: dueAmount,
+      discount_amount: 0,
+      paid_amount: paidAmount,
+      status: dueAmount <= paidAmount ? 'paid' : paidAmount > 0 ? 'partially_paid' : 'unpaid',
+    };
+    this.feeAllocations.push(alloc);
+    return alloc;
+  }
+
   // 5. Attendance
   async getAttendanceByDate(
     tenantId: string,

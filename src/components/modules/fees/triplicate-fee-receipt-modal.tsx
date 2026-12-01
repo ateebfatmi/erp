@@ -1,19 +1,10 @@
 'use client';
 
-import React from 'react';
-import {
-  Printer,
-  Download,
-  X,
-  CreditCard,
-  QrCode,
-  CheckCircle2,
-  Building2,
-  FileText,
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { Printer, X, CreditCard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, formatDate } from '@/lib/utils';
+import type { FeeTransaction } from '@/lib/database/types';
 
 export interface FeeReceiptData {
   receiptNo: string;
@@ -46,8 +37,6 @@ export function TriplicateFeeReceiptModal({ receipt, onClose }: TriplicateFeeRec
   const handlePrint = () => {
     window.print();
   };
-
-  const grossTotal = receipt.items.reduce((acc, item) => acc + item.amount, 0);
 
   const renderSingleSlip = (copyType: 'PARENT COPY' | 'SCHOOL ACCOUNTS COPY' | 'BANK / CASHIER COPY') => (
     <div className="border border-slate-800 p-4 rounded-md bg-white text-slate-900 text-[10px] space-y-2 relative avoid-break">
@@ -207,3 +196,85 @@ export function TriplicateFeeReceiptModal({ receipt, onClose }: TriplicateFeeRec
     </div>
   );
 }
+
+const PAYMENT_MODE_LABELS: Record<string, FeeReceiptData['paymentMode']> = {
+  upi: 'UPI',
+  razorpay: 'Credit Card',
+  cash: 'Cash',
+  cheque: 'Cheque',
+  bank_transfer: 'NetBanking',
+  dd: 'Cheque',
+};
+
+export function buildFeeReceiptFromTransaction(
+  tx: FeeTransaction,
+  overrides?: Partial<FeeReceiptData>
+): FeeReceiptData {
+  const tuitionPart = Math.round(tx.total_amount * 0.75);
+  const facilityPart = tx.total_amount - tuitionPart;
+
+  return {
+    receiptNo: tx.receipt_number,
+    receiptDate: formatDate(tx.recorded_at),
+    studentName: tx.student_name || 'Aarav Mehta',
+    admissionNo: tx.admission_number || 'DPGA/2021/1042',
+    className: 'Class 10',
+    sectionName: 'A',
+    fatherName: 'Shri Rajesh Mehta',
+    termName: 'Quarter 4 (AY 2025-26)',
+    academicYear: '2025-26',
+    paymentMode: PAYMENT_MODE_LABELS[tx.payment_method] || 'UPI',
+    transactionRef: tx.reference_number || tx.razorpay_payment_id || tx.receipt_number,
+    items: [
+      { head: 'Academic Tuition Fee', amount: tuitionPart },
+      { head: 'Science Lab & Smart Class Facility Charge', amount: facilityPart },
+    ],
+    discountAmount: 0,
+    totalPaid: tx.total_amount,
+    balanceDue: 0,
+    cashierName: 'R. K. Tiwari (Sr. Accountant)',
+    ...overrides,
+  };
+}
+
+export function TriplicateReceiptTriggerButton({
+  tx,
+  className = 'Class 10',
+  sectionName = 'A',
+  compact = true,
+}: {
+  tx: FeeTransaction;
+  className?: string;
+  sectionName?: string;
+  compact?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const receipt = buildFeeReceiptFromTransaction(tx, { className, sectionName });
+
+  return (
+    <>
+      {compact ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-1 text-emerald-700 hover:underline font-semibold text-[11px] cursor-pointer"
+        >
+          <Printer className="h-3 w-3" />
+          Triplicate
+        </button>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => setOpen(true)}
+          className="text-xs gap-1 text-emerald-700 border-emerald-200 hover:bg-emerald-50 cursor-pointer"
+        >
+          <Printer className="h-3 w-3" /> Print Triplicate
+        </Button>
+      )}
+      {open && <TriplicateFeeReceiptModal receipt={receipt} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+

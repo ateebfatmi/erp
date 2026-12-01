@@ -1,6 +1,8 @@
 import ExcelJS from 'exceljs';
+import Papa from 'papaparse';
 
 export type ImportDomain = 'students' | 'staff' | 'fees';
+export type RawImportRow = Record<string, unknown>;
 
 export interface PreFlightCellError {
   field: string;
@@ -8,14 +10,14 @@ export interface PreFlightCellError {
   severity: 'error' | 'warning';
 }
 
-export interface PreFlightRow<T = any> {
+export interface PreFlightRow<T = StudentImportData | StaffImportData | FeeOpeningBalanceData> {
   rowNumber: number;
   data: T;
   status: 'valid' | 'invalid' | 'warning';
   errors: PreFlightCellError[];
 }
 
-export interface PreFlightSummary<T = any> {
+export interface PreFlightSummary<T = StudentImportData | StaffImportData | FeeOpeningBalanceData> {
   domain: ImportDomain;
   totalRows: number;
   validCount: number;
@@ -62,8 +64,36 @@ export interface FeeOpeningBalanceData {
   due_date: string;
 }
 
+function readStringField(row: RawImportRow, keys: string[], fallback = ''): string {
+  for (const key of keys) {
+    const val = row[key];
+    if (val !== undefined && val !== null && String(val).trim() !== '') {
+      if (val instanceof Date && !isNaN(val.getTime())) {
+        return val.toISOString().slice(0, 10);
+      }
+      if (typeof val === 'object' && val !== null && 'text' in val) {
+        return String((val as { text: unknown }).text).trim();
+      }
+      return String(val).trim();
+    }
+  }
+  return fallback;
+}
+
+function readNumberField(row: RawImportRow, keys: string[], fallback = 0): number {
+  for (const key of keys) {
+    const val = row[key];
+    if (val !== undefined && val !== null && String(val).trim() !== '') {
+      const cleaned = String(val).replace(/[₹,\s]/g, '');
+      const num = Number(cleaned);
+      return num;
+    }
+  }
+  return fallback;
+}
+
 // 2. Pre-Flight Row Validators
-export function validateStudentImportRows(rawRows: any[]): PreFlightSummary<StudentImportData> {
+export function validateStudentImportRows(rawRows: RawImportRow[]): PreFlightSummary<StudentImportData> {
   const seenAdmissionNos = new Set<string>();
   const seenPhones = new Map<string, string[]>(); // phone -> student names (sibling tracking)
   const rows: PreFlightRow<StudentImportData>[] = [];
@@ -72,19 +102,22 @@ export function validateStudentImportRows(rawRows: any[]): PreFlightSummary<Stud
     const rowNum = idx + 2;
     const errors: PreFlightCellError[] = [];
 
-    const admNo = String(r.admission_number || r['Admission Number *'] || r.admissionNumber || '').trim();
-    const fullName = String(r.full_name || r['Full Name *'] || r.fullName || '').trim();
-    const className = String(r.class_name || r['Class *'] || r.className || '').trim();
-    const sectionName = String(r.section_name || r['Section *'] || r.sectionName || '').trim();
-    const dob = String(r.dob || r['Date of Birth (YYYY-MM-DD) *'] || r.dateOfBirth || '').trim();
-    const genderRaw = String(r.gender || r['Gender *'] || 'male').toLowerCase().trim();
-    const guardianName = String(r.guardian_name || r['Guardian Name *'] || r.guardianName || '').trim();
-    const guardianPhone = String(r.guardian_phone || r['Guardian Phone (10 Digits) *'] || r.guardianPhone || '').trim();
-    const category = (r.category || r['Student Category'] || 'General') as any;
-    const house = r.house || r['House'] || '';
-    const busRoute = r.bus_route || r['Bus Route'] || '';
+    const admNo = readStringField(r, ['admission_number', 'Admission Number *', 'Admission Number', 'admissionNumber']);
+    const fullName = readStringField(r, ['full_name', 'Full Name *', 'Full Name', 'fullName']);
+    const className = readStringField(r, ['class_name', 'Class *', 'Class', 'className']);
+    const sectionName = readStringField(r, ['section_name', 'Section *', 'Section', 'sectionName']);
+    const dob = readStringField(r, ['dob', 'Date of Birth (YYYY-MM-DD) *', 'Date of Birth *', 'Date of Birth', 'dateOfBirth']);
+    const genderRaw = readStringField(r, ['gender', 'Gender *', 'Gender'], 'male').toLowerCase();
+    const guardianName = readStringField(r, ['guardian_name', 'Guardian Name *', 'Guardian Name', 'guardianName']);
+    const guardianPhone = readStringField(r, ['guardian_phone', 'Guardian Phone (10 Digits) *', 'Guardian Phone *', 'Guardian Phone', 'guardianPhone']);
+    const categoryRaw = readStringField(r, ['category', 'Student Category'], 'General');
+    const validCategories = ['General', 'OBC', 'SC', 'ST', 'EWS'] as const;
+    const category = (validCategories.includes(categoryRaw as (typeof validCategories)[number])
+      ? categoryRaw
+      : 'General') as StudentImportData['category'];
+    const house = readStringField(r, ['house', 'House']);
+    const busRoute = readStringField(r, ['bus_route', 'Bus Route']);
 
-    // Required checks
     if (!admNo) {
       errors.push({ field: 'admission_number', message: 'Admission number is required', severity: 'error' });
     } else if (seenAdmissionNos.has(admNo)) {
@@ -105,21 +138,20 @@ export function validateStudentImportRows(rawRows: any[]): PreFlightSummary<Stud
       errors.push({ field: 'section_name', message: 'Section name is required', severity: 'error' });
     }
 
-    // Date format check
     if (!dob) {
       errors.push({ field: 'dob', message: 'Date of birth is required', severity: 'error' });
     } else if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) && isNaN(Date.parse(dob))) {
       errors.push({ field: 'dob', message: 'Date format must be YYYY-MM-DD (e.g. 2012-04-15)', severity: 'error' });
     }
 
-    // Gender check
-    const validGenders = ['male', 'female', 'other'];
-    const gender = (validGenders.includes(genderRaw) ? genderRaw : 'other') as 'male' | 'female' | 'other';
-    if (!validGenders.includes(genderRaw) && genderRaw !== '') {
+    const validGenders = ['male', 'female', 'other'] as const;
+    const gender = (validGenders.includes(genderRaw as (typeof validGenders)[number])
+      ? genderRaw
+      : 'other') as 'male' | 'female' | 'other';
+    if (!validGenders.includes(genderRaw as (typeof validGenders)[number]) && genderRaw !== '') {
       errors.push({ field: 'gender', message: `Gender must be male, female, or other (got "${genderRaw}")`, severity: 'error' });
     }
 
-    // Guardian Phone check (10 digits starting with 6-9 in India)
     if (!guardianPhone) {
       errors.push({ field: 'guardian_phone', message: 'Guardian mobile number is required', severity: 'error' });
     } else {
@@ -164,21 +196,17 @@ export function validateStudentImportRows(rawRows: any[]): PreFlightSummary<Stud
     });
   });
 
-  const validCount = rows.filter((r) => r.status === 'valid').length;
-  const invalidCount = rows.filter((r) => r.status === 'invalid').length;
-  const warningCount = rows.filter((r) => r.status === 'warning').length;
-
   return {
     domain: 'students',
     totalRows: rows.length,
-    validCount,
-    invalidCount,
-    warningCount,
+    validCount: rows.filter((r) => r.status === 'valid').length,
+    invalidCount: rows.filter((r) => r.status === 'invalid').length,
+    warningCount: rows.filter((r) => r.status === 'warning').length,
     rows,
   };
 }
 
-export function validateStaffImportRows(rawRows: any[]): PreFlightSummary<StaffImportData> {
+export function validateStaffImportRows(rawRows: RawImportRow[]): PreFlightSummary<StaffImportData> {
   const seenCodes = new Set<string>();
   const seenEmails = new Set<string>();
   const rows: PreFlightRow<StaffImportData>[] = [];
@@ -187,16 +215,16 @@ export function validateStaffImportRows(rawRows: any[]): PreFlightSummary<StaffI
     const rowNum = idx + 2;
     const errors: PreFlightCellError[] = [];
 
-    const empCode = String(r.employee_code || r['Employee Code *'] || r.empCode || '').trim();
-    const fullName = String(r.full_name || r['Full Name *'] || r.fullName || '').trim();
-    const designation = String(r.designation || r['Designation *'] || '').trim();
-    const department = String(r.department || r['Department *'] || '').trim();
-    const email = String(r.email || r['Official Email *'] || '').trim();
-    const phone = String(r.phone || r['Mobile Number *'] || '').trim();
-    const joiningDate = String(r.joining_date || r['Joining Date (YYYY-MM-DD) *'] || '').trim();
-    const basicSalary = Number(r.basic_salary || r['Basic Monthly Salary *'] || 0);
-    const epfUan = String(r.epf_uan || r['EPF UAN (12 Digits)'] || '').trim();
-    const esiNumber = String(r.esi_number || r['ESI Number (17 Digits)'] || '').trim();
+    const empCode = readStringField(r, ['employee_code', 'Employee Code *', 'Employee Code', 'empCode']);
+    const fullName = readStringField(r, ['full_name', 'Full Name *', 'Full Name', 'fullName']);
+    const designation = readStringField(r, ['designation', 'Designation *', 'Designation']);
+    const department = readStringField(r, ['department', 'Department *', 'Department']);
+    const email = readStringField(r, ['email', 'Official Email *', 'Official Email']);
+    const phone = readStringField(r, ['phone', 'Mobile Number *', 'Mobile Number']);
+    const joiningDate = readStringField(r, ['joining_date', 'Joining Date (YYYY-MM-DD) *', 'Joining Date *', 'Joining Date']);
+    const basicSalary = readNumberField(r, ['basic_salary', 'Basic Monthly Salary *', 'Basic Monthly Salary'], 0);
+    const epfUan = readStringField(r, ['epf_uan', 'EPF UAN (12 Digits)', 'EPF UAN']);
+    const esiNumber = readStringField(r, ['esi_number', 'ESI Number (17 Digits)', 'ESI Number']);
 
     if (!empCode) {
       errors.push({ field: 'employee_code', message: 'Employee Code is mandatory', severity: 'error' });
@@ -258,6 +286,166 @@ export function validateStaffImportRows(rawRows: any[]): PreFlightSummary<StaffI
   };
 }
 
+export function validateFeeImportRows(rawRows: RawImportRow[]): PreFlightSummary<FeeOpeningBalanceData> {
+  const seenKeyPairs = new Set<string>();
+  const rows: PreFlightRow<FeeOpeningBalanceData>[] = [];
+
+  rawRows.forEach((r, idx) => {
+    const rowNum = idx + 2;
+    const errors: PreFlightCellError[] = [];
+
+    const admNo = readStringField(r, ['admission_number', 'Admission Number *', 'Admission Number']);
+    const studentName = readStringField(r, ['student_name', 'Student Name *', 'Student Name']);
+    const className = readStringField(r, ['class_name', 'Class *', 'Class']);
+    const feeHead = readStringField(r, ['fee_head', 'Fee Head *', 'Fee Head']);
+    const arrearsAmount = readNumberField(r, ['arrears_amount', 'Previous Arrears Balance (₹)', 'Previous Arrears Balance'], 0);
+    const advanceBalance = readNumberField(r, ['advance_balance', 'Advance Credit Balance (₹)', 'Advance Credit Balance'], 0);
+    const dueDate = readStringField(r, ['due_date', 'Due Date (YYYY-MM-DD) *', 'Due Date *', 'Due Date']);
+
+    if (!admNo) {
+      errors.push({ field: 'admission_number', message: 'Admission Number is mandatory', severity: 'error' });
+    }
+    if (!studentName) {
+      errors.push({ field: 'student_name', message: 'Student Name is mandatory', severity: 'error' });
+    }
+    if (!className) {
+      errors.push({ field: 'class_name', message: 'Class is mandatory', severity: 'error' });
+    }
+    if (!feeHead) {
+      errors.push({ field: 'fee_head', message: 'Fee Head is mandatory', severity: 'error' });
+    } else if (admNo) {
+      const pairKey = `${admNo.toLowerCase()}::${feeHead.toLowerCase()}`;
+      if (seenKeyPairs.has(pairKey)) {
+        errors.push({
+          field: 'fee_head',
+          message: `Duplicate ledger head "${feeHead}" for student ${admNo}`,
+          severity: 'warning',
+        });
+      }
+      seenKeyPairs.add(pairKey);
+    }
+
+    if (isNaN(arrearsAmount) || arrearsAmount < 0) {
+      errors.push({ field: 'arrears_amount', message: 'Arrears balance cannot be negative', severity: 'error' });
+    }
+    if (isNaN(advanceBalance) || advanceBalance < 0) {
+      errors.push({ field: 'advance_balance', message: 'Advance credit balance cannot be negative', severity: 'error' });
+    }
+    if (arrearsAmount === 0 && advanceBalance === 0) {
+      errors.push({
+        field: 'arrears_amount',
+        message: 'Both arrears and advance balances are ₹0 — zero-impact ledger entry',
+        severity: 'warning',
+      });
+    }
+    if (!dueDate || (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) && isNaN(Date.parse(dueDate)))) {
+      errors.push({ field: 'due_date', message: 'Valid Due Date (YYYY-MM-DD) is required', severity: 'error' });
+    }
+
+    const hasErrors = errors.some((e) => e.severity === 'error');
+    const hasWarnings = errors.some((e) => e.severity === 'warning');
+
+    rows.push({
+      rowNumber: rowNum,
+      data: {
+        admission_number: admNo,
+        student_name: studentName,
+        class_name: className,
+        fee_head: feeHead,
+        arrears_amount: isNaN(arrearsAmount) ? 0 : arrearsAmount,
+        advance_balance: isNaN(advanceBalance) ? 0 : advanceBalance,
+        due_date: dueDate,
+      },
+      status: hasErrors ? 'invalid' : hasWarnings ? 'warning' : 'valid',
+      errors,
+    });
+  });
+
+  return {
+    domain: 'fees',
+    totalRows: rows.length,
+    validCount: rows.filter((r) => r.status === 'valid').length,
+    invalidCount: rows.filter((r) => r.status === 'invalid').length,
+    warningCount: rows.filter((r) => r.status === 'warning').length,
+    rows,
+  };
+}
+
+/**
+ * Parses an uploaded .xlsx, .xls, or .csv File object into normalized row objects
+ */
+export async function parseImportFile(file: File): Promise<{ sheetName: string; rows: RawImportRow[] }> {
+  const lower = file.name.toLowerCase();
+
+  if (lower.endsWith('.csv')) {
+    const text = await file.text();
+    const parsed = Papa.parse<RawImportRow>(text, {
+      header: true,
+      skipEmptyLines: true,
+    });
+    return {
+      sheetName: 'CSV Import',
+      rows: parsed.data || [],
+    };
+  }
+
+  const buffer = await file.arrayBuffer();
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+
+  // Prefer explicit 'Data Template' sheet or first sheet that isn't Instructions / Reference Masters
+  const worksheet =
+    workbook.getWorksheet('Data Template') ||
+    workbook.worksheets.find((ws) => !/instruction|master/i.test(ws.name)) ||
+    workbook.worksheets[0];
+
+  if (!worksheet) {
+    throw new Error('No readable worksheet found in uploaded workbook');
+  }
+
+  const headers: string[] = [];
+  const headerRow = worksheet.getRow(1);
+  headerRow.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+    headers[colNumber] = String(cell.text || cell.value || `Column_${colNumber}`).trim();
+  });
+
+  const rows: RawImportRow[] = [];
+  worksheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+    if (rowNumber === 1) return; // skip header row
+
+    const record: RawImportRow = {};
+    let hasAnyValue = false;
+
+    headers.forEach((headerName, colIndex) => {
+      if (!headerName) return;
+      const cell = row.getCell(colIndex);
+      const val = cell.value;
+
+      if (val !== null && val !== undefined && String(val).trim() !== '') {
+        hasAnyValue = true;
+        if (val instanceof Date && !isNaN(val.getTime())) {
+          record[headerName] = val.toISOString().slice(0, 10);
+        } else if (typeof val === 'object' && 'result' in val) {
+          record[headerName] = (val as { result: unknown }).result;
+        } else if (typeof val === 'object' && 'text' in val) {
+          record[headerName] = (val as { text: unknown }).text;
+        } else {
+          record[headerName] = val;
+        }
+      }
+    });
+
+    if (hasAnyValue) {
+      rows.push(record);
+    }
+  });
+
+  return {
+    sheetName: worksheet.name,
+    rows,
+  };
+}
+
 // 3. Multi-Sheet Excel Template Generator using ExcelJS
 export async function generateExcelWorkbookBuffer(domain: ImportDomain): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
@@ -266,17 +454,10 @@ export async function generateExcelWorkbookBuffer(domain: ImportDomain): Promise
   workbook.created = new Date();
   workbook.modified = new Date();
 
-  // Color Palette
   const PRIMARY_HEADER_FILL: ExcelJS.Fill = {
     type: 'pattern',
     pattern: 'solid',
-    fgColor: { argb: 'FF1E40AF' }, // Dark Blue #1e40af
-  };
-
-  const INSTRUCTIONS_FILL: ExcelJS.Fill = {
-    type: 'pattern',
-    pattern: 'solid',
-    fgColor: { argb: 'FFF8FAFC' },
+    fgColor: { argb: 'FF1E40AF' },
   };
 
   // Sheet 1: Instructions
@@ -314,7 +495,6 @@ export async function generateExcelWorkbookBuffer(domain: ImportDomain): Promise
       { header: 'Bus Route', key: 'bus_route', width: 18 },
     ];
 
-    // Sample Rows
     dataSheet.addRow({
       admission_number: 'ADM-2026-001',
       full_name: 'Aarav Sharma',
@@ -337,7 +517,7 @@ export async function generateExcelWorkbookBuffer(domain: ImportDomain): Promise
       dob: '2015-08-20',
       gender: 'female',
       guardian_name: 'Rajesh Sharma',
-      guardian_phone: '9876543210', // Sibling sharing phone
+      guardian_phone: '9876543210',
       category: 'General',
       house: 'Tagore',
       bus_route: 'Route 4 (Vasant Vihar)',
@@ -404,7 +584,6 @@ export async function generateExcelWorkbookBuffer(domain: ImportDomain): Promise
     });
   }
 
-  // Style Header Row
   dataSheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   dataSheet.getRow(1).fill = PRIMARY_HEADER_FILL;
 
@@ -436,7 +615,7 @@ export async function generateExcelWorkbookBuffer(domain: ImportDomain): Promise
   mastersSheet.getRow(1).fill = {
     type: 'pattern',
     pattern: 'solid',
-    fgColor: { argb: 'FF475569' }, // Slate 600
+    fgColor: { argb: 'FF475569' },
   };
 
   const buffer = await workbook.xlsx.writeBuffer();

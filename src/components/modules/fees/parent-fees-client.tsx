@@ -10,17 +10,22 @@ import {
   Download,
   ShieldCheck,
   FileText,
-  Award,
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import type {
+  FeeTransaction,
+  StudentEnrollment,
+  StudentFeeAllocation,
+} from '@/lib/database/types';
 import { ParentTaxCertificateManager } from './parent-tax-certificate';
+import { TriplicateReceiptTriggerButton } from './triplicate-fee-receipt-modal';
 
 interface ParentFeesClientProps {
-  child: any;
-  feeAllocations: any[];
-  childTransactions: any[];
+  child?: StudentEnrollment;
+  feeAllocations: StudentFeeAllocation[];
+  childTransactions: FeeTransaction[];
   totalDue: number;
-  unpaidAllocations: any[];
+  unpaidAllocations: StudentFeeAllocation[];
   onPayAction: (allocationIds: string[], amount: number) => Promise<void>;
 }
 
@@ -171,10 +176,16 @@ export function ParentFeesClient({
                           Paid on {formatDate(tx.recorded_at)} via {tx.payment_method.toUpperCase()}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
                         <span className="font-bold text-slate-900 text-sm">
                           {formatCurrency(tx.total_amount)}
                         </span>
+                        <TriplicateReceiptTriggerButton
+                          tx={tx}
+                          className={child?.class_name || 'Class 10'}
+                          sectionName={child?.section_name || 'A'}
+                          compact={false}
+                        />
                         <a href={`/api/documents/fee-receipt/${tx.id}`} target="_blank" rel="noreferrer">
                           <Button size="sm" variant="outline" className="text-xs gap-1 text-blue-600 cursor-pointer">
                             <Download className="h-3 w-3" /> PDF Receipt

@@ -1,9 +1,21 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Search, Bell, CalendarDays, ShieldCheck, Sparkles, Menu } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
+import {
+  Search,
+  Bell,
+  CalendarDays,
+  ShieldCheck,
+  Menu,
+  CheckCheck,
+  AlertCircle,
+  CheckCircle2,
+  Bus,
+  Smartphone,
+} from 'lucide-react';
+import { CommandPalette } from './command-palette';
 
 interface HeaderProps {
   currentRole: string;
@@ -11,11 +23,76 @@ interface HeaderProps {
   onToggleMobileSidebar?: () => void;
 }
 
+interface CampusNotification {
+  id: string;
+  title: string;
+  detail: string;
+  time: string;
+  href: string;
+  category: 'approval' | 'sms' | 'fleet' | 'compliance';
+  read: boolean;
+}
+
+const INITIAL_NOTIFICATIONS: CampusNotification[] = [
+  {
+    id: 'n-1',
+    title: '4 Pending Workflow Approvals',
+    detail: '2 staff leave requests, 1 EWS concession & 1 Science Lab indent awaiting sign-off.',
+    time: '12 mins ago',
+    href: '/portal/admin/approvals',
+    category: 'approval',
+    read: false,
+  },
+  {
+    id: 'n-2',
+    title: 'Morning RFID Absentee SMS Batch',
+    detail: '20 unverified student alerts queued via TRAI DLT carrier gateway.',
+    time: '45 mins ago',
+    href: '/portal/admin/communication/dispatch',
+    category: 'sms',
+    read: false,
+  },
+  {
+    id: 'n-3',
+    title: 'Bus Route 4 — Fitness & GPS Check',
+    detail: 'DL-01-TA-4920 telematics active at Vasant Vihar. Annual RTO fitness due in 18 days.',
+    time: '2 hrs ago',
+    href: '/portal/admin/transport',
+    category: 'fleet',
+    read: false,
+  },
+  {
+    id: 'n-4',
+    title: 'CBSE Class 10 LOC Verification Ready',
+    detail: 'All 78 Class 10 candidates verified with UDISE+ PEN numbers.',
+    time: 'Yesterday',
+    href: '/portal/admin/exams',
+    category: 'compliance',
+    read: true,
+  },
+];
+
 export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<CampusNotification[]>(INITIAL_NOTIFICATIONS);
 
-  // Switch role preview mode via URL query parameter
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setNotifOpen(false);
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const handleRoleChange = (newRole: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('role', newRole);
@@ -29,85 +106,164 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
     router.push(`${targetRoute}?${params.toString()}`);
   };
 
+  const markAllRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  };
+
+  const markSingleRead = (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    setNotifOpen(false);
+  };
+
+  const renderNotifIcon = (category: CampusNotification['category']) => {
+    if (category === 'approval') return <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />;
+    if (category === 'sms') return <Smartphone className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />;
+    if (category === 'fleet') return <Bus className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />;
+    return <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />;
+  };
+
   return (
-    <header className="h-16 border-b border-slate-200 bg-white px-4 sm:px-6 flex items-center justify-between gap-3 sm:gap-4 sticky top-0 z-30 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-      {/* Mobile Hamburger & Quick Search Bar */}
-      <div className="flex items-center gap-2 flex-1 max-w-md">
-        <button
-          type="button"
-          onClick={onToggleMobileSidebar}
-          className="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-          aria-label="Toggle navigation menu"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-
-        <div className="flex-1 relative">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search desks, students..."
-            className="w-full pl-9 pr-10 sm:pr-14 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-100 focus:border-blue-500 focus:bg-white transition-all shadow-2xs"
-          />
-          <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none hidden sm:flex items-center gap-0.5">
-            <kbd className="text-[10px] font-mono bg-white border border-slate-200 px-1.5 py-0.5 rounded text-slate-400 shadow-2xs">
-              ⌘K
-            </kbd>
-          </div>
-        </div>
-      </div>
-
-      {/* Right Controls */}
-      <div className="flex items-center gap-3">
-        {/* Academic Session Pill */}
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 shadow-2xs">
-          <CalendarDays className="h-3.5 w-3.5 text-blue-600" />
-          <span className="font-semibold text-slate-800">AY 2025-26</span>
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-        </div>
-
-        {/* Rapid Portal & Role Switcher */}
-        <div className="flex items-center gap-1.5 bg-blue-50/90 border border-blue-200 rounded-xl px-2.5 py-1.5 text-xs text-blue-900 shadow-2xs">
-          <ShieldCheck className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-          <span className="font-medium text-[11px] text-blue-700 hidden md:inline">Role:</span>
-          <select
-            value={currentRole}
-            onChange={(e) => handleRoleChange(e.target.value)}
-            className="bg-transparent font-bold text-blue-900 text-xs cursor-pointer focus:outline-none"
+    <>
+      <header className="h-16 border-b border-slate-200 bg-white px-4 sm:px-6 flex items-center justify-between gap-3 sm:gap-4 sticky top-0 z-30 shadow-[0_1px_2px_rgba(0,0,0,0.02)] no-print">
+        {/* Mobile Hamburger & Command Palette Trigger */}
+        <div className="flex items-center gap-2 flex-1 max-w-md">
+          <button
+            type="button"
+            onClick={onToggleMobileSidebar}
+            className="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+            aria-label="Toggle navigation menu"
           >
-            <option value="school_admin">School Admin</option>
-            <option value="teacher">Teacher Portal</option>
-            <option value="parent">Parent Portal</option>
-            <option value="student">Student Portal</option>
-            <option value="platform_super_admin">Platform Super Admin</option>
-          </select>
+            <Menu className="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="flex-1 relative text-left pl-9 pr-10 sm:pr-14 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-400 hover:bg-white hover:border-blue-400 hover:text-slate-600 transition-all shadow-2xs cursor-pointer"
+          >
+            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <span className="truncate block">Search desks, students, fees, SMS...</span>
+            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none hidden sm:flex items-center gap-0.5">
+              <kbd className="text-[10px] font-mono bg-white border border-slate-200 px-1.5 py-0.5 rounded text-slate-400 shadow-2xs">
+                ⌘K
+              </kbd>
+            </div>
+          </button>
         </div>
 
-        {/* Notification Bell */}
-        <button
-          type="button"
-          className="h-9 w-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-600 relative cursor-pointer transition-colors shadow-2xs"
-          title="Campus Notifications"
-        >
-          <Bell className="h-4 w-4" />
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-blue-600 ring-2 ring-white" />
-        </button>
-
-        {/* User Identity Profile */}
-        <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-700 text-white flex items-center justify-center font-bold text-xs shadow-xs ring-2 ring-indigo-50">
-            {userName ? userName.slice(0, 2).toUpperCase() : 'AD'}
+        {/* Right Controls */}
+        <div className="flex items-center gap-3 relative">
+          {/* Academic Session Pill */}
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 shadow-2xs">
+            <CalendarDays className="h-3.5 w-3.5 text-blue-600" />
+            <span className="font-semibold text-slate-800">AY 2025-26</span>
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
           </div>
-          <div className="hidden lg:flex flex-col text-left">
-            <span className="text-xs font-bold text-slate-900 leading-tight">
-              {userName}
-            </span>
-            <span className="text-[10px] font-medium text-slate-500 capitalize">
-              {currentRole.replace(/_/g, ' ')}
-            </span>
+
+          {/* Rapid Portal & Role Switcher */}
+          <div className="flex items-center gap-1.5 bg-blue-50/90 border border-blue-200 rounded-xl px-2.5 py-1.5 text-xs text-blue-900 shadow-2xs">
+            <ShieldCheck className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+            <span className="font-medium text-[11px] text-blue-700 hidden md:inline">Role:</span>
+            <select
+              value={currentRole}
+              onChange={(e) => handleRoleChange(e.target.value)}
+              className="bg-transparent font-bold text-blue-900 text-xs cursor-pointer focus:outline-none"
+            >
+              <option value="school_admin">School Admin</option>
+              <option value="teacher">Teacher Portal</option>
+              <option value="parent">Parent Portal</option>
+              <option value="student">Student Portal</option>
+              <option value="platform_super_admin">Platform Super Admin</option>
+            </select>
+          </div>
+
+          {/* Notification Bell & Popover */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setNotifOpen((prev) => !prev)}
+              className="h-9 w-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-600 relative cursor-pointer transition-colors shadow-2xs"
+              title="Campus Notifications"
+              aria-label="Toggle campus notifications"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            {notifOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setNotifOpen(false)}
+                  aria-hidden="true"
+                />
+                <div className="absolute right-0 top-11 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                  <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900">Campus Activity &amp; Alerts</h4>
+                      <p className="text-[10px] text-slate-500">{unreadCount} unread notifications</p>
+                    </div>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={markAllRead}
+                        className="text-[11px] font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" />
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                    {notifications.map((n) => (
+                      <Link
+                        key={n.id}
+                        href={n.href}
+                        onClick={() => markSingleRead(n.id)}
+                        className={`p-3.5 flex items-start gap-3 hover:bg-slate-50 transition-colors ${
+                          n.read ? 'opacity-70' : 'bg-blue-50/25'
+                        }`}
+                      >
+                        {renderNotifIcon(n.category)}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-900 truncate">{n.title}</span>
+                            {!n.read && <span className="h-2 w-2 rounded-full bg-blue-600 shrink-0" />}
+                          </div>
+                          <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">{n.detail}</p>
+                          <span className="text-[10px] text-slate-400 mt-1 block">{n.time}</span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* User Identity Profile */}
+          <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-700 text-white flex items-center justify-center font-bold text-xs shadow-xs ring-2 ring-indigo-50">
+              {userName ? userName.slice(0, 2).toUpperCase() : 'AD'}
+            </div>
+            <div className="hidden lg:flex flex-col text-left">
+              <span className="text-xs font-bold text-slate-900 leading-tight">
+                {userName}
+              </span>
+              <span className="text-[10px] font-medium text-slate-500 capitalize">
+                {currentRole.replace(/_/g, ' ')}
+              </span>
+            </div>
           </div>
         </div>
-      </div>
-    </header>
+      </header>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+    </>
   );
 }
