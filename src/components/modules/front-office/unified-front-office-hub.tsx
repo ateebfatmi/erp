@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Users,
   PhoneCall,
@@ -10,23 +10,18 @@ import {
   Printer,
   CheckCircle2,
   Clock,
-  Search,
-  Filter,
-  FileSpreadsheet,
   QrCode,
   Building,
-  ShieldAlert,
   ArrowDownLeft,
   ArrowUpRight,
-  ExternalLink,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, DataTableColumn } from '@/components/ui/data-table';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 export type FrontOfficeTabId = 'visitors' | 'call-logs' | 'postal' | 'enquiries';
 
@@ -130,11 +125,17 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
     },
   ]);
 
+  const idSeqRef = useRef(100);
+
   // Selected Visitor for Badge Printing
   const [printingVisitor, setPrintingVisitor] = useState<VisitorRecord | null>(null);
 
-  // New Visitor Form State
+  // Modals State
   const [isVisitorModalOpen, setIsVisitorModalOpen] = useState(false);
+  const [isCallModalOpen, setIsCallModalOpen] = useState(false);
+  const [isPostalModalOpen, setIsPostalModalOpen] = useState(false);
+  const [isEnquiryModalOpen, setIsEnquiryModalOpen] = useState(false);
+
   const [newVisitor, setNewVisitor] = useState({
     visitorName: '',
     phone: '',
@@ -144,12 +145,39 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
     hostDepartment: 'Administration',
   });
 
+  const [newCall, setNewCall] = useState({
+    callType: 'inbound' as 'inbound' | 'outbound',
+    callerName: '',
+    phone: '',
+    purpose: '',
+    durationMinutes: '3',
+    notes: '',
+  });
+
+  const [newPostal, setNewPostal] = useState({
+    type: 'inward' as 'inward' | 'outward',
+    trackingNumber: '',
+    courierName: 'India Speed Post',
+    senderName: '',
+    receiverName: '',
+    address: '',
+  });
+
+  const [newEnquiry, setNewEnquiry] = useState({
+    studentName: '',
+    parentName: '',
+    phone: '',
+    gradeSeeking: 'Grade 6',
+    source: 'Walk-in' as EnquiryRecord['source'],
+  });
+
   const handleCreateVisitor = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newVisitor.visitorName || !newVisitor.phone) return;
 
+    const seq = idSeqRef.current++;
     const record: VisitorRecord = {
-      id: `v-${Date.now()}`,
+      id: `v-${seq}`,
       passNumber: `VIS-2026-0${visitors.length + 82}`,
       visitorName: newVisitor.visitorName,
       phone: newVisitor.phone,
@@ -171,6 +199,7 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
       hostPerson: '',
       hostDepartment: 'Administration',
     });
+    toast.success(`Gate Pass ${record.passNumber} issued for ${record.visitorName}.`);
   };
 
   const handleCheckoutVisitor = (id: string) => {
@@ -185,6 +214,107 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
           : v
       )
     );
+    toast.success('Visitor checked out and gate register updated.');
+  };
+
+  const handleCreateCall = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCall.callerName || !newCall.phone) return;
+    const seq = idSeqRef.current++;
+    const record: CallLogRecord = {
+      id: `c-${seq}`,
+      callType: newCall.callType,
+      callerName: newCall.callerName,
+      phone: newCall.phone,
+      purpose: newCall.purpose || 'General Reception Enquiry',
+      durationMinutes: Math.max(1, Number(newCall.durationMinutes) || 1),
+      callDate: '2026-12-02',
+      notes: newCall.notes,
+    };
+    setCallLogs((prev) => [record, ...prev]);
+    setIsCallModalOpen(false);
+    setNewCall({
+      callType: 'inbound',
+      callerName: '',
+      phone: '',
+      purpose: '',
+      durationMinutes: '3',
+      notes: '',
+    });
+    toast.success(`Logged ${record.callType} call with ${record.callerName}.`);
+  };
+
+  const handleCreatePostal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPostal.trackingNumber || !newPostal.senderName || !newPostal.receiverName) return;
+    const seq = idSeqRef.current++;
+    const record: PostalRecord = {
+      id: `p-${seq}`,
+      type: newPostal.type,
+      trackingNumber: newPostal.trackingNumber,
+      courierName: newPostal.courierName,
+      senderName: newPostal.senderName,
+      receiverName: newPostal.receiverName,
+      address: newPostal.address || 'Main Campus Reception',
+      recordDate: '2026-12-02',
+      status: newPostal.type === 'inward' ? 'received' : 'dispatched',
+    };
+    setPostals((prev) => [record, ...prev]);
+    setIsPostalModalOpen(false);
+    setNewPostal({
+      type: 'inward',
+      trackingNumber: '',
+      courierName: 'India Speed Post',
+      senderName: '',
+      receiverName: '',
+      address: '',
+    });
+    toast.success(`Postal consignment ${record.trackingNumber} added to register.`);
+  };
+
+  const handleMarkPostalDelivered = (id: string) => {
+    setPostals((prev) => prev.map((p) => (p.id === id ? { ...p, status: 'delivered' } : p)));
+    toast.success('Postal item marked delivered.');
+  };
+
+  const handleCreateEnquiry = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEnquiry.studentName || !newEnquiry.parentName || !newEnquiry.phone) return;
+    const seq = idSeqRef.current++;
+    const record: EnquiryRecord = {
+      id: `enq-${seq}`,
+      enquiryNumber: `ENQ-2026-${enquiries.length + 105}`,
+      studentName: newEnquiry.studentName,
+      parentName: newEnquiry.parentName,
+      phone: newEnquiry.phone,
+      gradeSeeking: newEnquiry.gradeSeeking,
+      source: newEnquiry.source,
+      enquiryDate: '2026-12-02',
+      status: 'new',
+    };
+    setEnquiries((prev) => [record, ...prev]);
+    setIsEnquiryModalOpen(false);
+    setNewEnquiry({
+      studentName: '',
+      parentName: '',
+      phone: '',
+      gradeSeeking: 'Grade 6',
+      source: 'Walk-in',
+    });
+    toast.success(`Admission lead ${record.enquiryNumber} created.`);
+  };
+
+  const handleAdvanceEnquiry = (id: string) => {
+    const order: EnquiryRecord['status'][] = ['new', 'contacted', 'tour_scheduled', 'admitted'];
+    setEnquiries((prev) =>
+      prev.map((enq) => {
+        if (enq.id !== id) return enq;
+        const idx = order.indexOf(enq.status);
+        const nextStatus = order[Math.min(order.length - 1, idx + 1)];
+        return { ...enq, status: nextStatus };
+      })
+    );
+    toast.success('Admission lead progressed to next CRM stage.');
   };
 
   // --- Call Log State ---
@@ -416,6 +546,36 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
               <span>New Visitor Check-In</span>
             </Button>
           )}
+          {activeTab === 'call-logs' && (
+            <Button
+              onClick={() => setIsCallModalOpen(true)}
+              size="sm"
+              className="gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Log Phone Call</span>
+            </Button>
+          )}
+          {activeTab === 'postal' && (
+            <Button
+              onClick={() => setIsPostalModalOpen(true)}
+              size="sm"
+              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Record Postal Mail</span>
+            </Button>
+          )}
+          {activeTab === 'enquiries' && (
+            <Button
+              onClick={() => setIsEnquiryModalOpen(true)}
+              size="sm"
+              className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Admission Lead</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -545,9 +705,21 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
                 key: 'status',
                 header: 'Status',
                 render: (row) => (
-                  <Badge variant="outline" className="capitalize text-[10px]">
-                    {row.status}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="capitalize text-[10px]">
+                      {row.status}
+                    </Badge>
+                    {row.status !== 'delivered' && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleMarkPostalDelivered(row.id)}
+                        className="h-6 px-2 text-[10px] text-emerald-700 hover:bg-emerald-50"
+                      >
+                        Mark Delivered
+                      </Button>
+                    )}
+                  </div>
                 ),
               },
             ]}
@@ -599,9 +771,21 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
                     admitted: 'success',
                   };
                   return (
-                    <Badge variant={variants[row.status] || 'default'} className="capitalize text-[10px] font-semibold">
-                      {row.status.replace('_', ' ')}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={variants[row.status] || 'default'} className="capitalize text-[10px] font-semibold">
+                        {row.status.replace('_', ' ')}
+                      </Badge>
+                      {row.status !== 'admitted' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleAdvanceEnquiry(row.id)}
+                          className="h-6 px-2 text-[10px] text-blue-700 border-blue-200 hover:bg-blue-50"
+                        >
+                          Advance Stage
+                        </Button>
+                      )}
+                    </div>
                   );
                 },
               },
@@ -786,6 +970,171 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
                   <Printer className="h-3.5 w-3.5" /> Print Badge
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Modal: Log Phone Call */}
+      {isCallModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200">
+            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between">
+              <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <PhoneCall className="h-4 w-4 text-indigo-600" /> Log Reception Phone Call
+              </CardTitle>
+              <button onClick={() => setIsCallModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+            </CardHeader>
+            <CardContent className="pt-4">
+              <form onSubmit={handleCreateCall} className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Direction</label>
+                    <select
+                      value={newCall.callType}
+                      onChange={(e) => setNewCall({ ...newCall, callType: e.target.value as 'inbound' | 'outbound' })}
+                      className="w-full text-xs h-9 px-2 rounded-lg border border-slate-200 bg-white"
+                    >
+                      <option value="inbound">Inbound</option>
+                      <option value="outbound">Outbound</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Duration (mins)</label>
+                    <Input
+                      type="number"
+                      min="1"
+                      value={newCall.durationMinutes}
+                      onChange={(e) => setNewCall({ ...newCall, durationMinutes: e.target.value })}
+                      className="text-xs font-mono"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Caller / Contact Name *</label>
+                  <Input required value={newCall.callerName} onChange={(e) => setNewCall({ ...newCall, callerName: e.target.value })} className="text-xs" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Phone Number *</label>
+                  <Input required value={newCall.phone} onChange={(e) => setNewCall({ ...newCall, phone: e.target.value })} className="text-xs font-mono" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Call Purpose / Notes *</label>
+                  <Input required value={newCall.purpose} onChange={(e) => setNewCall({ ...newCall, purpose: e.target.value })} className="text-xs" />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setIsCallModalOpen(false)}>Cancel</Button>
+                  <Button type="submit" size="sm" className="bg-indigo-600 text-white">Save Call Log</Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Modal: Record Postal Mail */}
+      {isPostalModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200">
+            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between">
+              <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Mail className="h-4 w-4 text-emerald-600" /> Record Postal / Courier Item
+              </CardTitle>
+              <button onClick={() => setIsPostalModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+            </CardHeader>
+            <CardContent className="pt-4">
+              <form onSubmit={handleCreatePostal} className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Direction</label>
+                    <select
+                      value={newPostal.type}
+                      onChange={(e) => setNewPostal({ ...newPostal, type: e.target.value as 'inward' | 'outward' })}
+                      className="w-full text-xs h-9 px-2 rounded-lg border border-slate-200 bg-white"
+                    >
+                      <option value="inward">Inward (Received)</option>
+                      <option value="outward">Outward (Dispatched)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Tracking / AWB # *</label>
+                    <Input required value={newPostal.trackingNumber} onChange={(e) => setNewPostal({ ...newPostal, trackingNumber: e.target.value })} className="text-xs font-mono" />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Courier Service</label>
+                  <Input value={newPostal.courierName} onChange={(e) => setNewPostal({ ...newPostal, courierName: e.target.value })} className="text-xs" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Sender *</label>
+                    <Input required value={newPostal.senderName} onChange={(e) => setNewPostal({ ...newPostal, senderName: e.target.value })} className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Recipient *</label>
+                    <Input required value={newPostal.receiverName} onChange={(e) => setNewPostal({ ...newPostal, receiverName: e.target.value })} className="text-xs" />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setIsPostalModalOpen(false)}>Cancel</Button>
+                  <Button type="submit" size="sm" className="bg-emerald-600 text-white">Save Postal Entry</Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Modal: New Admission Lead */}
+      {isEnquiryModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200">
+            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between">
+              <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-blue-600" /> Register Admission Enquiry Lead
+              </CardTitle>
+              <button onClick={() => setIsEnquiryModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+            </CardHeader>
+            <CardContent className="pt-4">
+              <form onSubmit={handleCreateEnquiry} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Candidate Student Name *</label>
+                  <Input required value={newEnquiry.studentName} onChange={(e) => setNewEnquiry({ ...newEnquiry, studentName: e.target.value })} className="text-xs" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Parent Name *</label>
+                    <Input required value={newEnquiry.parentName} onChange={(e) => setNewEnquiry({ ...newEnquiry, parentName: e.target.value })} className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Phone *</label>
+                    <Input required value={newEnquiry.phone} onChange={(e) => setNewEnquiry({ ...newEnquiry, phone: e.target.value })} className="text-xs font-mono" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Target Grade</label>
+                    <Input value={newEnquiry.gradeSeeking} onChange={(e) => setNewEnquiry({ ...newEnquiry, gradeSeeking: e.target.value })} className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Lead Source</label>
+                    <select
+                      value={newEnquiry.source}
+                      onChange={(e) => setNewEnquiry({ ...newEnquiry, source: e.target.value as EnquiryRecord['source'] })}
+                      className="w-full text-xs h-9 px-2 rounded-lg border border-slate-200 bg-white"
+                    >
+                      <option value="Walk-in">Walk-in</option>
+                      <option value="Website">Website</option>
+                      <option value="Referral">Referral</option>
+                      <option value="Social Media">Social Media</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setIsEnquiryModalOpen(false)}>Cancel</Button>
+                  <Button type="submit" size="sm" className="bg-blue-600 text-white">Save Lead</Button>
+                </div>
+              </form>
             </CardContent>
           </Card>
         </div>

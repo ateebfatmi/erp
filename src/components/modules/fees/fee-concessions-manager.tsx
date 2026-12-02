@@ -1,33 +1,24 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import { toast } from 'sonner';
 import {
   FeeConcessionApplication,
   ConcessionType,
   INITIAL_CONCESSION_APPLICATIONS,
-  calculateFeeConcession,
   createConcessionApplication,
   sanctionConcessionApplication,
   rejectConcessionApplication,
 } from '@/modules/fees/concessions';
 import {
   Percent,
-  CheckCircle2,
   Clock,
-  AlertTriangle,
-  Award,
   Users,
   Search,
   Plus,
   Printer,
-  ShieldCheck,
-  FileText,
   DollarSign,
   Scale,
-  Sparkles,
-  ArrowRight,
   Eye,
   Check,
   X,
@@ -81,7 +72,8 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('ALL');
   const [selectedAppForSlip, setSelectedAppForSlip] = useState<FeeConcessionApplication | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<FeeConcessionApplication | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   // New Concession Modal State
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
@@ -118,18 +110,23 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
   const handleSanction = (id: string) => {
     const updated = sanctionConcessionApplication(applications, id, 'Dr. Anita Roy (Principal)');
     setApplications(updated);
-    setFeedback('Fee concession sanctioned successfully and reconciled in Bursar ledger.');
-    setTimeout(() => setFeedback(null), 4000);
+    toast.success('Fee concession sanctioned successfully and reconciled in Bursar ledger.');
   };
 
-  // Action: Reject
-  const handleReject = (id: string) => {
-    const reason = prompt('Please enter the official rejection reason for the audit log:');
-    if (!reason) return;
-    const updated = rejectConcessionApplication(applications, id, reason);
+  // Action: Reject via inline modal (replaces native browser prompt)
+  const handleConfirmReject = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectTarget) return;
+    const trimmed = rejectReason.trim();
+    if (trimmed.length < 3) {
+      toast.error('Please enter a valid official rejection reason.');
+      return;
+    }
+    const updated = rejectConcessionApplication(applications, rejectTarget.id, trimmed);
     setApplications(updated);
-    setFeedback('Concession application rejected with auditor remarks.');
-    setTimeout(() => setFeedback(null), 4000);
+    toast.success(`Concession ${rejectTarget.id} rejected with auditor remarks.`);
+    setRejectTarget(null);
+    setRejectReason('');
   };
 
   // Action: New application submit
@@ -151,8 +148,7 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
       setApplications([newApp, ...applications]);
       setIsApplyModalOpen(false);
       setSelectedAppForSlip(newApp);
-      setFeedback(`Concession application submitted for ${newApp.studentName} (${newApp.discountPercentage}% discount).`);
-      setTimeout(() => setFeedback(null), 5000);
+      toast.success(`Concession application submitted for ${newApp.studentName} (${newApp.discountPercentage}% discount).`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Error processing concession');
     }
@@ -160,21 +156,6 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
 
   return (
     <div className="space-y-6">
-      {/* Toast Feedback */}
-      {feedback && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 rounded-xl text-xs flex items-center justify-between shadow-xs animate-in fade-in duration-200">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-            <span className="font-semibold">{feedback}</span>
-          </div>
-          <button
-            onClick={() => setFeedback(null)}
-            className="text-xs text-emerald-700 hover:text-emerald-950 font-bold"
-          >
-            &times;
-          </button>
-        </div>
-      )}
 
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-emerald-950 via-slate-900 to-teal-950 text-white rounded-2xl p-6 shadow-xl border border-emerald-700/40 relative overflow-hidden">
@@ -411,8 +392,12 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
                                 <span>Sanction</span>
                               </button>
                               <button
-                                onClick={() => handleReject(app.id)}
+                                onClick={() => {
+                                  setRejectTarget(app);
+                                  setRejectReason('');
+                                }}
                                 className="px-2 py-1 text-destructive hover:bg-destructive/10 rounded text-xs font-semibold"
+                                title="Reject with Auditor Remarks"
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>
@@ -672,6 +657,48 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
                   className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold"
                 >
                   Grant & Settle Ledger
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Concession Modal */}
+      {rejectTarget && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-card border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl relative text-foreground">
+            <h3 className="font-bold text-base text-foreground mb-1">
+              Reject Fee Concession Request
+            </h3>
+            <p className="text-xs text-muted-foreground mb-4">
+              Recording rejection reason for <span className="font-semibold text-foreground">{rejectTarget.studentName}</span> ({rejectTarget.id}) in the Bursar audit log.
+            </p>
+            <form onSubmit={handleConfirmReject} className="space-y-3 text-xs">
+              <div>
+                <label className="font-semibold text-foreground block mb-1">Official Rejection Reason *</label>
+                <textarea
+                  rows={3}
+                  required
+                  placeholder="e.g. Supporting income certificate expired or sibling enrollment unverifiable..."
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  className="w-full bg-muted/50 border border-input rounded-lg p-2 text-xs text-foreground focus:outline-none"
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2 border-t border-border">
+                <button
+                  type="button"
+                  onClick={() => setRejectTarget(null)}
+                  className="px-3 py-1.5 rounded-lg border border-border text-xs hover:bg-muted font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 bg-destructive hover:bg-destructive/90 text-destructive-foreground rounded-lg text-xs font-semibold"
+                >
+                  Confirm Rejection
                 </button>
               </div>
             </form>
