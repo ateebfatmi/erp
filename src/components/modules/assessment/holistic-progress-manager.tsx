@@ -13,15 +13,9 @@ import {
   Home,
   CheckCircle2,
   Printer,
-  FileText,
   Star,
   Award,
-  Compass,
-  AlertTriangle,
   Lightbulb,
-  ShieldCheck,
-  Send,
-  Eye,
   Lock,
 } from 'lucide-react';
 import {
@@ -30,7 +24,6 @@ import {
   calculateCompetencyIndex,
   validateHpcCompletion,
   finalizeHolisticProgressCard,
-  CompetencyLevel,
 } from '@/modules/assessment/holistic-progress';
 
 interface Props {
@@ -174,13 +167,18 @@ export function HolisticProgressManager({ role = 'teacher' }: Props) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={validation.isComplete ? 'success' : 'outline'} className="text-[10px]">
+            {validation.isComplete
+              ? '360° Inputs Complete'
+              : `${validation.missingSections.length} Pending Section(s)`}
+          </Badge>
           {hpc.status === 'FINALIZED' ? (
             <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 flex items-center gap-1">
               <Lock className="h-3 w-3" />
               Finalized & Stamped
             </Badge>
-          ) : (
+          ) : (role === 'teacher' || role === 'admin') ? (
             <Button
               size="sm"
               onClick={handleFinalize}
@@ -189,7 +187,7 @@ export function HolisticProgressManager({ role = 'teacher' }: Props) {
               <CheckCircle2 className="h-3.5 w-3.5" />
               Finalize 360° HPC
             </Button>
-          )}
+          ) : null}
 
           <Button
             size="sm"

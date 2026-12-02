@@ -1,23 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
   FileText,
   Printer,
-  Download,
   ShieldCheck,
-  Building2,
-  Calendar,
-  Clock,
   AlertTriangle,
-  QrCode,
-  User,
-  CheckCircle2,
   School,
-  Lock,
 } from 'lucide-react';
 import {
   CbseAdmitCard,
@@ -61,6 +52,24 @@ export function AdmitCardManager({
           </div>
 
           <div className="flex items-center gap-2">
+            {role === 'admin' && !releaseStatus.canDownload && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setCard((prev) => ({
+                    ...prev,
+                    isFeeCleared: true,
+                    attendancePercentage: Math.max(prev.attendancePercentage, 75),
+                  }))
+                }
+                className="gap-1.5 border-amber-300 text-amber-800 hover:bg-amber-50 cursor-pointer text-xs font-semibold"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Override Hold</span>
+              </Button>
+            )}
             <Button
               size="sm"
               disabled={!releaseStatus.canDownload}

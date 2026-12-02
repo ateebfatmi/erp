@@ -11,10 +11,7 @@ import {
   Calendar,
   MapPin,
   CheckCircle2,
-  Sparkles,
-  Users,
   Award,
-  PlusCircle,
   Flag,
   Timer,
   Vote,
@@ -22,7 +19,6 @@ import {
 import {
   HouseName,
   HouseEvent,
-  HouseMedalStanding,
   INITIAL_HOUSE_EVENTS,
   INITIAL_MEDAL_TALLIES,
   calculateMedalStandings,
@@ -75,7 +71,9 @@ export function HouseManager({ role = 'admin' }: Props) {
       [thirdHouse]: { ...prev[thirdHouse], bronze: prev[thirdHouse].bronze + 1 },
     }));
 
-    setFeedback(`Event "${concludedEvent.title}" concluded! Gold: ${firstHouse}, Silver: ${secondHouse}, Bronze: ${thirdHouse}.`);
+    setFeedback(
+      `Event "${concludedEvent.title}" concluded! Gold: ${firstHouse} (+${pointsAwarded[firstHouse]} pts), Silver: ${secondHouse} (+${pointsAwarded[secondHouse]} pts), Bronze: ${thirdHouse} (+${pointsAwarded[thirdHouse]} pts).`
+    );
     setSelectedEventToConclude(null);
     setHonoreeText('');
     setTimeout(() => setFeedback(null), 5000);

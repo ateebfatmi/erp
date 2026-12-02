@@ -13,33 +13,19 @@ import {
   CheckCircle2,
   Clock,
   Printer,
-  FileText,
   AlertTriangle,
   RotateCcw,
-  Sparkle,
-  Sliders,
   Package,
-  Calendar,
-  Building,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
   AlliedSpecialist,
   SensoryEquipment,
   TherapySessionLog,
   TherapyType,
-  SpecialistRole,
   StudentArousalState,
   evaluateResourceRoomCompliance,
   toggleEquipmentAssignment,
@@ -53,7 +39,7 @@ interface InclusiveResourceRoomManagerProps {
 }
 
 export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResourceRoomManagerProps) {
-  const [specialists, setSpecialists] = useState<AlliedSpecialist[]>(INITIAL_SPECIALISTS);
+  const [specialists] = useState<AlliedSpecialist[]>(INITIAL_SPECIALISTS);
   const [equipment, setEquipment] = useState<SensoryEquipment[]>(INITIAL_EQUIPMENT);
   const [sessions, setSessions] = useState<TherapySessionLog[]>(INITIAL_THERAPY_SESSIONS);
 
@@ -192,7 +178,7 @@ export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResour
             </Badge>
             <Badge className="bg-emerald-500/30 text-emerald-200 border-emerald-400/40 text-xs py-0.5 flex items-center gap-1">
               <Sparkles className="h-3 w-3" />
-              RPwD Act 2016 Section 16
+              {role === 'admin' ? 'RPwD Act 2016 • Admin Desk' : 'RPwD Act 2016 • Specialist Clinic'}
             </Badge>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2">
@@ -757,13 +743,23 @@ export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResour
             </div>
 
             <form onSubmit={handleCreateSessionSubmit} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="font-medium text-slate-700 block mb-1">Student Full Name</label>
                   <Input
                     value={newStudentName}
                     onChange={(e) => setNewStudentName(e.target.value)}
                     className="text-xs h-8"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">CWSN Student ID</label>
+                  <Input
+                    value={newStudentId}
+                    onChange={(e) => setNewStudentId(e.target.value)}
+                    placeholder="CWSN-2024-002"
+                    className="text-xs h-8 font-mono"
                     required
                   />
                 </div>
