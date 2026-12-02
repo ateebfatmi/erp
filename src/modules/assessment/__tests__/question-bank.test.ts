@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   calculateCognitiveDistribution,
   generateExamPaperFromBlueprint,
+  generateShuffledPaperSet,
   INITIAL_QUESTION_BANK,
+  serializeAnswerKeyCsv,
+  validateExamBlueprint,
 } from '../question-bank';
 
 describe('CBSE Question Bank & Auto Exam Blueprint Generator', () => {
@@ -42,5 +45,43 @@ describe('CBSE Question Bank & Auto Exam Blueprint Generator', () => {
     expect(paper.generalInstructions.length).toBeGreaterThan(0);
     expect(paper.maxMarks).toBe(16);
     expect(paper.durationMinutes).toBe(180);
+  });
+
+  it('reconciles CBSE blueprint difficulty & chapter percentages accurately', () => {
+    const valid = validateExamBlueprint({
+      easyPct: 30,
+      mediumPct: 50,
+      hardPct: 20,
+      chapters: [
+        { chapter: 'Calculus', pct: 60 },
+        { chapter: 'Algebra & Matrices', pct: 40 },
+      ],
+    });
+    expect(valid.reconciled).toBe(true);
+    expect(valid.issues).toHaveLength(0);
+
+    const invalid = validateExamBlueprint({
+      easyPct: 30,
+      mediumPct: 40,
+      hardPct: 20,
+      chapters: [{ chapter: 'Calculus', pct: 80 }],
+    });
+    expect(invalid.reconciled).toBe(false);
+    expect(invalid.issues.length).toBe(2);
+  });
+
+  it('generates deterministic Set A/B/C variants and marking scheme answer key CSV', () => {
+    const basePaper = generateExamPaperFromBlueprint(INITIAL_QUESTION_BANK, '041', 12);
+    const setA = generateShuffledPaperSet(basePaper, 'A');
+    const setB = generateShuffledPaperSet(basePaper, 'B');
+
+    expect(setA.securityDigest).toContain('SETA');
+    expect(setB.securityDigest).toContain('SETB');
+    // Section A has 2 questions, Set B rotates their order
+    expect(setB.sections[0].questions[0].id).not.toBe(setA.sections[0].questions[0].id);
+
+    const csv = serializeAnswerKeyCsv(setB, 'B');
+    expect(csv).toContain('Set,Section,Q.No,Chapter,Type,Marks,Marking Scheme');
+    expect(csv).toContain('B,"Section A');
   });
 });

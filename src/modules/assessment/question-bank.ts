@@ -188,6 +188,108 @@ export function generateExamPaperFromBlueprint(
   };
 }
 
+export type PaperSetCode = 'A' | 'B' | 'C';
+
+export interface BlueprintReconciliationResult {
+  difficultySum: number;
+  difficultyOk: boolean;
+  chapterSum: number;
+  chapterOk: boolean;
+  reconciled: boolean;
+  issues: string[];
+}
+
+const RECONCILE_EPSILON = 0.001;
+
+/**
+ * Validates CBSE exam blueprint difficulty split (Easy + Medium + Hard = 100%)
+ * and optional chapter weightage reconciliation (= 100%).
+ */
+export function validateExamBlueprint(input: {
+  easyPct: number;
+  mediumPct: number;
+  hardPct: number;
+  chapters?: Array<{ chapter: string; pct: number }>;
+}): BlueprintReconciliationResult {
+  const issues: string[] = [];
+  const difficultySum = Number((input.easyPct + input.mediumPct + input.hardPct).toFixed(2));
+  const difficultyOk = Math.abs(difficultySum - 100) < RECONCILE_EPSILON;
+  if (!difficultyOk) {
+    issues.push(`Difficulty weightage sums to ${difficultySum}% (must equal 100%).`);
+  }
+
+  const activeChapters = (input.chapters || []).filter((c) => c.chapter.trim().length > 0);
+  const chapterSum = Number(
+    activeChapters.reduce((sum, c) => sum + c.pct, 0).toFixed(2)
+  );
+  const chapterOk = activeChapters.length === 0 || Math.abs(chapterSum - 100) < RECONCILE_EPSILON;
+  if (!chapterOk) {
+    issues.push(`Chapter weightage sums to ${chapterSum}% (must equal 100%).`);
+  }
+
+  return {
+    difficultySum,
+    difficultyOk,
+    chapterSum,
+    chapterOk,
+    reconciled: difficultyOk && chapterOk,
+    issues,
+  };
+}
+
+/**
+ * Creates deterministic anti-copying Set A/B/C variants of a generated exam paper.
+ */
+export function generateShuffledPaperSet(
+  paper: GeneratedExamPaper,
+  setCode: PaperSetCode
+): GeneratedExamPaper & { setCode: PaperSetCode; securityDigest: string } {
+  const shift = setCode === 'A' ? 0 : setCode === 'B' ? 1 : 2;
+  const sections = paper.sections.map((sec) => {
+    const qs = sec.questions;
+    if (qs.length <= 1 || shift === 0) return sec;
+    const rotated = qs.map((_, idx) => qs[(idx + shift) % qs.length]);
+    return {
+      ...sec,
+      questions: setCode === 'C' ? [...rotated].reverse() : rotated,
+    };
+  });
+
+  return {
+    ...paper,
+    sections,
+    setCode,
+    securityDigest: `DPGA-${paper.subjectCode}-G${paper.grade}-SET${setCode}-${paper.maxMarks}M`,
+  };
+}
+
+/**
+ * Serializes the official CBSE marking scheme answer key CSV for a paper set.
+ */
+export function serializeAnswerKeyCsv(
+  paper: GeneratedExamPaper,
+  setCode: PaperSetCode
+): string {
+  const headers = ['Set', 'Section', 'Q.No', 'Chapter', 'Type', 'Marks', 'Marking Scheme'];
+  const rows: string[] = [headers.join(',')];
+  paper.sections.forEach((sec) => {
+    sec.questions.forEach((q, idx) => {
+      rows.push(
+        [
+          setCode,
+          `"${sec.sectionName.replace(/"/g, '""')}"`,
+          `Q${idx + 1}`,
+          `"${q.chapter.replace(/"/g, '""')}"`,
+          q.questionType,
+          String(q.marks),
+          `"${q.answerScheme.replace(/"/g, '""')}"`,
+        ].join(',')
+      );
+    });
+  });
+  return rows.join('\n');
+}
+
 /**
  * Curated Pre-seeded Question Bank for Mathematics (041) Class 12
  */

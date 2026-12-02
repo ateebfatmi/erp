@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -8,35 +8,55 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   BookOpen,
-  FileText,
   Sparkles,
-  Layers,
   Printer,
   CheckCircle2,
   PlusCircle,
-  HelpCircle,
   Eye,
   EyeOff,
   Download,
+  SlidersHorizontal,
+  ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   BankQuestion,
   QuestionType,
   CognitiveLevel,
   GeneratedExamPaper,
+  PaperSetCode,
   INITIAL_QUESTION_BANK,
   calculateCognitiveDistribution,
   generateExamPaperFromBlueprint,
+  generateShuffledPaperSet,
+  serializeAnswerKeyCsv,
+  validateExamBlueprint,
 } from '@/modules/assessment/question-bank';
 
 export function QuestionBankManager() {
   const [bank, setBank] = useState<BankQuestion[]>(INITIAL_QUESTION_BANK);
-  const [activeTab, setActiveTab] = useState<'bank' | 'generate' | 'newQuestion'>('bank');
+  const [activeTab, setActiveTab] = useState<'bank' | 'blueprint' | 'generate' | 'newQuestion'>('bank');
   const [selectedType, setSelectedType] = useState<QuestionType | 'ALL'>('ALL');
   const [selectedCognitive, setSelectedCognitive] = useState<CognitiveLevel | 'ALL'>('ALL');
   const [showAnswerFor, setShowAnswerFor] = useState<Record<string, boolean>>({});
   const [generatedPaper, setGeneratedPaper] = useState<GeneratedExamPaper | null>(null);
+  const [activeSetCode, setActiveSetCode] = useState<PaperSetCode>('A');
+  const [showPaperAnswerKey, setShowPaperAnswerKey] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const qSeqRef = useRef(100);
+
+  // Blueprint State
+  const [easyPct, setEasyPct] = useState<number>(30);
+  const [mediumPct, setMediumPct] = useState<number>(50);
+  const [hardPct, setHardPct] = useState<number>(20);
+  const [blueprintTitle, setBlueprintTitle] = useState(
+    'CBSE All India Senior School Certificate Pre-Board Exam 2025-26'
+  );
+  const [chapterWeights, setChapterWeights] = useState<Array<{ chapter: string; pct: number }>>([
+    { chapter: 'Calculus & Differential Equations', pct: 45 },
+    { chapter: 'Algebra, Matrices & Determinants', pct: 35 },
+    { chapter: 'Probability & Linear Programming', pct: 20 },
+  ]);
 
   // New Question Form State
   const [newChapter, setNewChapter] = useState('Differential Equations');
@@ -47,6 +67,21 @@ export function QuestionBankManager() {
   const [newAnswerScheme, setNewAnswerScheme] = useState('');
 
   const distribution = calculateCognitiveDistribution(bank);
+  const blueprintCheck = useMemo(
+    () =>
+      validateExamBlueprint({
+        easyPct,
+        mediumPct,
+        hardPct,
+        chapters: chapterWeights,
+      }),
+    [easyPct, mediumPct, hardPct, chapterWeights]
+  );
+
+  const activeSetPaper = useMemo(() => {
+    if (!generatedPaper) return null;
+    return generateShuffledPaperSet(generatedPaper, activeSetCode);
+  }, [generatedPaper, activeSetCode]);
 
   const filteredQuestions = bank.filter((q) => {
     const matchesType = selectedType === 'ALL' || q.questionType === selectedType;
@@ -59,24 +94,47 @@ export function QuestionBankManager() {
   };
 
   const handleGeneratePaper = () => {
+    if (!blueprintCheck.reconciled) {
+      toast.error(blueprintCheck.issues[0] || 'Blueprint percentages must sum to 100%.');
+      setActiveTab('blueprint');
+      return;
+    }
     const paper = generateExamPaperFromBlueprint(
       bank,
       '041',
       12,
-      'CBSE All India Senior School Certificate Pre-Board Exam 2024-25'
+      blueprintTitle.trim() || 'CBSE All India Senior School Certificate Pre-Board Exam 2025-26'
     );
     setGeneratedPaper(paper);
     setActiveTab('generate');
-    setFeedback(`Generated complete examination paper: "${paper.title}" with 5 sections.`);
+    const msg = `Generated "${paper.title}" (Set ${activeSetCode}) with 5 CBSE sections.`;
+    setFeedback(msg);
+    toast.success(msg);
     setTimeout(() => setFeedback(null), 5000);
+  };
+
+  const handleExportAnswerKeyCsv = () => {
+    if (!activeSetPaper) return;
+    const csv = serializeAnswerKeyCsv(activeSetPaper, activeSetCode);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `${activeSetPaper.securityDigest}_AnswerKey.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(`Downloaded Answer Key CSV for Set ${activeSetCode}`);
   };
 
   const handleAddQuestion = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newQuestionText || !newAnswerScheme) return;
+    qSeqRef.current += 1;
 
     const newQ: BankQuestion = {
-      id: `q-${Date.now()}`,
+      id: `q-${qSeqRef.current}`,
       subjectCode: '041',
       subjectName: 'Mathematics Standard',
       grade: 12,
@@ -160,8 +218,8 @@ export function QuestionBankManager() {
       </Card>
 
       {/* Tabs & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4 no-print">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={activeTab === 'bank' ? 'default' : 'outline'}
             size="sm"
@@ -170,6 +228,16 @@ export function QuestionBankManager() {
           >
             <BookOpen className="h-3.5 w-3.5" />
             Question Repository ({filteredQuestions.length})
+          </Button>
+
+          <Button
+            variant={activeTab === 'blueprint' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setActiveTab('blueprint')}
+            className="text-xs h-8 flex items-center gap-1.5"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Blueprint &amp; Weightage
           </Button>
 
           <Button
@@ -302,25 +370,198 @@ export function QuestionBankManager() {
         </div>
       )}
 
-      {/* TAB 2: AUTO-GENERATED CBSE EXAM PAPER */}
-      {activeTab === 'generate' && generatedPaper && (
+      {/* TAB 2: EXAM BLUEPRINT & WEIGHTAGE RECONCILIATION */}
+      {activeTab === 'blueprint' && (
+        <Card className="border-slate-200 shadow-xs">
+          <CardHeader className="pb-3 border-b border-slate-100">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <SlidersHorizontal className="h-4 w-4 text-indigo-600" />
+                  CBSE Exam Blueprint &amp; Difficulty Reconciliation
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500">
+                  Configure Easy / Average / HOTS difficulty mix and chapter weightages; must reconcile to 100% before compilation.
+                </CardDescription>
+              </div>
+              <Badge
+                variant={blueprintCheck.reconciled ? 'success' : 'destructive'}
+                className="text-xs gap-1"
+              >
+                {blueprintCheck.reconciled ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5" /> 100% Reconciled
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="h-3.5 w-3.5" /> Reconciliation Error
+                  </>
+                )}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-5 space-y-5 text-xs">
+            <div>
+              <label className="font-semibold text-slate-700 block mb-1">Examination Paper Title</label>
+              <Input
+                value={blueprintTitle}
+                onChange={(e) => setBlueprintTitle(e.target.value)}
+                className="text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+                <label className="font-bold text-emerald-900 block">Easy / Recall (%)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={easyPct}
+                  onChange={(e) => setEasyPct(Number(e.target.value) || 0)}
+                  className="text-xs font-mono bg-white"
+                />
+              </div>
+              <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200 space-y-1.5">
+                <label className="font-bold text-blue-900 block">Average / Application (%)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={mediumPct}
+                  onChange={(e) => setMediumPct(Number(e.target.value) || 0)}
+                  className="text-xs font-mono bg-white"
+                />
+              </div>
+              <div className="p-3 rounded-lg bg-purple-50/70 border border-purple-200 space-y-1.5">
+                <label className="font-bold text-purple-900 block">HOTS / Analytical (%)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={hardPct}
+                  onChange={(e) => setHardPct(Number(e.target.value) || 0)}
+                  className="text-xs font-mono bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800">Chapter Weightage Distribution (%)</span>
+                <span className="font-mono text-slate-600">
+                  Sum: <strong>{blueprintCheck.chapterSum}%</strong>
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {chapterWeights.map((cw, idx) => (
+                  <div key={cw.chapter} className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 space-y-1.5">
+                    <span className="font-semibold text-slate-800 block truncate">{cw.chapter}</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={cw.pct}
+                      onChange={(e) => {
+                        const nextPct = Number(e.target.value) || 0;
+                        setChapterWeights((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, pct: nextPct } : item))
+                        );
+                      }}
+                      className="text-xs font-mono bg-white"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {!blueprintCheck.reconciled && (
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 space-y-1">
+                {blueprintCheck.issues.map((issue) => (
+                  <p key={issue} className="font-medium">&bull; {issue}</p>
+                ))}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button
+                size="sm"
+                onClick={handleGeneratePaper}
+                disabled={!blueprintCheck.reconciled}
+                className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Compile Multi-Set Paper (Set A/B/C)
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* TAB 3: AUTO-GENERATED CBSE EXAM PAPER */}
+      {activeTab === 'generate' && activeSetPaper && (
         <Card className="border-slate-300 shadow-md bg-white printable-document">
           <CardHeader className="text-center pb-4 border-b border-slate-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-2 border-b border-slate-100 no-print">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-600 mr-1">Variant Set:</span>
+                {(['A', 'B', 'C'] as const).map((code) => (
+                  <Button
+                    key={code}
+                    type="button"
+                    size="sm"
+                    variant={activeSetCode === code ? 'default' : 'outline'}
+                    onClick={() => setActiveSetCode(code)}
+                    className="h-7 px-2.5 text-xs font-mono"
+                  >
+                    Set {code}
+                  </Button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowPaperAnswerKey((v) => !v)}
+                  className="h-7 text-xs gap-1"
+                >
+                  {showPaperAnswerKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  {showPaperAnswerKey ? 'Hide Invigilator Key' : 'Show Invigilator Key'}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportAnswerKeyCsv}
+                  className="h-7 text-xs gap-1"
+                >
+                  <Download className="h-3.5 w-3.5 text-emerald-600" />
+                  Answer Key CSV
+                </Button>
+              </div>
+            </div>
+
             <div className="space-y-1">
-              <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider">
-                CENTRAL BOARD OF SECONDARY EDUCATION
-              </Badge>
+              <div className="flex items-center justify-center gap-2 flex-wrap">
+                <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider">
+                  CENTRAL BOARD OF SECONDARY EDUCATION
+                </Badge>
+                <Badge className="bg-slate-900 text-white text-[10px] font-mono gap-1">
+                  <ShieldCheck className="h-3 w-3 text-emerald-400" />
+                  SET {activeSetPaper.setCode} &bull; {activeSetPaper.securityDigest}
+                </Badge>
+              </div>
               <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-                {generatedPaper.title}
+                {activeSetPaper.title}
               </h2>
-              <div className="flex items-center justify-center gap-4 text-xs font-semibold text-slate-700 pt-1">
-                <span>Subject: {generatedPaper.subjectName} ({generatedPaper.subjectCode})</span>
+              <div className="flex items-center justify-center gap-4 text-xs font-semibold text-slate-700 pt-1 flex-wrap">
+                <span>Subject: {activeSetPaper.subjectName} ({activeSetPaper.subjectCode})</span>
                 <span>•</span>
-                <span>Class: {generatedPaper.grade}</span>
+                <span>Class: {activeSetPaper.grade}</span>
                 <span>•</span>
-                <span>Maximum Marks: {generatedPaper.maxMarks}</span>
+                <span>Maximum Marks: {activeSetPaper.maxMarks}</span>
                 <span>•</span>
-                <span>Time Allowed: {generatedPaper.durationMinutes / 60} Hours</span>
+                <span>Time Allowed: {activeSetPaper.durationMinutes / 60} Hours</span>
               </div>
             </div>
           </CardHeader>
@@ -332,14 +573,14 @@ export function QuestionBankManager() {
                 General Instructions:
               </strong>
               <ol className="list-decimal pl-4 space-y-0.5 text-[11px]">
-                {generatedPaper.generalInstructions.map((inst, idx) => (
+                {activeSetPaper.generalInstructions.map((inst, idx) => (
                   <li key={idx}>{inst}</li>
                 ))}
               </ol>
             </div>
 
             {/* Sections */}
-            {generatedPaper.sections.map((sec, secIdx) => (
+            {activeSetPaper.sections.map((sec, secIdx) => (
               <div key={secIdx} className="space-y-3 pt-3 border-t border-slate-200">
                 <div className="flex items-center justify-between">
                   <h3 className="font-bold text-sm text-slate-900">{sec.sectionName}</h3>
@@ -370,6 +611,12 @@ export function QuestionBankManager() {
                           ))}
                         </div>
                       )}
+
+                      {showPaperAnswerKey && (
+                        <div className="mt-1 p-2 rounded bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900">
+                          <strong>Marking Scheme:</strong> {q.answerScheme}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -380,14 +627,23 @@ export function QuestionBankManager() {
               <Button
                 variant="outline"
                 size="sm"
+                onClick={handleExportAnswerKeyCsv}
+                className="text-xs h-8 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 text-emerald-600" />
+                Export Answer Key (CSV)
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => {
-                  toast.success('Opening print-ready CBSE Question Paper layout...');
+                  toast.success(`Opening print-ready Set ${activeSetPaper.setCode} CBSE Question Paper...`);
                   window.print();
                 }}
                 className="text-xs h-8 flex items-center gap-1.5 cursor-pointer"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Print / Export Paper PDF
+                Print Set {activeSetPaper.setCode} Paper PDF
               </Button>
             </div>
           </CardContent>
