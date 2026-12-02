@@ -1,22 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
 import {
   FileCheck,
   CheckCircle2,
-  XCircle,
   Clock,
   Download,
-  AlertTriangle,
-  Building,
-  BookOpen,
-  CreditCard,
-  FlaskConical,
-  Trophy,
   Plus,
   ShieldCheck,
   Lock,
@@ -142,7 +136,13 @@ const INITIAL_CLEARANCES: StudentClearanceRecord[] = [
 
 export function NoDuesManager() {
   const [clearances, setClearances] = useState<StudentClearanceRecord[]>(INITIAL_CLEARANCES);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [studentName, setStudentName] = useState('');
+  const [admissionNo, setAdmissionNo] = useState('');
+  const [gradeSection, setGradeSection] = useState('Grade 9-B');
+  const [fatherName, setFatherName] = useState('');
+  const [withdrawalReason, setWithdrawalReason] = useState('');
+  const seqRef = useRef(100);
 
   const clearedCount = clearances.filter((c) => c.authorizedForTcGeneration).length;
   const pendingCount = clearances.filter((c) => !c.authorizedForTcGeneration).length;
@@ -154,23 +154,34 @@ export function NoDuesManager() {
         return updateDepartmentClearance(c, dept, 'APPROVED_CLEAR', 0, [], 'All liabilities cleared and signed off.');
       })
     );
-    setFeedback(`Department clearance granted for ${dept}.`);
-    setTimeout(() => setFeedback(null), 5000);
+    toast.success(`Department clearance granted for ${dept.replace('_', ' ')}.`);
+  };
+
+  const handleInitiateClearance = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!studentName.trim() || !admissionNo.trim() || !fatherName.trim()) {
+      toast.error('Student name, admission number, and guardian name are required.');
+      return;
+    }
+    const created = initiateNoDuesApplication({
+      studentId: `std-${seqRef.current++}`,
+      studentName: studentName.trim(),
+      admissionNo: admissionNo.trim(),
+      gradeSection: gradeSection.trim() || 'Grade 10-A',
+      fatherName: fatherName.trim(),
+      withdrawalReason: withdrawalReason.trim() || 'Parent Transfer Request',
+    });
+    setClearances((prev) => [created, ...prev]);
+    setIsNewModalOpen(false);
+    setStudentName('');
+    setAdmissionNo('');
+    setFatherName('');
+    setWithdrawalReason('');
+    toast.success(`Initiated 4-department No-Dues workflow (${created.clearanceId}) for ${created.studentName}.`);
   };
 
   return (
     <div className="space-y-6">
-      {/* Toast */}
-      {feedback && (
-        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between text-emerald-800 text-xs font-medium animate-in fade-in duration-200">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-shrink-0" />
-            <span>{feedback}</span>
-          </div>
-          <Badge variant="success">Updated</Badge>
-        </div>
-      )}
-
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
         <div>
@@ -182,6 +193,14 @@ export function NoDuesManager() {
             CBSE Transfer Certificate (TC) issuance requires mandatory clearance across Library, Accounts, Science Labs, and Sports Wings.
           </p>
         </div>
+        <Button
+          size="sm"
+          onClick={() => setIsNewModalOpen(true)}
+          className="text-xs gap-1.5 bg-amber-600 hover:bg-amber-700 text-white shrink-0"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Initiate No-Dues Clearance
+        </Button>
       </div>
 
       {/* KPI Cards */}
@@ -358,13 +377,21 @@ export function NoDuesManager() {
 
                       {/* TC Readiness */}
                       <td className="py-3 px-3 text-center">
-                        {c.authorizedForTcGeneration ? (
+                        {check.eligible ? (
                           <div className="inline-flex items-center gap-1 text-emerald-700 font-bold text-xs">
                             <CheckCircle2 className="h-4 w-4" /> Ready
                           </div>
                         ) : (
-                          <div className="inline-flex items-center gap-1 text-amber-700 font-semibold text-xs">
-                            <Lock className="h-3.5 w-3.5" /> Locked
+                          <div
+                            className="inline-flex flex-col items-center text-amber-700 font-semibold text-xs"
+                            title={check.blockingReasons.join(' | ')}
+                          >
+                            <span className="inline-flex items-center gap-1">
+                              <Lock className="h-3.5 w-3.5" /> Locked
+                            </span>
+                            <span className="text-[10px] font-normal text-amber-600">
+                              {check.blockingReasons.length} pending
+                            </span>
                           </div>
                         )}
                       </td>
@@ -399,6 +426,45 @@ export function NoDuesManager() {
           </div>
         </CardContent>
       </Card>
+
+      {isNewModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6">
+            <h2 className="text-sm font-bold text-slate-900 mb-1">Initiate Student No-Dues Clearance</h2>
+            <p className="text-xs text-slate-500 mb-4">
+              Creates mandatory Library, Fee Accounts, Labs, and Sports sign-off checks before TC issuance.
+            </p>
+            <form onSubmit={handleInitiateClearance} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Student Full Name *</label>
+                <Input required value={studentName} onChange={(e) => setStudentName(e.target.value)} className="h-8 text-xs" placeholder="e.g. Kabir Sengupta" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Admission No. *</label>
+                  <Input required value={admissionNo} onChange={(e) => setAdmissionNo(e.target.value)} className="h-8 text-xs font-mono" placeholder="DPS-2026-0501" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Class & Section</label>
+                  <Input value={gradeSection} onChange={(e) => setGradeSection(e.target.value)} className="h-8 text-xs" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Father / Guardian Name *</label>
+                <Input required value={fatherName} onChange={(e) => setFatherName(e.target.value)} className="h-8 text-xs" placeholder="e.g. Mr. Deep Sengupta" />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Withdrawal Cause</label>
+                <Input value={withdrawalReason} onChange={(e) => setWithdrawalReason(e.target.value)} className="h-8 text-xs" placeholder="Parent relocation / higher studies" />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <Button type="button" variant="outline" size="sm" onClick={() => setIsNewModalOpen(false)}>Cancel</Button>
+                <Button type="submit" size="sm" className="bg-amber-600 hover:bg-amber-700 text-white">Initiate Clearance</Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

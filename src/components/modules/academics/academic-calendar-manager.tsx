@@ -15,14 +15,10 @@ import {
   Download,
   Plus,
   CheckCircle2,
-  AlertCircle,
-  Clock,
   Sparkles,
   BookOpen,
-  Filter,
   Users,
   Search,
-  Check,
 } from 'lucide-react';
 
 interface AcademicCalendarManagerProps {
@@ -369,6 +365,20 @@ export function AcademicCalendarManager({ viewMode = 'admin' }: AcademicCalendar
 
         {/* Category Filter & Search */}
         <div className="flex items-center gap-2 flex-wrap">
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            aria-label="Filter calendar category"
+            className="bg-muted/50 border border-input rounded-lg px-2.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500"
+          >
+            <option value="ALL">All Categories</option>
+            {Object.entries(EVENT_TYPE_STYLES).map(([key, style]) => (
+              <option key={key} value={key}>
+                {style.label}
+              </option>
+            ))}
+          </select>
+
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-2.5" />
             <input
