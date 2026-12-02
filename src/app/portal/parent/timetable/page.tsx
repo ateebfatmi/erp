@@ -1,6 +1,33 @@
 import React from 'react';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { resolveParentChildContext } from '@/lib/portal/parent-context';
+import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { StudentTimetableView } from '@/components/modules/timetable/student-timetable-view';
 
-export default function ParentTimetablePage() {
-  return <StudentTimetableView />;
+export default async function ParentTimetablePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ childId?: string }>;
+}) {
+  const auth = await getVerifiedAuthContext();
+  const resolved = await searchParams;
+  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
+    auth.tenantId,
+    resolved.childId
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-5 py-3 rounded-xl border border-slate-200 shadow-xs no-print">
+        <p className="text-xs text-slate-600">
+          Weekly class timetable for <span className="font-bold text-slate-900">{childName}</span> ({classLabel})
+        </p>
+        <ParentChildSwitcher
+          childrenOptions={childrenOptions}
+          selectedChildId={child?.id || ''}
+        />
+      </div>
+      <StudentTimetableView />
+    </div>
+  );
 }

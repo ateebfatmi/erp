@@ -1,9 +1,23 @@
 import React from 'react';
 import { Bus, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { resolveParentChildContext } from '@/lib/portal/parent-context';
+import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { ParentTransportView } from '@/components/modules/transport/parent-transport-view';
 
-export default function ParentTransportPage() {
+export default async function ParentTransportPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ childId?: string }>;
+}) {
+  const auth = await getVerifiedAuthContext();
+  const resolved = await searchParams;
+  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
+    auth.tenantId,
+    resolved.childId
+  );
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -14,10 +28,14 @@ export default function ParentTransportPage() {
             Live School Bus Telematics & Ward Transit Portal
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Real-time AIS-140 GPS location, RFID boarding & deboarding verification, stop ETA countdown, and direct crew helpline.
+            Real-time AIS-140 GPS location, RFID boarding & deboarding verification, and crew helpline for <span className="font-semibold text-slate-700">{childName}</span> ({classLabel}).
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ParentChildSwitcher
+            childrenOptions={childrenOptions}
+            selectedChildId={child?.id || ''}
+          />
           <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 flex items-center gap-1 font-semibold">
             <ShieldCheck className="h-3.5 w-3.5" />
             AIS-140 Certified Vehicle

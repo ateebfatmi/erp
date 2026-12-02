@@ -1,8 +1,22 @@
 import React from 'react';
 import { Users } from 'lucide-react';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { resolveParentChildContext } from '@/lib/portal/parent-context';
+import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { PtmScheduler } from '@/components/modules/academics/ptm-scheduler';
 
-export default function ParentPtmPage() {
+export default async function ParentPtmPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ childId?: string }>;
+}) {
+  const auth = await getVerifiedAuthContext();
+  const resolved = await searchParams;
+  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
+    auth.tenantId,
+    resolved.childId
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
@@ -12,9 +26,13 @@ export default function ParentPtmPage() {
             Parent-Teacher Meeting (PTM) Appointment Desk
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Book 15-minute one-on-one consultation slots with subject educators and class teachers. Real-time conflict protection and agenda logging.
+            Book 15-minute one-on-one consultation slots for <span className="font-semibold text-slate-700">{childName}</span> ({classLabel}). Real-time conflict protection and agenda logging.
           </p>
         </div>
+        <ParentChildSwitcher
+          childrenOptions={childrenOptions}
+          selectedChildId={child?.id || ''}
+        />
       </div>
 
       <PtmScheduler role="parent" />

@@ -1,9 +1,23 @@
 import React from 'react';
 import { HeartPulse, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { resolveParentChildContext } from '@/lib/portal/parent-context';
+import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { StudentHealthManager } from '@/components/modules/health/student-health-manager';
 
-export default function ParentHealthPage() {
+export default async function ParentHealthPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ childId?: string }>;
+}) {
+  const auth = await getVerifiedAuthContext();
+  const resolved = await searchParams;
+  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
+    auth.tenantId,
+    resolved.childId
+  );
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -14,10 +28,14 @@ export default function ParentHealthPage() {
             Child Medical & Health Records
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            CBSE Health & Physical Activity Card records, infirmary OPD visits, allergy alerts, and sports exemption requests.
+            CBSE Health & Physical Activity Card records, infirmary OPD visits, and sports exemptions for <span className="font-semibold text-slate-700">{childName}</span> ({classLabel}).
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ParentChildSwitcher
+            childrenOptions={childrenOptions}
+            selectedChildId={child?.id || ''}
+          />
           <Badge className="bg-rose-100 text-rose-800 border-rose-200 flex items-center gap-1">
             <ShieldCheck className="h-3 w-3" />
             School Clinic Connected
