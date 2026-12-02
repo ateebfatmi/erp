@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, Sparkles } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { NoticeboardManager } from '@/components/modules/communication/noticeboard-manager';
 

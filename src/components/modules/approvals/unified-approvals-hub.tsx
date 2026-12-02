@@ -8,24 +8,18 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  AlertTriangle,
-  Send,
-  Building,
-  User,
   DollarSign,
   Briefcase,
   FileText,
   Boxes,
   ArrowRight,
-  Filter,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, DataTableColumn } from '@/components/ui/data-table';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { formatCurrency, formatDate } from '@/lib/utils';
 
 export type ApprovalsTabId = 'inbox' | 'history' | 'rules';
 
@@ -203,25 +197,35 @@ export function UnifiedApprovalsHub({ initialTab = 'inbox' }: UnifiedApprovalsHu
     },
   ]);
 
-  // Action State (Approve / Reject Dialogs)
+  // Action State & Module Filter
+  const [moduleFilter, setModuleFilter] = useState<'all' | ApprovalTask['module']>('all');
   const [selectedTask, setSelectedTask] = useState<ApprovalTask | null>(null);
   const [actionType, setActionType] = useState<'approve' | 'reject' | null>(null);
   const [remarks, setRemarks] = useState('');
 
+  const visibleTasks =
+    moduleFilter === 'all' ? tasks : tasks.filter((t) => t.module === moduleFilter);
+
   const handleConfirmDecision = () => {
     if (!selectedTask || !actionType) return;
+    if (actionType === 'reject' && remarks.trim().length < 3) {
+      toast.error('Rejection requires executive decision remarks.');
+      return;
+    }
 
     const updatedTask: ApprovalTask = {
       ...selectedTask,
       status: actionType === 'approve' ? 'approved' : 'rejected',
-      decisionRemarks: remarks || (actionType === 'approve' ? 'Approved by Executive Desk' : 'Rejected by Executive Desk'),
+      decisionRemarks: remarks.trim() || 'Approved by Executive Desk',
       decidedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
     };
 
-    // Remove from pending, add to history
     setTasks((prev) => prev.filter((t) => t.id !== selectedTask.id));
     setHistory((prev) => [updatedTask, ...prev]);
 
+    toast.success(
+      `${actionType === 'approve' ? 'Approved' : 'Rejected'}: ${selectedTask.title} (${selectedTask.applicantName})`
+    );
     setSelectedTask(null);
     setActionType(null);
     setRemarks('');
@@ -370,18 +374,39 @@ export function UnifiedApprovalsHub({ initialTab = 'inbox' }: UnifiedApprovalsHu
       {/* Tab 1: Actionable Inbox Queue */}
       {activeTab === 'inbox' && (
         <div className="space-y-4">
-          <div className="flex justify-between items-center bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
             <div className="flex items-center gap-2 text-xs text-slate-700 font-semibold">
               <Clock className="h-4 w-4 text-amber-600" />
-              <span>Pending Executive Requests Awaiting Sign-off</span>
+              <span>Pending Executive Requests ({visibleTasks.length})</span>
             </div>
-            <span className="text-xs text-slate-500 font-medium font-mono">
-              {tasks.length} items requiring decision
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'leave', label: 'Leave' },
+                  { id: 'fee_concession', label: 'Concession' },
+                  { id: 'indent', label: 'Store Indent' },
+                  { id: 'transfer_certificate', label: 'TC Clearance' },
+                ] as const
+              ).map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setModuleFilter(chip.id)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium border ${
+                    moduleFilter === chip.id
+                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <DataTable
-            data={tasks}
+            data={visibleTasks}
             columns={inboxColumns}
             rowKey="id"
             searchPlaceholder="Search approvals by title, applicant, or department..."

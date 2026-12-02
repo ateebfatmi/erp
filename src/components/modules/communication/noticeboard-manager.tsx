@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -10,23 +10,16 @@ import {
   Bell,
   Calendar,
   Search,
-  Filter,
   CheckCircle2,
   Pin,
   FileText,
-  AlertCircle,
   PlusCircle,
   Clock,
-  Sparkles,
-  ChevronRight,
   Download,
-  ShieldCheck,
   Building2,
-  BookOpen,
 } from 'lucide-react';
 import {
   SchoolNotice,
-  CalendarEvent,
   NoticeCategory,
   TargetAudience,
   INITIAL_SCHOOL_CIRCULARS,
@@ -49,8 +42,7 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
   const [selectedCategory, setSelectedCategory] = useState<NoticeCategory | 'ALL'>('ALL');
   const [acknowledgedNotices, setAcknowledgedNotices] = useState<Record<string, boolean>>({});
   const [selectedMonth, setSelectedMonth] = useState<number>(11); // November
-  const [selectedYear] = useState<number>(2024);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const idSeqRef = useRef(100);
 
   // New Notice Form State (Admin)
   const [newTitle, setNewTitle] = useState('');
@@ -65,8 +57,9 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
   const roleFiltered = filterNoticesForAudience(notices, role, studentGrade);
   const displayedNotices = searchNotices(roleFiltered, searchQuery, selectedCategory);
 
-  // Month Events
-  const monthEvents = getCalendarEventsForMonth(STATUTORY_ACADEMIC_CALENDAR, selectedYear, selectedMonth);
+  // Academic session year spans Oct-Dec (2024) and Jan-Mar (2025)
+  const effectiveYear = selectedMonth <= 3 ? 2025 : 2024;
+  const monthEvents = getCalendarEventsForMonth(STATUTORY_ACADEMIC_CALENDAR, effectiveYear, selectedMonth);
 
   const handleAcknowledge = (notice: SchoolNotice) => {
     const res = recordNoticeAcknowledgement(notice, 'parent-mehta-01');
@@ -75,8 +68,7 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
         prev.map((n) => (n.id === notice.id ? res.updatedNotice : n))
       );
       setAcknowledgedNotices((prev) => ({ ...prev, [notice.id]: true }));
-      setFeedback(`Circular ${notice.circularNo} successfully acknowledged. Digital timestamp logged for regulatory records.`);
-      setTimeout(() => setFeedback(null), 5000);
+      toast.success(`Circular ${notice.circularNo} acknowledged and digital timestamp logged.`);
     }
   };
 
@@ -84,9 +76,10 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
     e.preventDefault();
     if (!newTitle || !newSummary || !newContent) return;
 
-    const circularNo = `VK/CIR/2024-25/${String(notices.length + 85).padStart(3, '0')}`;
+    const circularNo = `DPGA/CIR/2026-27/${String(notices.length + 85).padStart(3, '0')}`;
+    const seq = idSeqRef.current++;
     const newNotice: SchoolNotice = {
-      id: `cir-${Date.now()}`,
+      id: `cir-${seq}`,
       circularNo,
       title: newTitle,
       category: newCategory,
@@ -94,7 +87,7 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
       publishDate: new Date().toISOString().split('T')[0],
       summary: newSummary,
       content: newContent,
-      signedBy: 'Shri Vikramaditya (Principal & Admin)',
+      signedBy: 'Dr. Kavita Iyer (Principal)',
       isPinned: newIsPinned,
       acknowledgementRequired: newAckRequired,
       readReceiptCount: 0,
@@ -107,8 +100,7 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
     setNewAckRequired(false);
     setNewIsPinned(false);
     setActiveTab('circulars');
-    setFeedback(`New circular ${circularNo} broadcasted successfully to ${newAudience.replace('_', ' ')}!`);
-    setTimeout(() => setFeedback(null), 5000);
+    toast.success(`Circular ${circularNo} published to ${newAudience.replace('_', ' ')}.`);
   };
 
   const monthNames = [
@@ -118,21 +110,6 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
 
   return (
     <div className="space-y-6">
-      {/* Toast Feedback */}
-      {feedback && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-sm flex items-center justify-between shadow-xs animate-in fade-in duration-200">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-            <span>{feedback}</span>
-          </div>
-          <button
-            onClick={() => setFeedback(null)}
-            className="text-xs text-emerald-600 hover:text-emerald-900 font-semibold"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       {/* Navigation Tabs & Summary */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
@@ -389,7 +366,7 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
             {monthEvents.length === 0 ? (
               <Card className="p-8 text-center text-slate-500 md:col-span-2">
                 <Calendar className="h-8 w-8 mx-auto text-slate-300 mb-2" />
-                <p className="font-semibold text-sm">No special gazetted holidays or exams scheduled in {monthNames[selectedMonth - 1]}.</p>
+                <p className="font-semibold text-sm">No special gazetted holidays or exams scheduled in {monthNames[selectedMonth - 1]} {effectiveYear}.</p>
                 <p className="text-xs mt-1">Regular timetable and academic sessions apply during this period.</p>
               </Card>
             ) : (
