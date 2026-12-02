@@ -1,5 +1,5 @@
 import React from 'react';
-import { Library, BookOpen } from 'lucide-react';
+import { Library } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { StudentLibraryManager } from '@/components/modules/library/student-library-manager';
 

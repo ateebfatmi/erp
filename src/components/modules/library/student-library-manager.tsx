@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -146,6 +147,15 @@ export function StudentLibraryManager() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const handleRenewBook = (loanId: string) => {
+    const target = loans.find((l) => l.id === loanId);
+    if (!target) return;
+    if (target.status === 'overdue' && !target.finePaid && target.fineAmount > 0) {
+      toast.error(
+        `Cannot self-renew "${target.bookTitle}": settle ₹${target.fineAmount} overdue fine at the Library Counter first.`
+      );
+      return;
+    }
+
     setLoans((prev) =>
       prev.map((l) => {
         if (l.id === loanId) {
@@ -156,13 +166,14 @@ export function StudentLibraryManager() {
             ...l,
             dueDate: newDueDate,
             status: 'active',
-            fineAmount: 0,
           };
         }
         return l;
       })
     );
-    setFeedback('Book loan renewed successfully! 7 days added to due date.');
+    const msg = `Book loan renewed for "${target.bookTitle}"! 7 days added to due date.`;
+    setFeedback(msg);
+    toast.success(msg);
     setTimeout(() => setFeedback(null), 4000);
   };
 
@@ -173,9 +184,9 @@ export function StudentLibraryManager() {
       prev.map((b) => (b.id === book.id ? { ...b, availableCopies: b.availableCopies - 1 } : b))
     );
 
-    setFeedback(
-      `Book "${book.title}" reserved! Collect from ${book.rackLocation} at the Circulation Counter within 24 hours.`
-    );
+    const msg = `Book "${book.title}" reserved! Collect from ${book.rackLocation} at the Circulation Counter within 24 hours.`;
+    setFeedback(msg);
+    toast.success(msg);
     setTimeout(() => setFeedback(null), 5000);
   };
 
