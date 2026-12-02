@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, ShieldCheck, Download } from 'lucide-react';
+import { Award } from 'lucide-react';
 import { TeacherMarksEntry } from '@/components/modules/assessment/teacher-marks-entry';
 
 export default function TeacherMarksPage() {

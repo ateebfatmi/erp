@@ -1,5 +1,5 @@
 import React from 'react';
-import { UserCheck, ShieldCheck } from 'lucide-react';
+import { UserCheck } from 'lucide-react';
 import { TeacherAttendanceManager } from '@/components/modules/attendance/teacher-attendance-manager';
 
 export default function TeacherAttendancePage() {

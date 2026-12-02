@@ -1,30 +1,21 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Award,
   Download,
   Printer,
-  FileCheck,
   Clock,
-  CheckCircle2,
-  AlertCircle,
-  FileText,
-  Search,
-  Filter,
   Send,
-  Sparkles,
   QrCode,
   ShieldCheck,
-  ChevronRight,
   Eye,
   X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 
 export interface IssuedCertificate {
@@ -117,18 +108,38 @@ const INITIAL_REQUESTS: CertificateRequest[] = [
 interface StudentParentCertificateDeskProps {
   userRole: 'student' | 'parent';
   studentName?: string;
+  enrollmentId?: string;
+  admissionNo?: string;
+  classLabel?: string;
 }
 
 export function StudentParentCertificateDesk({
   userRole,
   studentName = 'Aarav Mehta',
+  enrollmentId = 'enr-aarav',
+  admissionNo = 'ADM-2022-0492',
+  classLabel = 'Class 10 - Section A',
 }: StudentParentCertificateDeskProps) {
   const [activeTab, setActiveTab] = useState<string>('issued');
-  const [certificates] = useState<IssuedCertificate[]>(INITIAL_CERTIFICATES);
   const [requests, setRequests] = useState<CertificateRequest[]>(INITIAL_REQUESTS);
   const [selectedCert, setSelectedCert] = useState<IssuedCertificate | null>(null);
   const [showRequestModal, setShowRequestModal] = useState(false);
-  const [successToast, setSuccessToast] = useState<string | null>(null);
+  const reqSeqRef = useRef(100);
+
+  const certificates = useMemo<IssuedCertificate[]>(
+    () =>
+      INITIAL_CERTIFICATES.map((cert) => ({
+        ...cert,
+        studentName,
+        admissionNo,
+        className: classLabel,
+        content: cert.content
+          .replace(/Aarav Mehta/g, studentName)
+          .replace(/ADM-2022-0492/g, admissionNo)
+          .replace(/Class 10 \(Section A\)|Class 10/g, classLabel),
+      })),
+    [studentName, admissionNo, classLabel]
+  );
 
   // New Request Form State
   const [reqType, setReqType] = useState('Bonafide Student Certificate');
@@ -147,23 +158,23 @@ export function StudentParentCertificateDesk({
       return;
     }
 
+    const seq = reqSeqRef.current++;
     const newRef = `REQ-CERT-2026-${String(requests.length + 42).padStart(4, '0')}`;
     const newReq: CertificateRequest = {
-      id: `req-${Date.now()}`,
+      id: `req-${seq}`,
       requestRef: newRef,
       type: reqType,
       purpose: reqPurpose.trim(),
       urgency: reqUrgency,
       requestedDate: new Date().toISOString().split('T')[0],
       status: 'Pending Admin Review',
-      remarks: 'Forwarded to School Administration Office for verification.',
+      remarks: `Submitted by ${userRole === 'parent' ? 'Parent Guardian' : 'Student'} for ${studentName} (${admissionNo}). Forwarded to Administration Office.`,
     };
 
     setRequests([newReq, ...requests]);
     setShowRequestModal(false);
     setReqPurpose('');
-    setSuccessToast(`Certificate request "${newRef}" submitted successfully. School office will process it.`);
-    setTimeout(() => setSuccessToast(null), 6000);
+    toast.success(`Certificate request "${newRef}" submitted for ${studentName}.`);
   };
 
   const handlePrint = () => {
@@ -172,21 +183,6 @@ export function StudentParentCertificateDesk({
 
   return (
     <div className="space-y-6">
-      {/* Toast Notification */}
-      {successToast && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-sm flex items-center justify-between shadow-xs animate-in fade-in duration-200">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-            <span>{successToast}</span>
-          </div>
-          <button
-            onClick={() => setSuccessToast(null)}
-            className="text-xs text-emerald-700 hover:text-emerald-900 font-semibold"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
@@ -279,8 +275,23 @@ export function StudentParentCertificateDesk({
                     className="text-xs h-8 flex-1 flex items-center justify-center gap-1.5 text-slate-700"
                   >
                     <Eye className="h-3.5 w-3.5" />
-                    Preview & Print
+                    Preview
                   </Button>
+                  <a
+                    href={`/api/documents/certificate/${enrollmentId}?title=${encodeURIComponent(cert.type)}&category=${encodeURIComponent(cert.title)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1"
+                  >
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-xs h-8 w-full flex items-center justify-center gap-1.5 text-blue-700 border-blue-200 hover:bg-blue-50"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      PDF
+                    </Button>
+                  </a>
                 </div>
               </Card>
             ))}

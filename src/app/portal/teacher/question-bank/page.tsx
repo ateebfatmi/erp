@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Sparkles } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { QuestionBankManager } from '@/components/modules/assessment/question-bank-manager';
 

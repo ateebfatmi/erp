@@ -33,7 +33,13 @@ export default async function ParentCertificatesPage({
           selectedChildId={child?.id || ''}
         />
       </div>
-      <StudentParentCertificateDesk userRole="parent" studentName={childName} />
+      <StudentParentCertificateDesk
+        userRole="parent"
+        studentName={childName}
+        enrollmentId={child?.id || 'enr-aarav'}
+        admissionNo={child?.student?.admission_number || 'DPGA/2021/1042'}
+        classLabel={classLabel}
+      />
     </div>
   );
 }

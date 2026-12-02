@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Compass, Sparkles, Brain, BookOpen } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Compass, Brain, BookOpen } from 'lucide-react';
 import { StudentStreamSelector } from '@/components/modules/academics/student-stream-selector';
 import { CareerCounselingManager } from '@/components/modules/academics/career-counseling-manager';
 
