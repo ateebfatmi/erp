@@ -30,10 +30,20 @@ import {
 
 interface Props {
   role?: 'parent' | 'admin';
+  studentName?: string;
+  classSection?: string;
 }
 
-export function CanteenManager({ role = 'parent' }: Props) {
-  const [wallet, setWallet] = useState<StudentCanteenWallet>(INITIAL_STUDENT_WALLET);
+export function CanteenManager({
+  role = 'parent',
+  studentName = 'Aarav Mehta',
+  classSection = 'Class 10-A',
+}: Props) {
+  const [wallet, setWallet] = useState<StudentCanteenWallet>(() => ({
+    ...INITIAL_STUDENT_WALLET,
+    studentName,
+    classSection,
+  }));
   const [transactions, setTransactions] = useState<CanteenTransaction[]>(INITIAL_CANTEEN_TRANSACTIONS);
   const [menu] = useState<CanteenMenuItem[]>(CANTEEN_MENU);
   const [feedback, setFeedback] = useState<string | null>(null);

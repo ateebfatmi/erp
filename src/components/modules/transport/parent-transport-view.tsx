@@ -27,8 +27,21 @@ import {
   calculateRouteProgress,
 } from '@/modules/transport/parent-tracking';
 
-export function ParentTransportView() {
-  const [telematics] = useState<LiveBusTelematics>(INITIAL_BUS_TELEMATICS);
+export function ParentTransportView({
+  studentName = 'Aarav Mehta',
+  classSection = 'Class 10-A',
+}: {
+  studentName?: string;
+  classSection?: string;
+}) {
+  const [telematics] = useState<LiveBusTelematics>(() => ({
+    ...INITIAL_BUS_TELEMATICS,
+    studentTransit: {
+      ...INITIAL_BUS_TELEMATICS.studentTransit,
+      studentName,
+      classSection,
+    },
+  }));
   const [alerts, setAlerts] = useState<TransportAlert[]>(INITIAL_TRANSPORT_ALERTS);
   const [activeShift, setActiveShift] = useState<'MORNING' | 'AFTERNOON'>('MORNING');
   const [feedback, setFeedback] = useState<string | null>(null);

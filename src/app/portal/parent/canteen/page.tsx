@@ -44,7 +44,12 @@ export default async function ParentCanteenPage({
       </div>
 
       {/* Main Interactive Suite */}
-      <CanteenManager role="parent" />
+      <CanteenManager
+        key={child?.id || 'enr-aarav'}
+        role="parent"
+        studentName={childName}
+        classSection={classLabel}
+      />
     </div>
   );
 }

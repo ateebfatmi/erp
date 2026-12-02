@@ -44,7 +44,11 @@ export default async function ParentTransportPage({
       </div>
 
       {/* Main Interactive Telematics View */}
-      <ParentTransportView />
+      <ParentTransportView
+        key={child?.id || 'enr-aarav'}
+        studentName={childName}
+        classSection={classLabel}
+      />
     </div>
   );
 }
