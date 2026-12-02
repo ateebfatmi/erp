@@ -1,8 +1,14 @@
 import React from 'react';
-import { Award, GraduationCap } from 'lucide-react';
+import { GraduationCap } from 'lucide-react';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { CbseReportCardView } from '@/components/modules/assessment/cbse-report-card-view';
 
-export default function StudentResultsPage() {
+export default async function StudentResultsPage() {
+  const auth = await getVerifiedAuthContext();
+  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const enr = enrollments[0];
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -19,7 +25,14 @@ export default function StudentResultsPage() {
       </div>
 
       {/* Main Interactive Holistic Progress Card */}
-      <CbseReportCardView role="student" />
+      <CbseReportCardView
+        role="student"
+        enrollmentId={enr?.id}
+        studentName={enr?.student?.full_name || 'Aarav Mehta'}
+        admissionNumber={enr?.student?.admission_number || 'ADM-2024-001'}
+        classLabel={`${enr?.class_name || 'Class 10'} - Section ${enr?.section_name || 'A'}`}
+        rollNumber={String(enr?.roll_number || '01')}
+      />
     </div>
   );
 }

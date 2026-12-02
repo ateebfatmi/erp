@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, Radio } from 'lucide-react';
+import { Calendar } from 'lucide-react';
 import { StudentAttendanceView } from '@/components/modules/attendance/student-attendance-view';
 
 export default function StudentAttendancePage() {
