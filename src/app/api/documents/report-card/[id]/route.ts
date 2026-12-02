@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateReportCardPdf } from '@/modules/documents/pdf-generator';
+import { getCbseGradeAndPoint } from '@/modules/assessment/cbse-grading';
 import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
 
@@ -10,6 +11,38 @@ export async function GET(
   const { id } = await params;
   const enrollments = await repository.getEnrollments(MOCK_TENANT.id);
   const student = enrollments.find((e) => e.id === id || e.student_id === id) || enrollments[0];
+  const examMarks = student
+    ? await repository.getExamMarksByEnrollment(MOCK_TENANT.id, student.id)
+    : [];
+
+  const computedMarks =
+    examMarks.length > 0
+      ? examMarks.map((m) => {
+          const max = m.max_marks || 80;
+          const obtained = m.is_absent ? 0 : m.marks_obtained;
+          const pct = max > 0 ? (obtained / max) * 100 : 0;
+          const { grade } = getCbseGradeAndPoint(pct);
+          return {
+            subject: m.subject_name || 'Core Subject',
+            maxMarks: max,
+            obtainedMarks: obtained,
+            grade,
+          };
+        })
+      : [
+          { subject: 'Mathematics Standard (041)', maxMarks: 80, obtainedMarks: 74, grade: 'A1' },
+          { subject: 'Science & Technology (086)', maxMarks: 80, obtainedMarks: 71, grade: 'A2' },
+          { subject: 'English Communicative (101)', maxMarks: 80, obtainedMarks: 76, grade: 'A1' },
+          { subject: 'Social Science (087)', maxMarks: 80, obtainedMarks: 69, grade: 'B1' },
+          { subject: 'Hindi Course-A (002)', maxMarks: 80, obtainedMarks: 75, grade: 'A1' },
+          { subject: 'Information Technology (402)', maxMarks: 50, obtainedMarks: 47, grade: 'A1' },
+        ];
+
+  const totalMax = computedMarks.reduce((acc, m) => acc + m.maxMarks, 0);
+  const totalObtained = computedMarks.reduce((acc, m) => acc + m.obtainedMarks, 0);
+  const overallPercentage =
+    totalMax > 0 ? Number(((totalObtained / totalMax) * 100).toFixed(1)) : 0;
+  const { grade: overallBand } = getCbseGradeAndPoint(overallPercentage);
 
   const pdfBytes = await generateReportCardPdf({
     schoolName: MOCK_TENANT.name,
@@ -22,25 +55,23 @@ export async function GET(
     className: student?.class_name || 'Class 10',
     sectionName: student?.section_name || 'A',
     rollNumber: student?.roll_number || 1,
-    marks: [
-      { subject: 'Mathematics Standard (041)', maxMarks: 80, obtainedMarks: 74, grade: 'A1' },
-      { subject: 'Science & Technology (086)', maxMarks: 80, obtainedMarks: 71, grade: 'A2' },
-      { subject: 'English Communicative (101)', maxMarks: 80, obtainedMarks: 76, grade: 'A1' },
-      { subject: 'Social Science (087)', maxMarks: 80, obtainedMarks: 69, grade: 'B1' },
-      { subject: 'Hindi Course-A (002)', maxMarks: 80, obtainedMarks: 75, grade: 'A1' },
-      { subject: 'Information Technology (402)', maxMarks: 50, obtainedMarks: 47, grade: 'A1' },
-    ],
-    overallPercentage: 92.5,
-    overallGrade: 'A1 (Outstanding Performance)',
+    marks: computedMarks,
+    overallPercentage,
+    overallGrade: `${overallBand} (CBSE 9-Point Scale)`,
     attendancePercentage: 96.2,
-    teacherRemarks: 'Exhibits exemplary mathematical aptitude, active classroom leadership, and consistent diligence.',
+    teacherRemarks:
+      overallPercentage >= 90
+        ? 'Exhibits exemplary academic aptitude, classroom leadership, and consistent diligence.'
+        : 'Steady progress across core subjects; focus on analytical problem solving in upcoming assessments.',
   });
+
+  const safeAdm = (student?.student?.admission_number || '1042').replace(/[^a-zA-Z0-9_-]/g, '_');
 
   return new NextResponse(Buffer.from(pdfBytes), {
     status: 200,
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="report_card_${student?.student?.admission_number || '1042'}.pdf"`,
+      'Content-Disposition': `inline; filename="report_card_${safeAdm}.pdf"`,
     },
   });
 }

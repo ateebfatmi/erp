@@ -1,10 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
 import { generateUdiseCensusMetrics, serializeUdiseToCsv } from '@/modules/reports/udise-generator';
 
-export async function GET(req: NextRequest) {
-  const tenant = (await repository.getTenantBySlug(MOCK_TENANT.id)) || MOCK_TENANT;
+export async function GET() {
+  const tenant = (await repository.getTenantBySlug(MOCK_TENANT.slug)) || MOCK_TENANT;
   const enrollments = await repository.getEnrollments(tenant.id);
   const employees = await repository.getEmployees(tenant.id);
 
