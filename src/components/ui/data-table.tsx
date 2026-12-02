@@ -72,7 +72,7 @@ export interface DataTableProps<T> {
   exportCsvFilename?: string;
 }
 
-export function DataTable<T extends Record<string, any>>({
+export function DataTable<T extends object>({
   data,
   columns,
   rowKey,
@@ -120,10 +120,14 @@ export function DataTable<T extends Record<string, any>>({
       if (typeof rowKey === 'function') {
         return rowKey(row, index);
       }
-      return row[rowKey];
+      return String(row[rowKey] ?? index);
     },
     [rowKey]
   );
+
+  const getFieldValue = React.useCallback((row: T, key: string): unknown => {
+    return (row as Record<string, unknown>)[key];
+  }, []);
 
   // 1. Filtered Data
   const filteredData = React.useMemo(() => {
@@ -136,7 +140,7 @@ export function DataTable<T extends Record<string, any>>({
 
     // Default search over all primitive values in the object
     return data.filter((row) => {
-      return Object.values(row).some((val) => {
+      return Object.values(row as Record<string, unknown>).some((val) => {
         if (val === null || val === undefined) return false;
         return String(val).toLowerCase().includes(query);
       });
@@ -151,16 +155,8 @@ export function DataTable<T extends Record<string, any>>({
     const col = columns.find((c) => c.key === key);
 
     return [...filteredData].sort((a, b) => {
-      let valA: any;
-      let valB: any;
-
-      if (col?.sortValue) {
-        valA = col.sortValue(a);
-        valB = col.sortValue(b);
-      } else {
-        valA = a[key];
-        valB = b[key];
-      }
+      const valA: unknown = col?.sortValue ? col.sortValue(a) : getFieldValue(a, key);
+      const valB: unknown = col?.sortValue ? col.sortValue(b) : getFieldValue(b, key);
 
       if (valA === valB) return 0;
       if (valA === null || valA === undefined) return 1;
@@ -174,22 +170,24 @@ export function DataTable<T extends Record<string, any>>({
         return dir === 'asc' ? valA.getTime() - valB.getTime() : valB.getTime() - valA.getTime();
       }
 
-      return dir === 'asc' ? (valA > valB ? 1 : -1) : (valA < valB ? 1 : -1);
+      if (typeof valA === 'number' && typeof valB === 'number') {
+        return dir === 'asc' ? valA - valB : valB - valA;
+      }
+
+      const strA = String(valA);
+      const strB = String(valB);
+      return dir === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
     });
-  }, [filteredData, sortState, columns]);
+  }, [filteredData, sortState, columns, getFieldValue]);
 
-  // Reset page when search or sort changes
-  React.useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, sortState, pageSize]);
-
-  // 3. Paginated Data
+  // 3. Paginated Data (clamped cleanly without effect-induced re-renders)
   const totalPages = paginated ? Math.max(1, Math.ceil(sortedData.length / pageSize)) : 1;
+  const safeCurrentPage = Math.min(currentPage, totalPages);
   const paginatedData = React.useMemo(() => {
     if (!paginated) return sortedData;
-    const startIndex = (currentPage - 1) * pageSize;
+    const startIndex = (safeCurrentPage - 1) * pageSize;
     return sortedData.slice(startIndex, startIndex + pageSize);
-  }, [sortedData, paginated, currentPage, pageSize]);
+  }, [sortedData, paginated, safeCurrentPage, pageSize]);
 
   // Sort toggle handler
   const handleSort = (columnKey: string, isSortable?: boolean) => {
@@ -205,6 +203,7 @@ export function DataTable<T extends Record<string, any>>({
     }
 
     setSortState(newSort);
+    setCurrentPage(1);
     if (onSortChange && newSort) {
       onSortChange(newSort.key, newSort.dir);
     }
@@ -288,8 +287,8 @@ export function DataTable<T extends Record<string, any>>({
     URL.revokeObjectURL(url);
   };
 
-  const startRecord = (currentPage - 1) * pageSize + 1;
-  const endRecord = Math.min(currentPage * pageSize, sortedData.length);
+  const startRecord = (safeCurrentPage - 1) * pageSize + 1;
+  const endRecord = Math.min(safeCurrentPage * pageSize, sortedData.length);
 
   return (
     <div className={cn('w-full flex flex-col space-y-3', className)}>
@@ -303,13 +302,19 @@ export function DataTable<T extends Record<string, any>>({
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCurrentPage(1);
+                  }}
                   placeholder={searchPlaceholder}
                   className="pl-9 pr-8 h-9 text-xs"
                 />
                 {searchQuery && (
                   <button
-                    onClick={() => setSearchQuery('')}
+                    onClick={() => {
+                      setSearchQuery('');
+                      setCurrentPage(1);
+                    }}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                     title="Clear search"
                   >
@@ -513,7 +518,10 @@ export function DataTable<T extends Record<string, any>>({
                 <span>Per page:</span>
                 <select
                   value={pageSize}
-                  onChange={(e) => setPageSize(Number(e.target.value))}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
                   className="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-700 shadow-sm focus:border-indigo-500 focus:outline-none"
                 >
                   {pageSizeOptions.map((sz) => (
@@ -531,7 +539,7 @@ export function DataTable<T extends Record<string, any>>({
                 variant="outline"
                 size="sm"
                 onClick={() => setCurrentPage(1)}
-                disabled={currentPage === 1}
+                disabled={safeCurrentPage === 1}
                 className="h-7 w-7 p-0"
                 title="First Page"
               >
@@ -541,20 +549,20 @@ export function DataTable<T extends Record<string, any>>({
                 variant="outline"
                 size="sm"
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
+                disabled={safeCurrentPage === 1}
                 className="h-7 w-7 p-0"
                 title="Previous Page"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </Button>
               <div className="px-2 font-medium">
-                Page {currentPage} of {totalPages}
+                Page {safeCurrentPage} of {totalPages}
               </div>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
+                disabled={safeCurrentPage === totalPages}
                 className="h-7 w-7 p-0"
                 title="Next Page"
               >
@@ -564,7 +572,7 @@ export function DataTable<T extends Record<string, any>>({
                 variant="outline"
                 size="sm"
                 onClick={() => setCurrentPage(totalPages)}
-                disabled={currentPage === totalPages}
+                disabled={safeCurrentPage === totalPages}
                 className="h-7 w-7 p-0"
                 title="Last Page"
               >

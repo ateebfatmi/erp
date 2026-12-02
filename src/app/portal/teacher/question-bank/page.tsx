@@ -19,7 +19,7 @@ export default function TeacherQuestionBankPage() {
         </div>
         <div className="flex items-center gap-2">
           <Badge className="bg-blue-100 text-blue-800 border-blue-200">
-            Bloom's Taxonomy Framework
+            Bloom&apos;s Taxonomy Framework
           </Badge>
         </div>
       </div>

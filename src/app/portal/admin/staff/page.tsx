@@ -24,7 +24,7 @@ export default async function StaffPage() {
   return (
     <UnifiedStaffHub
       initialTab="directory"
-      employees={employees as any}
+      employees={employees}
       payrollStats={payrollStats}
     />
   );

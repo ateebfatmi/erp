@@ -14,7 +14,7 @@ export default function TeacherLessonPlansPage() {
             NEP 2020 Pedagogical Lesson Planner & Micro-Plans
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Formulate competency-based lesson plans with Bloom's Taxonomy HOTS, experiential labs, CBSE Art Integration, and CWSN accommodations.
+            Formulate competency-based lesson plans with Bloom&apos;s Taxonomy HOTS, experiential labs, CBSE Art Integration, and CWSN accommodations.
           </p>
         </div>
         <div className="flex items-center gap-2">

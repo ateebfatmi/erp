@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -133,6 +133,7 @@ export function InventoryManager() {
   const [stocks, setStocks] = useState<StockItem[]>(INITIAL_STOCKS);
   const [selectedAssetForSchedule, setSelectedAssetForSchedule] = useState<SchoolAsset | null>(null);
   const [raisedPoNotification, setRaisedPoNotification] = useState<string | null>(null);
+  const poSequenceRef = useRef(4020);
 
   // Totals
   const totalAssetPurchaseValue = assets.reduce((sum, a) => sum + a.purchaseCost, 0);
@@ -143,10 +144,10 @@ export function InventoryManager() {
     const analysis = analyzeStockHealth(item);
     const orderQty = analysis.suggestedReorderQuantity || 500;
     const estCost = analysis.estimatedReorderCost || orderQty * item.unitCostRupees;
+    poSequenceRef.current += 1;
 
-    // Simulate instant PO Generation
     setRaisedPoNotification(
-      `PO-2024-${Math.floor(1000 + Math.random() * 9000)} generated for ${orderQty} ${item.unit} of "${item.name}" (Est: ₹${estCost.toLocaleString('en-IN')}). Vendor dispatch notified!`
+      `PO-2026-${poSequenceRef.current} generated for ${orderQty} ${item.unit} of "${item.name}" (Est: ₹${estCost.toLocaleString('en-IN')}). Vendor dispatch notified!`
     );
 
     // Replenish stock state for demonstration

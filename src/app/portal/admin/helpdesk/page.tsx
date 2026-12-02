@@ -14,7 +14,7 @@ export default function AdminHelpdeskPage() {
             Parental Grievance Redressal Cell & Resolution Desk
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Statutory parent dispute tracking, SLA breach management, direct escalation to Principal's office, and resolution record-keeping.
+            Statutory parent dispute tracking, SLA breach management, direct escalation to Principal&apos;s office, and resolution record-keeping.
           </p>
         </div>
         <div className="flex items-center gap-2">

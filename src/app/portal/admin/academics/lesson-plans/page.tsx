@@ -14,7 +14,7 @@ export default function AdminLessonPlansPage() {
             Academic HOD Lesson Plan Verification & NEP 2020 Audit
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Review faculty micro-plans, verify Bloom's Taxonomy cognitive distribution, monitor CBSE Art Integration compliance, and provide pedagogical feedback.
+            Review faculty micro-plans, verify Bloom&apos;s Taxonomy cognitive distribution, monitor CBSE Art Integration compliance, and provide pedagogical feedback.
           </p>
         </div>
         <div className="flex items-center gap-2">
