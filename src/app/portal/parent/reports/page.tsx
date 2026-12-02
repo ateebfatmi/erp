@@ -1,8 +1,22 @@
 import React from 'react';
-import { Award, ShieldCheck } from 'lucide-react';
+import { Award } from 'lucide-react';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { resolveParentChildContext } from '@/lib/portal/parent-context';
+import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { CbseReportCardView } from '@/components/modules/assessment/cbse-report-card-view';
 
-export default function ParentReportsPage() {
+export default async function ParentReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ childId?: string }>;
+}) {
+  const auth = await getVerifiedAuthContext();
+  const resolved = await searchParams;
+  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
+    auth.tenantId,
+    resolved.childId
+  );
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -13,9 +27,13 @@ export default function ParentReportsPage() {
             Student Academic Progress & Term Report Card
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Official CBSE Term Evaluation, Scholastic 9-Point Grades, Co-Scholastic Assessments, and Principal Endorsement.
+            Official CBSE Term Evaluation for <span className="font-semibold text-slate-700">{childName}</span> ({classLabel}) — Scholastic 9-Point Grades, Co-Scholastic Assessments, and Principal Endorsement.
           </p>
         </div>
+        <ParentChildSwitcher
+          childrenOptions={childrenOptions}
+          selectedChildId={child?.id || ''}
+        />
       </div>
 
       {/* Main Interactive Holistic Progress Card */}

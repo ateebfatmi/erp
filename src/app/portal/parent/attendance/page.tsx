@@ -1,8 +1,22 @@
 import React from 'react';
-import { Calendar, ShieldCheck } from 'lucide-react';
+import { Calendar } from 'lucide-react';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { resolveParentChildContext } from '@/lib/portal/parent-context';
+import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { ParentLeaveManager } from '@/components/modules/attendance/parent-leave-manager';
 
-export default function ParentAttendancePage() {
+export default async function ParentAttendancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ childId?: string }>;
+}) {
+  const auth = await getVerifiedAuthContext();
+  const resolved = await searchParams;
+  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
+    auth.tenantId,
+    resolved.childId
+  );
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -13,9 +27,13 @@ export default function ParentAttendancePage() {
             Student Attendance & Digital Leave Portal
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Real-time biometric attendance tracking, CBSE Rule 13 (75% compulsory attendance) monitoring, and direct leave application desk.
+            Real-time biometric attendance for <span className="font-semibold text-slate-700">{childName}</span> ({classLabel}), CBSE Rule 13 (75% compulsory attendance) monitoring, and direct leave application desk.
           </p>
         </div>
+        <ParentChildSwitcher
+          childrenOptions={childrenOptions}
+          selectedChildId={child?.id || ''}
+        />
       </div>
 
       {/* Main Interactive Parent Leave & Attendance Suite */}

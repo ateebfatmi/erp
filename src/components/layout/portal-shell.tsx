@@ -23,11 +23,13 @@ export function PortalShell({
     <div className="flex h-screen w-full bg-slate-50 overflow-hidden font-sans antialiased text-slate-900">
       {/* 1. Desktop Persistent Sidebar */}
       <div className="hidden lg:flex shrink-0 h-full">
-        <Sidebar
-          currentRole={currentRole}
-          tenantName={MOCK_TENANT.name}
-          affiliation={MOCK_TENANT.affiliation}
-        />
+        <React.Suspense fallback={<div className="w-64 shrink-0 border-r border-slate-200 bg-white h-full" />}>
+          <Sidebar
+            currentRole={currentRole}
+            tenantName={MOCK_TENANT.name}
+            affiliation={MOCK_TENANT.affiliation}
+          />
+        </React.Suspense>
       </div>
 
       {/* 2. Mobile & Tablet Slide-Over Drawer Sheet */}
@@ -52,12 +54,14 @@ export function PortalShell({
               <X className="h-5 w-5" />
             </button>
 
-            <Sidebar
-              currentRole={currentRole}
-              tenantName={MOCK_TENANT.name}
-              affiliation={MOCK_TENANT.affiliation}
-              onNavigate={() => setMobileSidebarOpen(false)}
-            />
+            <React.Suspense fallback={<div className="w-full h-full bg-white" />}>
+              <Sidebar
+                currentRole={currentRole}
+                tenantName={MOCK_TENANT.name}
+                affiliation={MOCK_TENANT.affiliation}
+                onNavigate={() => setMobileSidebarOpen(false)}
+              />
+            </React.Suspense>
           </div>
         </div>
       )}

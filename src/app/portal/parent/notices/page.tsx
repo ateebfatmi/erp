@@ -1,9 +1,21 @@
 import React from 'react';
 import { Bell, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { resolveParentChildContext } from '@/lib/portal/parent-context';
+import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { NoticeboardManager } from '@/components/modules/communication/noticeboard-manager';
 
-export default function ParentNoticesPage() {
+export default async function ParentNoticesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ childId?: string }>;
+}) {
+  const auth = await getVerifiedAuthContext();
+  const resolved = await searchParams;
+  const { child, childrenOptions, childName, compactClassLabel, numericGrade } =
+    await resolveParentChildContext(auth.tenantId, resolved.childId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -17,16 +29,20 @@ export default function ParentNoticesPage() {
             Access official school notifications, exam schedules, gazetted holiday calendars, and digitally submit mandatory advisory acknowledgements.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ParentChildSwitcher
+            childrenOptions={childrenOptions}
+            selectedChildId={child?.id || ''}
+          />
           <Badge className="bg-indigo-100 text-indigo-800 border-indigo-200 flex items-center gap-1">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Aarav Mehta (Class 12-A)
+            {childName} ({compactClassLabel})
           </Badge>
         </div>
       </div>
 
-      {/* Noticeboard for Class 12 Parent */}
-      <NoticeboardManager role="parent" studentGrade={12} />
+      {/* Noticeboard dynamically scoped to ward grade */}
+      <NoticeboardManager role="parent" studentGrade={numericGrade} />
     </div>
   );
 }

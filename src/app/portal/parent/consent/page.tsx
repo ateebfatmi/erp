@@ -1,9 +1,21 @@
 import React from 'react';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { resolveParentChildContext } from '@/lib/portal/parent-context';
+import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { ParentConsentManager } from '@/components/modules/communication/parent-consent-manager';
 
-export default function ParentConsentPage() {
+export default async function ParentConsentPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ childId?: string }>;
+}) {
+  const auth = await getVerifiedAuthContext();
+  const resolved = await searchParams;
+  const { child, childrenOptions, childName, compactClassLabel } =
+    await resolveParentChildContext(auth.tenantId, resolved.childId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -14,10 +26,15 @@ export default function ParentConsentPage() {
             Digital Parental Consent & Excursions Desk
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Review upcoming educational field trips, sports camps, and medical screening drives. Authorize your ward's participation with verified digital consent.
+            Review upcoming educational field trips, sports camps, and medical screening drives for{' '}
+            <span className="font-semibold text-slate-700">{childName} ({compactClassLabel})</span>. Authorize your ward&apos;s participation with verified digital consent.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ParentChildSwitcher
+            childrenOptions={childrenOptions}
+            selectedChildId={child?.id || ''}
+          />
           <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 flex items-center gap-1">
             <ShieldCheck className="h-3 w-3" />
             POCSO & CBSE Safety Verified
@@ -26,7 +43,7 @@ export default function ParentConsentPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <ParentConsentManager role="parent" studentId="stu-01" />
+      <ParentConsentManager role="parent" studentId={child?.student?.id || 'stu-01'} />
     </div>
   );
 }

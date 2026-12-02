@@ -1,4 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
+import {
+  parseNumericGrade,
+  resolveParentChildContext,
+  withChildId,
+} from '@/lib/portal/parent-context';
 
 // 1. Certificate Issuance & Request Logic
 interface CertificateRequestPayload {
@@ -134,6 +140,29 @@ describe('Student & Parent Deep Linkage and Demo Suite', () => {
       ];
 
       expect(validatePresetCompleteness(invalidMetrics)).toBe(false);
+    });
+  });
+
+  describe('Multi-Child Parent Context Resolution', () => {
+    it('parses CBSE class strings into numeric grades and preserves childId links', () => {
+      expect(parseNumericGrade('Class 10')).toBe(10);
+      expect(parseNumericGrade('Grade 8')).toBe(8);
+      expect(parseNumericGrade(undefined)).toBe(10);
+      expect(withChildId('/portal/parent/fees', 'enr-ananya')).toBe(
+        '/portal/parent/fees?childId=enr-ananya'
+      );
+      expect(withChildId('/portal/parent/fees')).toBe('/portal/parent/fees');
+    });
+
+    it('resolves requested childId or falls back cleanly to first enrollment', async () => {
+      const defaultCtx = await resolveParentChildContext(MOCK_TENANT.id);
+      expect(defaultCtx.enrollments.length).toBeGreaterThan(1);
+      expect(defaultCtx.child?.id).toBe(defaultCtx.enrollments[0].id);
+
+      const secondChild = defaultCtx.enrollments[1];
+      const targetedCtx = await resolveParentChildContext(MOCK_TENANT.id, secondChild.id);
+      expect(targetedCtx.child?.id).toBe(secondChild.id);
+      expect(targetedCtx.childName).toBe(secondChild.student?.full_name);
     });
   });
 });

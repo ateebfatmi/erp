@@ -8,6 +8,7 @@ import { CreditCard, CalendarCheck, BookOpen, Clock, AlertCircle, ShieldCheck } 
 import Link from 'next/link';
 import { formatCurrency } from '@/lib/utils';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
+import { resolveParentChildContext, withChildId } from '@/lib/portal/parent-context';
 
 export default async function ParentDashboardPage({
   searchParams,
@@ -16,13 +17,10 @@ export default async function ParentDashboardPage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const enrollments = await repository.getEnrollments(auth.tenantId);
-  const child =
-    enrollments.find((e) => e.id === resolved.childId) || enrollments[0];
-  const childrenOptions = enrollments.slice(0, 4).map((e) => ({
-    enrollmentId: e.id,
-    label: `${e.student?.full_name || 'Ward'} (${e.class_name || 'Class'} ${e.section_name || ''})`,
-  }));
+  const { child, childrenOptions } = await resolveParentChildContext(
+    auth.tenantId,
+    resolved.childId
+  );
   const feeAllocations = child ? await repository.getFeeAllocations(auth.tenantId, child.id) : [];
   const unpaidDues = feeAllocations.filter((a) => a.status === 'unpaid' || a.status === 'partially_paid');
   const totalDue = unpaidDues.reduce((acc, a) => acc + (a.due_amount - a.discount_amount - a.paid_amount), 0);
@@ -98,7 +96,7 @@ export default async function ParentDashboardPage({
               <BookOpen className="h-6 w-6" /> Grade A1 (92.5%)
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              Rank #3 in Class 10A
+              Rank #3 in {child?.class_name || 'Class 10'} {child?.section_name || 'A'}
             </p>
           </CardContent>
         </Card>
@@ -119,7 +117,7 @@ export default async function ParentDashboardPage({
                     Amount of {formatCurrency(totalDue)} is payable by 15 Jan 2027. Instant online payment via UPI, Credit Card, or NetBanking.
                   </p>
                 </div>
-                <Link href="/portal/parent/fees">
+                <Link href={withChildId('/portal/parent/fees', child?.id)}>
                   <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white gap-1.5 shrink-0">
                     <CreditCard className="h-4 w-4" />
                     <span>Pay Dues Online</span>
@@ -178,27 +176,27 @@ export default async function ParentDashboardPage({
               <CardTitle className="text-sm font-semibold">Guardian Quick Actions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              <Link href="/portal/parent/homework" className="block">
+              <Link href={withChildId('/portal/parent/homework', child?.id)} className="block">
                 <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
                   <BookOpen className="h-4 w-4 text-amber-600" /> Ward Homework & Daily Tasks
                 </Button>
               </Link>
-              <Link href="/portal/parent/certificates" className="block">
+              <Link href={withChildId('/portal/parent/certificates', child?.id)} className="block">
                 <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
                   <ShieldCheck className="h-4 w-4 text-purple-600" /> Digital Certificates & Bonafide
                 </Button>
               </Link>
-              <Link href="/portal/parent/fees" className="block">
+              <Link href={withChildId('/portal/parent/fees', child?.id)} className="block">
                 <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
                   <CreditCard className="h-4 w-4 text-emerald-600" /> View Invoices & Receipts
                 </Button>
               </Link>
-              <Link href="/portal/parent/reports" className="block">
+              <Link href={withChildId('/portal/parent/reports', child?.id)} className="block">
                 <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
                   <BookOpen className="h-4 w-4 text-blue-600" /> Term Progress Report Card
                 </Button>
               </Link>
-              <Link href="/portal/parent/attendance" className="block">
+              <Link href={withChildId('/portal/parent/attendance', child?.id)} className="block">
                 <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
                   <CalendarCheck className="h-4 w-4 text-indigo-600" /> Full Attendance Log
                 </Button>

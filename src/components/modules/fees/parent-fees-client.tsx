@@ -19,9 +19,12 @@ import type {
 } from '@/lib/database/types';
 import { ParentTaxCertificateManager } from './parent-tax-certificate';
 import { TriplicateReceiptTriggerButton } from './triplicate-fee-receipt-modal';
+import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
+import type { ChildOption } from '@/lib/portal/parent-context';
 
 interface ParentFeesClientProps {
   child?: StudentEnrollment;
+  childrenOptions?: ChildOption[];
   feeAllocations: StudentFeeAllocation[];
   childTransactions: FeeTransaction[];
   totalDue: number;
@@ -31,6 +34,7 @@ interface ParentFeesClientProps {
 
 export function ParentFeesClient({
   child,
+  childrenOptions = [],
   feeAllocations,
   childTransactions,
   totalDue,
@@ -63,10 +67,16 @@ export function ParentFeesClient({
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Student: <span className="font-bold text-slate-800">{child?.student?.full_name || 'Aarav Mehta'}</span> (
-            {child?.student?.admission_number || 'ADM-2024-001'} &bull; Class 10A)
+            {child?.student?.admission_number || 'ADM-2024-001'} &bull; {child?.class_name || 'Class 10'} {child?.section_name || 'A'})
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {childrenOptions.length > 0 && (
+            <ParentChildSwitcher
+              childrenOptions={childrenOptions}
+              selectedChildId={child?.id || ''}
+            />
+          )}
           <Badge variant="success">Secured by Razorpay PCI-DSS</Badge>
           <Badge variant="outline" className="text-slate-600 border-slate-300">
             CBSE Statutory Compliant

@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import {
   GraduationCap,
@@ -79,6 +79,8 @@ interface NavSection {
 
 export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: SidebarProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const activeChildId = searchParams.get('childId');
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [selectedCampus, setSelectedCampus] = useState('Main Campus (VK-01)');
@@ -743,11 +745,15 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
               const isActive =
                 pathname === item.href ||
                 (item.href !== '/portal/admin' && pathname.startsWith(item.href));
+              const linkHref =
+                currentRole === 'parent' && activeChildId && item.href.startsWith('/portal/parent')
+                  ? `${item.href}?childId=${encodeURIComponent(activeChildId)}`
+                  : item.href;
 
               return (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  href={linkHref}
                   onClick={() => onNavigate?.()}
                   className={cn(
                     'flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-all group',
