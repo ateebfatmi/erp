@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { toast } from 'sonner';
 import {
   Globe,
   Sparkles,
@@ -16,12 +17,7 @@ import {
   Users,
   Plus,
   Printer,
-  ChevronRight,
   ShieldCheck,
-  Search,
-  BookOpen,
-  ArrowRight,
-  Send,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -49,11 +45,12 @@ interface Props {
 export function EBSBManager({ role = 'admin' }: Props) {
   const [pairing] = useState<StatePairingInfo>(INITIAL_STATE_PAIRING);
   const [activities, setActivities] = useState<EBSBActivity[]>(INITIAL_EBSB_ACTIVITIES);
-  const [sentences, setSentences] = useState<BhashaSentence[]>(INITIAL_BHASHA_SENTENCES);
+  const [sentences] = useState<BhashaSentence[]>(INITIAL_BHASHA_SENTENCES);
   const [studentLogs, setStudentLogs] = useState<StudentLanguageProgress[]>(INITIAL_STUDENT_BHASHA_LOGS);
   const [activeTab, setActiveTab] = useState<'immersion' | 'bhasha' | 'portfolio' | 'dossier'>('immersion');
   const [selectedBhashaCategory, setSelectedBhashaCategory] = useState<string>('all');
   const [showCertificateFor, setShowCertificateFor] = useState<StudentLanguageProgress | null>(null);
+  const seqRef = useRef(100);
 
   // New Activity form
   const [newTitle, setNewTitle] = useState('');
@@ -80,8 +77,9 @@ export function EBSBManager({ role = 'admin' }: Props) {
     e.preventDefault();
     if (!newTitle.trim()) return;
 
+    const seq = seqRef.current++;
     const created: EBSBActivity = {
-      id: `ebsb-${Date.now().toString().slice(-4)}`,
+      id: `ebsb-${seq}`,
       title: newTitle.trim(),
       pillar: newPillar,
       scheduledDate: newDate,
@@ -97,6 +95,28 @@ export function EBSBManager({ role = 'admin' }: Props) {
     setActivities((prev) => [created, ...prev]);
     setNewTitle('');
     setActiveTab('immersion');
+    toast.success(`Scheduled EBSB activity "${created.title}".`);
+  };
+
+  const handleLogSentencePractice = (studentLogId: string, delta = 5) => {
+    setStudentLogs((prev) =>
+      prev.map((log) => {
+        if (log.id !== studentLogId) return log;
+        const nextCount = Math.min(100, log.sentencesMastered + delta);
+        const nextBadge = calculateBhashaBadge(nextCount);
+        if (nextBadge !== log.badgeEarned) {
+          toast.success(`${log.studentName} unlocked the ${nextBadge} badge (${nextCount}/100 sentences)!`);
+        } else {
+          toast.success(`Logged +${delta} mastered Nepali sentences for ${log.studentName} (${nextCount}/100).`);
+        }
+        return {
+          ...log,
+          sentencesMastered: nextCount,
+          badgeEarned: nextBadge,
+          lastPracticedDate: '2026-12-02',
+        };
+      })
+    );
   };
 
   // Filtered sentences
@@ -446,6 +466,16 @@ export function EBSBManager({ role = 'admin' }: Props) {
                 <option value="school_life">School Life</option>
                 <option value="culture_festivals">Culture & Festivals</option>
               </select>
+              {studentLogs[0] && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => handleLogSentencePractice(studentLogs[0].id, 5)}
+                  className="h-7 text-[11px] bg-blue-600 hover:bg-blue-700 text-white"
+                >
+                  Log +5 Sentences Practice
+                </Button>
+              )}
             </div>
           </div>
 
@@ -546,15 +576,27 @@ export function EBSBManager({ role = 'admin' }: Props) {
                         </td>
 
                         <td className="p-3 text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="text-xs border-purple-200 text-purple-700 hover:bg-purple-50"
-                            onClick={() => setShowCertificateFor(log)}
-                          >
-                            <Printer className="h-3 w-3 mr-1" />
-                            View Badge
-                          </Button>
+                          <div className="inline-flex items-center gap-1.5">
+                            {(role === 'admin' || role === 'teacher') && log.sentencesMastered < 100 && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-xs border-blue-200 text-blue-700 hover:bg-blue-50"
+                                onClick={() => handleLogSentencePractice(log.id, 5)}
+                              >
+                                +5 Mastered
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-xs border-purple-200 text-purple-700 hover:bg-purple-50"
+                              onClick={() => setShowCertificateFor(log)}
+                            >
+                              <Printer className="h-3 w-3 mr-1" />
+                              View Badge
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}

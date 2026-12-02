@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { toast } from 'sonner';
 import {
   Sparkles,
   CheckCircle2,
-  AlertTriangle,
   Calendar,
-  MapPin,
   Clock,
   Award,
   Users,
@@ -14,7 +13,6 @@ import {
   Star,
   Plus,
   Printer,
-  ChevronRight,
   Hammer,
   Palette,
   Sprout,
@@ -51,6 +49,15 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
   const [activeTab, setActiveTab] = useState<'schedule' | 'portfolio' | 'schedule_new'>('schedule');
   const [selectedSessionId, setSelectedSessionId] = useState<string>(sessions[0]?.id || '');
   const [selectedCertLog, setSelectedCertLog] = useState<StudentSkillLog | null>(null);
+  const [isRubricModalOpen, setIsRubricModalOpen] = useState(false);
+  const [rubricStudentName, setRubricStudentName] = useState('');
+  const [rubricStudentId, setRubricStudentId] = useState('DPGA-2026-812');
+  const [rubricCraft, setRubricCraft] = useState('');
+  const [rubricDexterity, setRubricDexterity] = useState(5);
+  const [rubricSafety, setRubricSafety] = useState(5);
+  const [rubricCreativity, setRubricCreativity] = useState(4);
+  const [rubricCollab, setRubricCollab] = useState(5);
+  const seqRef = useRef(100);
 
   // New Session Form State
   const [formGrade, setFormGrade] = useState<string>('Class 6');
@@ -90,9 +97,10 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
     e.preventDefault();
     if (!formTitle || !formArtisan) return;
 
+    const seq = seqRef.current++;
     const gearList = formSafetyGear.split(',').map((item) => item.trim()).filter(Boolean);
     const newSession: BaglessDaySession = {
-      id: `bag-${Date.now().toString().slice(-4)}`,
+      id: `bag-${seq}`,
       sessionNumber: formSessionNo,
       grade: formGrade,
       section: formSection,
@@ -478,14 +486,27 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
       {activeTab === 'portfolio' && (
         <div className="space-y-4">
           <Card className="border-slate-200 shadow-xs">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Award className="h-4 w-4 text-amber-500" />
-                NEP 2020 Student Vocational Skill Portfolios & Rubric Scores
-              </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
-                Verified hands-on artifacts, reflective learning journals, and statutory digital skill credentials
-              </CardDescription>
+            <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Award className="h-4 w-4 text-amber-500" />
+                  NEP 2020 Student Vocational Skill Portfolios & Rubric Scores
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500">
+                  Verified hands-on artifacts, reflective learning journals, and statutory digital skill credentials
+                </CardDescription>
+              </div>
+              {(role === 'admin' || role === 'teacher') && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setIsRubricModalOpen(true)}
+                  className="text-xs gap-1.5 bg-purple-600 hover:bg-purple-700 text-white shrink-0"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Assess Student Portfolio
+                </Button>
+              )}
             </CardHeader>
 
             <CardContent className="pt-0">
@@ -807,6 +828,94 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
                 Close Certificate
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {isRubricModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6">
+            <h3 className="text-sm font-bold text-slate-900 mb-1">Record NEP 2020 Vocational Rubric</h3>
+            <p className="text-xs text-slate-500 mb-4">
+              Scores dexterity, safety, creativity &amp; teamwork and issues an accredited certificate code.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!rubricStudentName.trim() || !rubricCraft.trim()) return;
+                const rubric = {
+                  manualDexterity: rubricDexterity,
+                  toolSafety: rubricSafety,
+                  creativityAndDesign: rubricCreativity,
+                  collaboration: rubricCollab,
+                };
+                const evalRes = calculateStudentVocationalRubric(rubric);
+                const code = generateVocationalCertificateCode(rubricStudentId, selectedSession?.sessionNumber || 1);
+                const seq = seqRef.current++;
+                const newLog: StudentSkillLog = {
+                  id: `sk-${seq}`,
+                  studentId: rubricStudentId.trim() || 'DPGA-STU',
+                  studentName: rubricStudentName.trim(),
+                  grade: selectedGrade,
+                  section: 'A',
+                  sessionId: selectedSession?.id || 'bag-001',
+                  sessionTitle: selectedSession?.craftTitle || 'Terracotta Pottery Workshop',
+                  craftCreated: rubricCraft.trim(),
+                  safetyGearAdhered: true,
+                  selfReflectionRating: 5,
+                  studentReflectionText: 'Demonstrated strong hands-on engagement and workshop tool discipline.',
+                  skillObservationRubric: rubric,
+                  totalRubricScore: evalRes.totalRubricScore,
+                  performanceGrade: evalRes.performanceGrade,
+                  certificateGenerated: true,
+                  certificateCode: code,
+                };
+                setSkillLogs((prev) => [newLog, ...prev]);
+                setIsRubricModalOpen(false);
+                setRubricStudentName('');
+                setRubricCraft('');
+                setSelectedCertLog(newLog);
+                toast.success(`Issued Grade ${evalRes.performanceGrade} certificate (${code}) for ${newLog.studentName}.`);
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Student Name *</label>
+                  <Input required value={rubricStudentName} onChange={(e) => setRubricStudentName(e.target.value)} className="h-8 text-xs" placeholder="e.g. Riya Verma" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Student Code</label>
+                  <Input value={rubricStudentId} onChange={(e) => setRubricStudentId(e.target.value)} className="h-8 text-xs font-mono" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Craft / Artifact Created *</label>
+                <Input required value={rubricCraft} onChange={(e) => setRubricCraft(e.target.value)} className="h-8 text-xs" placeholder="e.g. Glazed Earthen Vase" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Dexterity (1-5)</label>
+                  <Input type="number" min={1} max={5} value={rubricDexterity} onChange={(e) => setRubricDexterity(Number(e.target.value))} className="h-8 text-xs font-mono" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Safety (1-5)</label>
+                  <Input type="number" min={1} max={5} value={rubricSafety} onChange={(e) => setRubricSafety(Number(e.target.value))} className="h-8 text-xs font-mono" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Creativity (1-5)</label>
+                  <Input type="number" min={1} max={5} value={rubricCreativity} onChange={(e) => setRubricCreativity(Number(e.target.value))} className="h-8 text-xs font-mono" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Teamwork (1-5)</label>
+                  <Input type="number" min={1} max={5} value={rubricCollab} onChange={(e) => setRubricCollab(Number(e.target.value))} className="h-8 text-xs font-mono" />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <Button type="button" variant="outline" size="sm" onClick={() => setIsRubricModalOpen(false)}>Cancel</Button>
+                <Button type="submit" size="sm" className="bg-purple-600 hover:bg-purple-700 text-white">Save &amp; Issue Code</Button>
+              </div>
+            </form>
           </div>
         </div>
       )}
