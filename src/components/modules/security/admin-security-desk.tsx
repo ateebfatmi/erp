@@ -1,13 +1,19 @@
 'use client';
 
 import React, { useState } from 'react';
-import { DoorOpen, ShieldAlert, Flame } from 'lucide-react';
+import { DoorOpen, ShieldAlert, Flame, ShieldCheck } from 'lucide-react';
 import { GatepassManager } from './gatepass-manager';
 import { PocsoSafetyManager } from './pocso-safety-manager';
 import { DisasterManagementManager } from './disaster-management-manager';
+import { AuditConsole } from '@/components/modules/platform/audit-console';
+import { AuditEvent } from '@/modules/security/dpdp-compliance';
 
-export function AdminSecurityDesk() {
-  const [activeTab, setActiveTab] = useState<'gatepass' | 'pocso-safety' | 'disaster'>('gatepass');
+export function AdminSecurityDesk({
+  auditEvents,
+}: {
+  auditEvents?: AuditEvent[];
+}) {
+  const [activeTab, setActiveTab] = useState<'gatepass' | 'pocso-safety' | 'disaster' | 'dpdp-audit'>('gatepass');
 
   return (
     <div className="space-y-6">
@@ -57,14 +63,32 @@ export function AdminSecurityDesk() {
             CBSE Cl. 2.4.9
           </span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('dpdp-audit')}
+          className={`pb-3 px-4 text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors cursor-pointer shrink-0 ${
+            activeTab === 'dpdp-audit'
+              ? 'border-indigo-600 text-indigo-700'
+              : 'border-transparent text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          <ShieldCheck className="h-4 w-4 text-indigo-600" />
+          Activity &amp; DPDP Act 2023 Audit Trail
+        </button>
       </div>
 
       {activeTab === 'gatepass' ? (
         <GatepassManager />
       ) : activeTab === 'pocso-safety' ? (
         <PocsoSafetyManager role="admin" />
-      ) : (
+      ) : activeTab === 'disaster' ? (
         <DisasterManagementManager />
+      ) : (
+        <AuditConsole
+          initialEvents={auditEvents}
+          title="Institutional Activity & DPDP Act 2023 Compliance Trail"
+        />
       )}
     </div>
   );

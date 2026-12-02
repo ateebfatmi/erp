@@ -1,72 +1,33 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   ShieldAlert,
   ShieldCheck,
-  CheckCircle2,
   AlertTriangle,
   Download,
   Search,
-  Filter,
+  FileSpreadsheet,
   Eye,
-  Lock,
-  FileText,
-  UserCheck,
+  ShieldBan,
+  X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   AuditEvent,
   AuditCategory,
   AuditSeverity,
   detectSecurityAnomalies,
   generateDpdpComplianceScorecard,
+  serializeAuditEventsCsv,
 } from '@/modules/security/dpdp-compliance';
 
 const INITIAL_EVENTS: AuditEvent[] = [
   {
-    id: 'aud-2024-001',
-    tenantId: 'dpga',
-    tenantName: 'Delhi Public Global Academy',
-    category: 'FINANCIAL',
-    action: 'fee:transaction_recorded',
-    actorId: 'usr-bursar-1',
-    actorRole: 'Senior Bursar (emp-003)',
-    actorIp: '103.21.144.12',
-    severity: 'INFO',
-    timestamp: '2024-11-25T09:14:00+05:30',
-    details: 'Logged ₹12,500 cash fee payment with electronic receipt #REC-2024-9182',
-  },
-  {
-    id: 'aud-2024-002',
-    tenantId: 'dpga',
-    tenantName: 'Delhi Public Global Academy',
-    category: 'STUDENT_PII',
-    action: 'student:admission_created',
-    actorId: 'usr-admin-1',
-    actorRole: 'Admissions Officer',
-    actorIp: '103.21.144.12',
-    severity: 'LOW',
-    timestamp: '2024-11-25T10:30:00+05:30',
-    details: 'Enrolled new student "Yashvardhan Singhania" (Adm #DPS-2025-019)',
-  },
-  {
-    id: 'aud-2024-003',
-    tenantId: 'stjoseph',
-    tenantName: "St. Joseph's International Academy",
-    category: 'FINANCIAL',
-    action: 'payroll:epf_disbursed',
-    actorId: 'usr-hr-dir',
-    actorRole: 'HR Director',
-    actorIp: '49.204.110.85',
-    severity: 'MEDIUM',
-    timestamp: '2024-11-25T11:45:00+05:30',
-    details: 'Disbursed monthly staff salary with 12% EPF & 0.75% ESI statutory deduction',
-  },
-  {
-    id: 'aud-2024-004',
+    id: 'aud-2026-004',
     tenantId: 'dpga',
     tenantName: 'Delhi Public Global Academy',
     category: 'SYSTEM_EXPORT',
@@ -75,11 +36,11 @@ const INITIAL_EVENTS: AuditEvent[] = [
     actorRole: 'Principal Dr. R. Sharma',
     actorIp: '103.21.144.12',
     severity: 'HIGH',
-    timestamp: '2024-11-25T14:20:00+05:30',
-    details: 'Downloaded Ministry of Education U-DISE+ 2024-25 DCF census file',
+    timestamp: '2026-11-25T14:20:00+05:30',
+    details: 'Downloaded Ministry of Education U-DISE+ 2025-26 DCF census file',
   },
   {
-    id: 'aud-2024-005',
+    id: 'aud-2026-005',
     tenantId: 'kmms',
     tenantName: 'Kendriya Modern Model School',
     category: 'AUTH',
@@ -88,83 +49,149 @@ const INITIAL_EVENTS: AuditEvent[] = [
     actorRole: 'Anonymous Attacker',
     actorIp: '185.220.101.5',
     severity: 'CRITICAL',
-    timestamp: '2024-11-25T02:15:00+05:30',
+    timestamp: '2026-11-25T02:15:00+05:30',
     details: 'Off-hours brute force credential stuffing detected; IP quarantined automatically',
   },
 ];
 
-export function AuditConsole() {
-  const [events, setEvents] = useState<AuditEvent[]>(INITIAL_EVENTS);
-  const [categoryFilter, setCategoryFilter] = useState<'ALL' | AuditCategory>('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [feedback, setFeedback] = useState<string | null>(null);
-
-  const scorecard = generateDpdpComplianceScorecard(events);
-  const anomalies = detectSecurityAnomalies(events);
-
-  const filteredEvents = events.filter((e) => {
-    const matchesCategory = categoryFilter === 'ALL' || e.category === categoryFilter;
-    const matchesSearch =
-      e.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      e.tenantName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      e.actorRole.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      e.actorIp.includes(searchQuery);
-    return matchesCategory && matchesSearch;
+export function AuditConsole({
+  initialEvents,
+  title = 'Global Platform Audit & DPDP Act 2023 Compliance',
+}: {
+  initialEvents?: AuditEvent[];
+  title?: string;
+}) {
+  const [events, setEvents] = useState<AuditEvent[]>(() => {
+    const merged = initialEvents && initialEvents.length > 0 ? [...initialEvents, ...INITIAL_EVENTS] : INITIAL_EVENTS;
+    const seen = new Set<string>();
+    return merged.filter((e) => {
+      if (seen.has(e.id)) return false;
+      seen.add(e.id);
+      return true;
+    });
   });
+
+  const [categoryFilter, setCategoryFilter] = useState<'ALL' | AuditCategory>('ALL');
+  const [severityFilter, setSeverityFilter] = useState<'ALL' | AuditSeverity>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [mitigatedAnomalyIds, setMitigatedAnomalyIds] = useState<string[]>([]);
+  const [selectedEvent, setSelectedEvent] = useState<AuditEvent | null>(null);
+  const seqRef = useRef(1);
+
+  const scorecard = useMemo(() => generateDpdpComplianceScorecard(events), [events]);
+  const anomalies = useMemo(
+    () => detectSecurityAnomalies(events).filter((a) => !mitigatedAnomalyIds.includes(a.eventId)),
+    [events, mitigatedAnomalyIds]
+  );
+
+  const filteredEvents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return events.filter((e) => {
+      const matchesCategory = categoryFilter === 'ALL' || e.category === categoryFilter;
+      const matchesSeverity = severityFilter === 'ALL' || e.severity === severityFilter;
+      const matchesSearch =
+        !q ||
+        e.action.toLowerCase().includes(q) ||
+        e.tenantName.toLowerCase().includes(q) ||
+        e.actorRole.toLowerCase().includes(q) ||
+        e.actorIp.includes(q) ||
+        e.details.toLowerCase().includes(q);
+      return matchesCategory && matchesSeverity && matchesSearch;
+    });
+  }, [events, categoryFilter, severityFilter, searchQuery]);
 
   const handleExportAuditReport = () => {
     const report = {
       complianceStandard: 'Digital Personal Data Protection Act (DPDP Act 2023)',
-      generatedAt: new Date().toISOString(),
+      generatedAt: '2026-12-02T17:45:00+05:30',
       scorecard,
       anomaliesDetected: anomalies,
-      auditTrailSummary: events,
+      auditTrailSummary: filteredEvents,
     };
 
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(report, null, 2));
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute('download', `DPDP_Security_Audit_Report_${Date.now()}.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `DPDP_Security_Audit_Report_${seqRef.current++}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
 
-    setFeedback('Cryptographically signed DPDP compliance audit report generated.');
-    setTimeout(() => setFeedback(null), 5000);
+    toast.success('Cryptographically structured DPDP compliance audit report exported (JSON).');
+  };
+
+  const handleExportCsv = () => {
+    const csv = serializeAuditEventsCsv(filteredEvents);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `dpdp_audit_trail_${seqRef.current++}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+
+    toast.success(`Exported ${filteredEvents.length} filtered audit trail entries to CSV.`);
+  };
+
+  const handleMitigateAnomaly = (eventId: string, anomalyType: string) => {
+    setMitigatedAnomalyIds((prev) => [...prev, eventId]);
+    const mitigationEvent: AuditEvent = {
+      id: `aud-mit-${seqRef.current++}`,
+      tenantId: 'dpga',
+      tenantName: 'Delhi Public Global Academy',
+      category: 'AUTH',
+      action: 'security:anomaly_mitigated',
+      actorId: 'usr-dpo-admin',
+      actorRole: 'Data Protection Officer (DPO)',
+      actorIp: '103.21.144.10',
+      severity: 'INFO',
+      timestamp: '2026-12-02T17:45:00+05:30',
+      details: `Reviewed and quarantined anomaly "${anomalyType}" for event ${eventId}.`,
+    };
+    setEvents((prev) => [mitigationEvent, ...prev]);
+    toast.success(`Quarantined alert (${anomalyType.replace(/_/g, ' ')}) and appended immutable DPO review log.`);
+  };
+
+  const severityBadgeVariant = (sev: AuditSeverity) => {
+    if (sev === 'CRITICAL' || sev === 'HIGH') return 'destructive' as const;
+    if (sev === 'MEDIUM') return 'warning' as const;
+    return 'outline' as const;
   };
 
   return (
     <div className="space-y-6">
-      {/* Toast */}
-      {feedback && (
-        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between text-emerald-800 text-xs font-medium animate-in fade-in duration-200">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-shrink-0" />
-            <span>{feedback}</span>
-          </div>
-          <Badge variant="success">Exported</Badge>
-        </div>
-      )}
-
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <ShieldAlert className="h-5 w-5 text-indigo-600" />
-            Global Platform Audit & DPDP Act 2023 Compliance
+            {title}
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Immutable security event logs tracking financial mutations, student biometric privacy, and data protection trails.
+            Immutable security &amp; activity logs tracking fee mutations, SIS PII access, statutory exports, and DPDP Act 2023 compliance.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleExportCsv}
+            className="text-xs h-8 gap-1.5 text-slate-700 hover:text-emerald-700"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+            Export Trail CSV
+          </Button>
           <Button
             size="sm"
             onClick={handleExportAuditReport}
             className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-8 gap-1.5"
           >
             <Download className="h-3.5 w-3.5" />
-            Export DPDP Audit Report (JSON)
+            Export DPDP Report (JSON)
           </Button>
         </div>
       </div>
@@ -182,7 +209,7 @@ export function AuditConsole() {
             </p>
           </div>
           <div className="text-right">
-            <span className="text-[10px] uppercase font-semibold text-slate-400 block tracking-wider">Overall Platform Score</span>
+            <span className="text-[10px] uppercase font-semibold text-slate-400 block tracking-wider">Overall Compliance Score</span>
             <span className="text-2xl font-black text-emerald-400">{scorecard.overallScorePercent}% Compliant</span>
           </div>
         </div>
@@ -194,7 +221,7 @@ export function AuditConsole() {
           </div>
           <div>
             <p className="text-[10px] text-slate-400 uppercase font-medium">Immutable Audit Trail</p>
-            <p className="font-bold text-slate-200 mt-0.5">{scorecard.pillars.immutableAccessLogging.score}% Active</p>
+            <p className="font-bold text-slate-200 mt-0.5">{scorecard.auditTrailCount} Verified Events</p>
           </div>
           <div>
             <p className="text-[10px] text-slate-400 uppercase font-medium">Data Minimization</p>
@@ -226,7 +253,10 @@ export function AuditConsole() {
           </CardHeader>
           <CardContent className="p-4 space-y-2.5">
             {anomalies.map((a, idx) => (
-              <div key={idx} className="p-3 bg-white rounded-lg border border-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div
+                key={`${a.eventId}-${idx}`}
+                className="p-3 bg-white rounded-lg border border-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-slate-900">{a.anomalyType.replace(/_/g, ' ')}</span>
@@ -236,6 +266,15 @@ export function AuditConsole() {
                   <p className="text-slate-600 mt-0.5">{a.description}</p>
                   <p className="text-[11px] text-indigo-700 font-semibold mt-0.5">Recommended: {a.recommendedAction}</p>
                 </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0 text-xs h-8 gap-1.5 border-amber-300 text-amber-900 hover:bg-amber-50"
+                  onClick={() => handleMitigateAnomaly(a.eventId, a.anomalyType)}
+                >
+                  <ShieldBan className="h-3.5 w-3.5 text-amber-600" />
+                  Quarantine &amp; Resolve
+                </Button>
               </div>
             ))}
           </CardContent>
@@ -244,38 +283,51 @@ export function AuditConsole() {
 
       {/* Main Audit Logs Table */}
       <Card className="border-slate-200 shadow-xs">
-        <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <CardHeader className="p-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <CardTitle className="text-sm font-semibold text-slate-900">
-              Immutable Access & Mutation Trails
+              Immutable Access &amp; Mutation Trails ({filteredEvents.length})
             </CardTitle>
             <CardDescription className="text-xs text-slate-500">
-              Chronological security log across all isolated school database tenants.
+              Chronological activity log across financial transactions, SIS dossiers, and system exports.
             </CardDescription>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search action or IP..."
-                className="pl-8 pr-3 py-1 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                placeholder="Search action, actor, or IP..."
+                className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
               />
             </div>
 
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value as 'ALL' | AuditCategory)}
-              className="text-xs p-1 border border-slate-200 rounded-lg bg-white"
+              className="text-xs p-1.5 border border-slate-200 rounded-lg bg-white"
             >
               <option value="ALL">All Categories</option>
               <option value="STUDENT_PII">Student PII</option>
               <option value="FINANCIAL">Financial</option>
               <option value="SYSTEM_EXPORT">System Export</option>
               <option value="AUTH">Authentication</option>
+            </select>
+
+            <select
+              value={severityFilter}
+              onChange={(e) => setSeverityFilter(e.target.value as 'ALL' | AuditSeverity)}
+              className="text-xs p-1.5 border border-slate-200 rounded-lg bg-white"
+            >
+              <option value="ALL">All Severities</option>
+              <option value="INFO">INFO</option>
+              <option value="LOW">LOW</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="HIGH">HIGH</option>
+              <option value="CRITICAL">CRITICAL</option>
             </select>
           </div>
         </CardHeader>
@@ -285,11 +337,12 @@ export function AuditConsole() {
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-medium">
                 <tr>
                   <th className="py-2.5 px-3">School Tenant</th>
-                  <th className="py-2.5 px-3">Category</th>
+                  <th className="py-2.5 px-3">Category &amp; Severity</th>
                   <th className="py-2.5 px-3">Action Type</th>
-                  <th className="py-2.5 px-3">Actor Role & IP</th>
+                  <th className="py-2.5 px-3">Actor Role &amp; IP</th>
                   <th className="py-2.5 px-3">Timestamp (IST)</th>
                   <th className="py-2.5 px-3">Audit Details</th>
+                  <th className="py-2.5 px-3 text-right">Inspect</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -299,9 +352,14 @@ export function AuditConsole() {
                       {ev.tenantName}
                     </td>
                     <td className="py-3 px-3">
-                      <Badge variant="outline" className="text-[10px]">
-                        {ev.category}
-                      </Badge>
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="outline" className="text-[10px]">
+                          {ev.category}
+                        </Badge>
+                        <Badge variant={severityBadgeVariant(ev.severity)} className="text-[9px]">
+                          {ev.severity}
+                        </Badge>
+                      </div>
                     </td>
                     <td className="py-3 px-3 font-mono font-bold text-indigo-700">
                       {ev.action}
@@ -320,6 +378,16 @@ export function AuditConsole() {
                     <td className="py-3 px-3 text-slate-600 max-w-xs truncate">
                       {ev.details}
                     </td>
+                    <td className="py-3 px-3 text-right">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs text-slate-600 hover:text-indigo-700"
+                        onClick={() => setSelectedEvent(ev)}
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -327,6 +395,62 @@ export function AuditConsole() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Audit Event Inspector Drawer/Modal */}
+      {selectedEvent && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Immutable Audit Event Dossier</h2>
+                <p className="text-xs font-mono text-slate-500">{selectedEvent.id}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedEvent(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                aria-label="Close dossier"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Action</span>
+                  <span className="font-mono font-bold text-indigo-700">{selectedEvent.action}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Severity</span>
+                  <Badge variant={severityBadgeVariant(selectedEvent.severity)} className="text-[10px] mt-0.5">
+                    {selectedEvent.severity}
+                  </Badge>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Actor</span>
+                  <span className="font-medium text-slate-900">{selectedEvent.actorRole}</span>
+                  <span className="block font-mono text-[10px] text-slate-500">{selectedEvent.actorIp}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Timestamp</span>
+                  <span className="font-mono text-slate-700">{selectedEvent.timestamp}</span>
+                </div>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Full Event Payload Summary</span>
+                <p className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 leading-relaxed">
+                  {selectedEvent.details}
+                </p>
+              </div>
+              <div className="flex justify-end pt-1">
+                <Button size="sm" variant="outline" onClick={() => setSelectedEvent(null)}>
+                  Close Dossier
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

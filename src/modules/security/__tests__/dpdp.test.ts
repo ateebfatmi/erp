@@ -3,6 +3,8 @@ import {
   isOffHoursAccess,
   detectSecurityAnomalies,
   generateDpdpComplianceScorecard,
+  buildTenantAuditEvents,
+  serializeAuditEventsCsv,
   AuditEvent,
 } from '../dpdp-compliance';
 
@@ -150,5 +152,49 @@ describe('VidyaOS Security & DPDP Compliance Engine', () => {
     expect(scorecard.isFullyCompliant).toBe(true);
     expect(scorecard.pillars.parentalConsentTracking.status).toBe('COMPLIANT');
     expect(scorecard.pillars.encryptionStandards.score).toBe(100);
+  });
+
+  it('builds live institutional audit events and serializes CSV with RFC-4180 quoting', () => {
+    const events = buildTenantAuditEvents({
+      tenantId: 'dpga',
+      tenantName: 'Delhi Public Global Academy',
+      transactions: [
+        {
+          id: 'tx-99',
+          receipt_number: 'REC-2026-99',
+          total_amount: 18500,
+          payment_method: 'upi',
+          recorded_at: '2026-11-24T10:30:00+05:30',
+          student_name: 'Aarav Mehta',
+          enrollment_id: 'enr-aarav',
+        },
+      ],
+      enrollments: [
+        {
+          id: 'enr-aarav',
+          class_name: 'Class 10',
+          section_name: 'A',
+          student: { full_name: 'Aarav Mehta', admission_number: 'DPGA-2024-001' },
+        },
+      ],
+      employees: [
+        {
+          id: 'emp-1',
+          employee_code: 'DPGA-T01',
+          full_name: 'Dr. Kavita Iyer',
+          designation_name: 'Senior Principal',
+        },
+      ],
+    });
+
+    expect(events).toHaveLength(3);
+    expect(events[0].action).toBe('fee:transaction_recorded');
+    expect(events[1].category).toBe('STUDENT_PII');
+    expect(events[2].action).toBe('payroll:statutory_epf_verified');
+
+    const csv = serializeAuditEventsCsv(events);
+    expect(csv).toContain('Event ID,Tenant,Category,Action,Severity');
+    expect(csv).toContain('"fee:transaction_recorded"');
+    expect(csv).toContain('REC-2026-99');
   });
 });
