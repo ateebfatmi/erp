@@ -1,19 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import {
   FileText,
   Plus,
   CheckCircle2,
-  Clock,
-  Calendar,
-  AlertCircle,
-  Award,
   BookOpen,
-  Send,
-  Users,
-  Check,
-  X,
   FileCheck,
 } from 'lucide-react';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
@@ -110,8 +103,9 @@ export function UnifiedHomeworkHub({
     },
   ]);
 
-  // Submissions for currently selected assignment (hw-1)
+  // Submissions for currently selected assignment
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>('hw-1');
+  const hwSeqRef = useRef(100);
 
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([
     {
@@ -128,7 +122,7 @@ export function UnifiedHomeworkHub({
     {
       id: 'sub-2',
       assignmentId: 'hw-1',
-      studentName: 'Diya Sharma',
+      studentName: 'Diya Kapoor',
       rollNumber: '102',
       submittedAt: '2026-11-26 20:15',
       status: 'evaluated',
@@ -153,7 +147,48 @@ export function UnifiedHomeworkHub({
       status: 'missing',
       maxMarks: 20,
     },
+    {
+      id: 'sub-5',
+      assignmentId: 'hw-2',
+      studentName: 'Aarav Mehta',
+      rollNumber: '101',
+      submittedAt: '2026-11-26 19:00',
+      status: 'submitted',
+      maxMarks: 15,
+    },
+    {
+      id: 'sub-6',
+      assignmentId: 'hw-2',
+      studentName: 'Kabir Sharma',
+      rollNumber: '105',
+      submittedAt: '2026-11-26 21:10',
+      status: 'evaluated',
+      marksObtained: 14,
+      maxMarks: 15,
+      feedback: 'Clean balanced chemical equations.',
+    },
+    {
+      id: 'sub-7',
+      assignmentId: 'hw-3',
+      studentName: 'Meera Nair',
+      rollNumber: '201',
+      submittedAt: '2026-11-24 17:45',
+      status: 'evaluated',
+      marksObtained: 9,
+      maxMarks: 10,
+      feedback: 'Crisp formal tone and strong road safety suggestions.',
+    },
   ]);
+
+  const activeAssignment = useMemo(
+    () => assignments.find((a) => a.id === selectedAssignmentId) || assignments[0],
+    [assignments, selectedAssignmentId]
+  );
+
+  const scopedSubmissions = useMemo(
+    () => submissions.filter((s) => s.assignmentId === activeAssignment?.id),
+    [submissions, activeAssignment]
+  );
 
   // Form State for creating new assignment
   const [newAssignment, setNewAssignment] = useState({
@@ -169,8 +204,9 @@ export function UnifiedHomeworkHub({
     e.preventDefault();
     if (!newAssignment.title || !newAssignment.dueDate) return;
 
+    const seq = hwSeqRef.current++;
     const record: HomeworkAssignment = {
-      id: `hw-${Date.now()}`,
+      id: `hw-${seq}`,
       title: newAssignment.title,
       className: newAssignment.className,
       subject: newAssignment.subject,
@@ -183,6 +219,19 @@ export function UnifiedHomeworkHub({
       description: newAssignment.description,
       status: 'active',
     };
+    setSubmissions((prev) => [
+      {
+        id: `sub-${seq}-1`,
+        assignmentId: record.id,
+        studentName: 'Aarav Mehta',
+        rollNumber: '101',
+        status: 'missing',
+        maxMarks: record.maxMarks,
+      },
+      ...prev,
+    ]);
+    setSelectedAssignmentId(record.id);
+    toast.success(`Assigned "${record.title}" to ${record.className}.`);
 
     setAssignments([record, ...assignments]);
     setActiveTab('roster');
@@ -323,7 +372,7 @@ export function UnifiedHomeworkHub({
               Academic Homework, Tasks &amp; Evaluation Suite
             </h1>
             <Badge variant="indigo" className="text-[11px] font-semibold py-0.5">
-              Continuous Assessment
+              {role === 'teacher' ? 'Faculty Desk' : 'Continuous Assessment'}
             </Badge>
           </div>
           <p className="text-xs text-slate-500 mt-1 max-w-3xl">
@@ -489,26 +538,38 @@ export function UnifiedHomeworkHub({
       )}
 
       {/* Tab 3: Submissions & Evaluation Desk */}
-      {activeTab === 'evaluations' && (
+      {activeTab === 'evaluations' && activeAssignment && (
         <div className="space-y-4">
-          <div className="flex justify-between items-center bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
             <div>
               <span className="font-bold text-xs text-slate-900 block">
-                Ray Optics &amp; Refraction Numerical Problems — Class 10-A
+                {activeAssignment.title} &mdash; {activeAssignment.className}
               </span>
               <span className="text-[10px] text-slate-500">
-                Due: 28-11-2026 &bull; Maximum Marks: 20
+                Due: {formatDate(activeAssignment.dueDate)} &bull; Maximum Marks: {activeAssignment.maxMarks}
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={activeAssignment.id}
+                onChange={(e) => setSelectedAssignmentId(e.target.value)}
+                aria-label="Select assignment to evaluate"
+                className="text-xs h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-700"
+              >
+                {assignments.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title} ({a.className})
+                  </option>
+                ))}
+              </select>
               <Badge variant="indigo" className="text-xs font-semibold">
-                {submissions.filter((s) => s.status === 'evaluated').length} / {submissions.length} Graded
+                {scopedSubmissions.filter((s) => s.status === 'evaluated').length} / {scopedSubmissions.length} Graded
               </Badge>
             </div>
           </div>
 
           <DataTable
-            data={submissions}
+            data={scopedSubmissions}
             columns={[
               {
                 key: 'rollNumber',
