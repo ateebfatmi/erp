@@ -8,13 +8,11 @@ import {
   TcReasonForLeaving,
   INITIAL_TC_REGISTRY,
   issueTransferCertificate,
-  convertDateToWords,
 } from '@/modules/students/transfer-certificate';
 import {
   Award,
   FileText,
   CheckCircle2,
-  AlertTriangle,
   Printer,
   Download,
   Search,
@@ -25,9 +23,9 @@ import {
   School,
   Stamp,
   QrCode,
-  ArrowRight,
   Eye,
 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface TcRegistryManagerProps {
   viewMode?: 'admin' | 'parent';
@@ -45,7 +43,7 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
   const [registry, setRegistry] = useState<TransferCertificateRecord[]>(INITIAL_TC_REGISTRY);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTcForView, setSelectedTcForView] = useState<TransferCertificateRecord | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [revokeTargetId, setRevokeTargetId] = useState<string | null>(null);
 
   // New TC Modal State
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
@@ -54,9 +52,9 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
   const [motherName, setMotherName] = useState('Mrs. Ananya Sengupta');
   const [fatherName, setFatherName] = useState('Mr. Deep Sengupta');
   const [dob, setDob] = useState('2011-06-18');
-  const [dateOfFirstAdm, setDateOfFirstAdm] = useState('06-Apr-2022 in Class 5');
+  const dateOfFirstAdm = '06-Apr-2022 in Class 5';
   const [lastClass, setLastClass] = useState('Class 8 (Eighth)');
-  const [examResult, setExamResult] = useState('Annual Examination Passed');
+  const examResult = 'Annual Examination Passed';
   const [subjects, setSubjects] = useState('English, Hindi, Mathematics, Science, Social Science, French');
   const [promotionClass, setPromotionClass] = useState('Class 9 (Ninth)');
   const [workingDays, setWorkingDays] = useState(218);
@@ -102,42 +100,30 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
       setRegistry([newTc, ...registry]);
       setIsIssueModalOpen(false);
       setSelectedTcForView(newTc);
-      setFeedback(`Official Transfer Certificate ${newTc.tcNumber} issued successfully with digital seal.`);
-      setTimeout(() => setFeedback(null), 5000);
+      toast.success(`Official Transfer Certificate ${newTc.tcNumber} issued successfully with digital seal.`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Error issuing Transfer Certificate');
     }
   };
 
   const handleRevokeTc = (id: string) => {
-    if (!confirm('Are you sure you want to officially REVOKE this Transfer Certificate?')) return;
+    setRevokeTargetId(id);
+  };
+
+  const handleConfirmRevokeTc = () => {
+    if (!revokeTargetId) return;
     setRegistry((prev) =>
-      prev.map((tc) => (tc.id === id ? { ...tc, status: 'REVOKED' } : tc))
+      prev.map((tc) => (tc.id === revokeTargetId ? { ...tc, status: 'REVOKED' } : tc))
     );
-    if (selectedTcForView?.id === id) {
-      setSelectedTcForView((prev) => prev ? { ...prev, status: 'REVOKED' } : null);
+    if (selectedTcForView?.id === revokeTargetId) {
+      setSelectedTcForView((prev) => (prev ? { ...prev, status: 'REVOKED' } : null));
     }
-    setFeedback('Transfer Certificate revoked and marked invalid on public registry.');
-    setTimeout(() => setFeedback(null), 4000);
+    setRevokeTargetId(null);
+    toast.success('Transfer Certificate revoked and marked invalid on public registry.');
   };
 
   return (
     <div className="space-y-6">
-      {/* Toast Feedback */}
-      {feedback && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 rounded-xl text-xs flex items-center justify-between shadow-xs animate-in fade-in duration-200">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-            <span className="font-semibold">{feedback}</span>
-          </div>
-          <button
-            onClick={() => setFeedback(null)}
-            className="text-xs text-emerald-700 hover:text-emerald-950 font-bold"
-          >
-            &times;
-          </button>
-        </div>
-      )}
 
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 text-white rounded-2xl p-6 shadow-xl border border-blue-700/40 relative overflow-hidden">
@@ -593,6 +579,39 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
                 </div>
               </div>
 
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="font-semibold text-foreground block mb-1">Last Class Studied *</label>
+                  <input
+                    type="text"
+                    required
+                    value={lastClass}
+                    onChange={(e) => setLastClass(e.target.value)}
+                    className="w-full bg-muted/50 border border-input rounded-lg px-3 py-1.5 text-xs text-foreground focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground block mb-1">Qualified Promotion *</label>
+                  <input
+                    type="text"
+                    required
+                    value={promotionClass}
+                    onChange={(e) => setPromotionClass(e.target.value)}
+                    className="w-full bg-muted/50 border border-input rounded-lg px-3 py-1.5 text-xs text-foreground focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground block mb-1">Fee Paid Up To *</label>
+                  <input
+                    type="text"
+                    required
+                    value={monthDues}
+                    onChange={(e) => setMonthDues(e.target.value)}
+                    className="w-full bg-muted/50 border border-input rounded-lg px-3 py-1.5 text-xs text-foreground focus:outline-none"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="font-semibold text-foreground block mb-1">Subjects Studied (Comma separated) *</label>
                 <input
@@ -639,6 +658,16 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(revokeTargetId)}
+        title="Revoke Transfer Certificate?"
+        description="This immediately marks the Transfer Certificate as REVOKED on the public verification registry and notifies audit logs."
+        confirmLabel="Revoke Certificate"
+        variant="danger"
+        onConfirm={handleConfirmRevokeTc}
+        onCancel={() => setRevokeTargetId(null)}
+      />
     </div>
   );
 }
