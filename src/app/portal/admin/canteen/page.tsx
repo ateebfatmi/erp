@@ -1,5 +1,5 @@
 import React from 'react';
-import { UtensilsCrossed, Sparkles } from 'lucide-react';
+import { UtensilsCrossed } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { CanteenManager } from '@/components/modules/facilities/canteen-manager';
 

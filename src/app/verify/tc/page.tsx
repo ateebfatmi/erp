@@ -8,7 +8,6 @@ import {
   verifyTransferCertificate,
 } from '@/modules/students/transfer-certificate';
 import {
-  Award,
   Search,
   CheckCircle2,
   AlertTriangle,
@@ -18,8 +17,6 @@ import {
   Printer,
   Download,
   ArrowLeft,
-  QrCode,
-  FileText,
 } from 'lucide-react';
 
 export default function PublicTcVerificationPage() {

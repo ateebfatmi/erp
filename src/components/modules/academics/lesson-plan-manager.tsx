@@ -10,7 +10,6 @@ import {
   Send,
   Plus,
   Printer,
-  ChevronRight,
   Filter,
   FileCheck,
   Award,
@@ -18,7 +17,6 @@ import {
   GraduationCap,
   Lightbulb,
   Palette,
-  HeartHandshake,
   Search,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -27,7 +25,6 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import {
   LessonPlan,
-  PlanStatus,
   BloomLevel,
   PedagogicalStrategy,
   Skill21stCentury,
@@ -958,6 +955,46 @@ export function LessonPlanManager({ role = 'teacher' }: Props) {
                         }`}
                       >
                         {formatPedagogy(strat)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 21st Century Skills Targeted */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700 block">
+                  21st-Century Skills Targeted (NCF-SE 2023):
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {(
+                    [
+                      'critical_thinking',
+                      'creativity',
+                      'collaboration',
+                      'communication',
+                      'digital_literacy',
+                    ] as Skill21stCentury[]
+                  ).map((skill) => {
+                    const isChecked = selectedSkills.includes(skill);
+                    return (
+                      <button
+                        key={skill}
+                        type="button"
+                        onClick={() =>
+                          setSelectedSkills((prev) =>
+                            prev.includes(skill)
+                              ? prev.filter((item) => item !== skill)
+                              : [...prev, skill]
+                          )
+                        }
+                        className={`p-2 rounded-lg border text-left text-[11px] font-medium capitalize transition-colors cursor-pointer ${
+                          isChecked
+                            ? 'bg-emerald-50 border-emerald-500 text-emerald-900 font-semibold'
+                            : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                        }`}
+                      >
+                        {skill.replace(/_/g, ' ')}
                       </button>
                     );
                   })}

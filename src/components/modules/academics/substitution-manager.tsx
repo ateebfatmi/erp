@@ -7,24 +7,16 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
-  Calendar,
   CheckCircle2,
-  Clock,
-  AlertTriangle,
-  UserCheck,
   Send,
   Sparkles,
-  FileText,
   Printer,
-  XCircle,
   Briefcase,
-  Users,
 } from 'lucide-react';
 import {
   FacultyLeaveType,
   FacultyLeaveApplication,
   SubstitutionOrder,
-  TeacherProfile,
   FACULTY_ROSTER,
   MOCK_TIMETABLE_SLOTS,
   calculateFacultyLeaveBalance,

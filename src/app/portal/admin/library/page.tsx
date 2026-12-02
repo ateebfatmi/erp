@@ -3,8 +3,7 @@ import { repository } from '@/lib/database/repository';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Library, BookOpen, Search, CheckCircle2 } from 'lucide-react';
+import { Library } from 'lucide-react';
 import { LibraryCirculationDesk } from '@/components/modules/library/circulation-desk';
 
 export default async function LibraryPage() {

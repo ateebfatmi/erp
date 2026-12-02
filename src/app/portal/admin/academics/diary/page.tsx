@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, UserCheck } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { TeacherDiaryManager } from '@/components/modules/academics/teacher-diary-manager';
 

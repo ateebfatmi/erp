@@ -1,8 +1,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { GraduationCap, ArrowLeft, CheckCircle2, CreditCard, Users, CalendarCheck, BookOpen, Briefcase, Bus, Library, Boxes, Bell } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { GraduationCap, ArrowLeft, CreditCard, Users, CalendarCheck, BookOpen, Briefcase, Bus, Library, Boxes, Bell } from 'lucide-react';
 
 const MODULES_LIST = [
   { icon: Users, title: 'Student Information System', desc: 'Permanent student identity, session enrollments, roll numbers, and CBSE transfer certificates.' },

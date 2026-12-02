@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, ShieldCheck, Bus } from 'lucide-react';
+import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { ParentConsentManager } from '@/components/modules/communication/parent-consent-manager';
 

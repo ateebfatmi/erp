@@ -6,8 +6,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
-  BookOpen,
-  Calendar,
   CheckCircle2,
   Clock,
   AlertTriangle,
@@ -16,7 +14,6 @@ import {
   BarChart3,
   FileText,
   Layers,
-  GraduationCap,
 } from 'lucide-react';
 import {
   SyllabusUnit,
@@ -429,7 +426,7 @@ export function SyllabusManager({ role = 'teacher' }: Props) {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleCreateLessonPlan} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="md:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Lesson Topic / Concept *
@@ -457,6 +454,18 @@ export function SyllabusManager({ role = 'teacher' }: Props) {
                       </option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Planned Teaching Date *
+                  </label>
+                  <Input
+                    type="date"
+                    required
+                    value={newDate}
+                    onChange={(e) => setNewDate(e.target.value)}
+                    className="text-xs"
+                  />
                 </div>
               </div>
 

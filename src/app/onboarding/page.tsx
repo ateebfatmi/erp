@@ -1,11 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { GraduationCap, Building2, Calendar, Users, CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
+import { GraduationCap, CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 
 export default function OnboardingPage() {

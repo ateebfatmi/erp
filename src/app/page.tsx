@@ -8,8 +8,6 @@ import {
   ShieldCheck,
   CreditCard,
   CalendarCheck,
-  Users,
-  BookOpen,
   ArrowRight,
   CheckCircle2,
   Building2,

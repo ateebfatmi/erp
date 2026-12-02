@@ -1,5 +1,4 @@
 import Papa from 'papaparse';
-import { repository } from '@/lib/database/repository';
 
 export interface StudentImportRow {
   full_name: string;

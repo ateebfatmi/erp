@@ -1,5 +1,5 @@
 import React from 'react';
-import { Settings, ShieldCheck } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { SchoolSettingsManager } from '@/components/modules/settings/school-settings-manager';
 
 export default function SchoolSettingsPage() {

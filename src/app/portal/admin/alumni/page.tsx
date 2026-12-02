@@ -1,5 +1,5 @@
 import React from 'react';
-import { GraduationCap, ShieldCheck } from 'lucide-react';
+import { GraduationCap } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { AlumniManager } from '@/components/modules/students/alumni-manager';
 

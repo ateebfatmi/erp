@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { Trophy, Medal, Award, ArrowRight } from 'lucide-react';
+import { Trophy, Award, ArrowRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { HouseManager } from '@/components/modules/activities/house-manager';

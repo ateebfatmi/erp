@@ -1,5 +1,5 @@
 import React from 'react';
-import { LifeBuoy, ShieldAlert } from 'lucide-react';
+import { LifeBuoy } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { GrievanceManager } from '@/components/modules/communication/grievance-manager';
 

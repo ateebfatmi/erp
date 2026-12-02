@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bed, ShieldCheck } from 'lucide-react';
+import { Bed } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { HostelManager } from '@/components/modules/facilities/hostel-manager';
 
