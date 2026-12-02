@@ -1,18 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { toast } from 'sonner';
 import {
   GraduationCap,
   Layers,
   BookOpen,
   Trophy,
-  Building,
   Plus,
-  CheckCircle2,
-  Users,
   DoorOpen,
-  Settings,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -69,9 +67,76 @@ interface UnifiedAcademicSetupHubProps {
 
 export function UnifiedAcademicSetupHub({ initialTab = 'classes' }: UnifiedAcademicSetupHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [modalKind, setModalKind] = useState<'class' | 'subject' | 'room' | null>(null);
+  const [newClassName, setNewClassName] = useState('Class 9');
+  const [newSectionName, setNewSectionName] = useState('Section B');
+  const [newCapacity, setNewCapacity] = useState('40');
+  const [newClassTeacher, setNewClassTeacher] = useState('Mrs. Priya Menon (TGT English)');
+  const [newClassRoom, setNewClassRoom] = useState('Room 104');
+  const [newSubjectCode, setNewSubjectCode] = useState('044');
+  const [newSubjectName, setNewSubjectName] = useState('Biology Core');
+  const [newSubjectDept, setNewSubjectDept] = useState('Science');
+  const [newTheoryMax, setNewTheoryMax] = useState('70');
+  const [newPracticalMax, setNewPracticalMax] = useState('30');
+  const [newRoomNum, setNewRoomNum] = useState('Bio Lab 1');
+  const [newRoomType, setNewRoomType] = useState<RoomRecord['roomType']>('Science Lab');
+  const [newRoomWing, setNewRoomWing] = useState('Science Complex');
+  const [newRoomCap, setNewRoomCap] = useState('35');
+  const [newRoomSmart, setNewRoomSmart] = useState(true);
+  const seqRef = useRef(100);
+
+  const handleAddClass = (e: React.FormEvent) => {
+    e.preventDefault();
+    seqRef.current += 1;
+    const record: ClassSectionRecord = {
+      id: `cs-${seqRef.current}`,
+      className: newClassName.trim(),
+      sectionName: newSectionName.trim(),
+      capacity: Math.max(10, Number(newCapacity) || 40),
+      enrolled: 0,
+      classTeacher: newClassTeacher.trim(),
+      roomNumber: newClassRoom.trim(),
+    };
+    setClassSections((prev) => [record, ...prev]);
+    setModalKind(null);
+    toast.success(`Added ${record.className} — ${record.sectionName}`);
+  };
+
+  const handleAddSubject = (e: React.FormEvent) => {
+    e.preventDefault();
+    seqRef.current += 1;
+    const record: SubjectRecord = {
+      id: `sub-${seqRef.current}`,
+      subjectCode: newSubjectCode.trim(),
+      subjectName: newSubjectName.trim(),
+      department: newSubjectDept.trim(),
+      theoryMaxMarks: Number(newTheoryMax) || 80,
+      practicalMaxMarks: Number(newPracticalMax) || 20,
+      passingPercent: 33,
+    };
+    setSubjects((prev) => [record, ...prev]);
+    setModalKind(null);
+    toast.success(`Added CBSE subject #${record.subjectCode} ${record.subjectName}`);
+  };
+
+  const handleAddRoom = (e: React.FormEvent) => {
+    e.preventDefault();
+    seqRef.current += 1;
+    const record: RoomRecord = {
+      id: `r-${seqRef.current}`,
+      roomNumber: newRoomNum.trim(),
+      roomType: newRoomType,
+      buildingWing: newRoomWing.trim(),
+      seatingCapacity: Math.max(10, Number(newRoomCap) || 40),
+      hasSmartBoard: newRoomSmart,
+    };
+    setRooms((prev) => [record, ...prev]);
+    setModalKind(null);
+    toast.success(`Registered classroom facility "${record.roomNumber}"`);
+  };
 
   // 1. Classes & Sections
-  const [classSections] = useState<ClassSectionRecord[]>([
+  const [classSections, setClassSections] = useState<ClassSectionRecord[]>([
     {
       id: 'cs-1',
       className: 'Class 10',
@@ -120,7 +185,7 @@ export function UnifiedAcademicSetupHub({ initialTab = 'classes' }: UnifiedAcade
   ]);
 
   // 2. Subjects Master
-  const [subjects] = useState<SubjectRecord[]>([
+  const [subjects, setSubjects] = useState<SubjectRecord[]>([
     {
       id: 'sub-1',
       subjectCode: '041',
@@ -213,7 +278,7 @@ export function UnifiedAcademicSetupHub({ initialTab = 'classes' }: UnifiedAcade
   ]);
 
   // 4. Rooms Master
-  const [rooms] = useState<RoomRecord[]>([
+  const [rooms, setRooms] = useState<RoomRecord[]>([
     {
       id: 'r-1',
       roomNumber: 'Room 201',
@@ -360,6 +425,15 @@ export function UnifiedAcademicSetupHub({ initialTab = 'classes' }: UnifiedAcade
             ]}
             rowKey="id"
             exportCsvFilename="class_section_masters"
+            toolbarActions={
+              <Button
+                size="sm"
+                onClick={() => setModalKind('class')}
+                className="h-9 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Class Section
+              </Button>
+            }
           />
         </div>
       )}
@@ -405,6 +479,15 @@ export function UnifiedAcademicSetupHub({ initialTab = 'classes' }: UnifiedAcade
             ]}
             rowKey="id"
             exportCsvFilename="curriculum_subjects_master"
+            toolbarActions={
+              <Button
+                size="sm"
+                onClick={() => setModalKind('subject')}
+                className="h-9 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Subject Code
+              </Button>
+            }
           />
         </div>
       )}
@@ -480,7 +563,153 @@ export function UnifiedAcademicSetupHub({ initialTab = 'classes' }: UnifiedAcade
             ]}
             rowKey="id"
             exportCsvFilename="campus_rooms_master"
+            toolbarActions={
+              <Button
+                size="sm"
+                onClick={() => setModalKind('room')}
+                className="h-9 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" /> Register Room / Lab
+              </Button>
+            }
           />
+        </div>
+      )}
+
+      {modalKind && (
+        <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-5 border border-slate-200 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="text-sm font-bold text-slate-900">
+                {modalKind === 'class'
+                  ? 'Add New Class & Section'
+                  : modalKind === 'subject'
+                  ? 'Add CBSE Curriculum Subject'
+                  : 'Register Classroom / Lab Facility'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalKind(null)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {modalKind === 'class' && (
+              <form onSubmit={handleAddClass} className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Class Grade *</label>
+                    <Input value={newClassName} onChange={(e) => setNewClassName(e.target.value)} required className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Section *</label>
+                    <Input value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} required className="text-xs" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Capacity</label>
+                    <Input type="number" value={newCapacity} onChange={(e) => setNewCapacity(e.target.value)} className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Room #</label>
+                    <Input value={newClassRoom} onChange={(e) => setNewClassRoom(e.target.value)} className="text-xs" />
+                  </div>
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Assigned Class Teacher *</label>
+                  <Input value={newClassTeacher} onChange={(e) => setNewClassTeacher(e.target.value)} required className="text-xs" />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setModalKind(null)}>Cancel</Button>
+                  <Button type="submit" size="sm" className="bg-blue-600 text-white">Save Section</Button>
+                </div>
+              </form>
+            )}
+
+            {modalKind === 'subject' && (
+              <form onSubmit={handleAddSubject} className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">CBSE Code *</label>
+                    <Input value={newSubjectCode} onChange={(e) => setNewSubjectCode(e.target.value)} required className="text-xs font-mono" />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Department</label>
+                    <Input value={newSubjectDept} onChange={(e) => setNewSubjectDept(e.target.value)} className="text-xs" />
+                  </div>
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Subject Title *</label>
+                  <Input value={newSubjectName} onChange={(e) => setNewSubjectName(e.target.value)} required className="text-xs" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Theory Max</label>
+                    <Input type="number" value={newTheoryMax} onChange={(e) => setNewTheoryMax(e.target.value)} className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Practical Max</label>
+                    <Input type="number" value={newPracticalMax} onChange={(e) => setNewPracticalMax(e.target.value)} className="text-xs" />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setModalKind(null)}>Cancel</Button>
+                  <Button type="submit" size="sm" className="bg-blue-600 text-white">Save Subject</Button>
+                </div>
+              </form>
+            )}
+
+            {modalKind === 'room' && (
+              <form onSubmit={handleAddRoom} className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Room Name / # *</label>
+                    <Input value={newRoomNum} onChange={(e) => setNewRoomNum(e.target.value)} required className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Classification</label>
+                    <select
+                      value={newRoomType}
+                      onChange={(e) => setNewRoomType(e.target.value as RoomRecord['roomType'])}
+                      className="w-full h-9 rounded-lg border border-slate-200 px-2 text-xs bg-white"
+                    >
+                      <option value="Classroom">Classroom</option>
+                      <option value="Science Lab">Science Lab</option>
+                      <option value="Computer Lab">Computer Lab</option>
+                      <option value="Auditorium">Auditorium</option>
+                      <option value="Library">Library</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Wing / Building</label>
+                    <Input value={newRoomWing} onChange={(e) => setNewRoomWing(e.target.value)} className="text-xs" />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Seating Capacity</label>
+                    <Input type="number" value={newRoomCap} onChange={(e) => setNewRoomCap(e.target.value)} className="text-xs" />
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newRoomSmart}
+                    onChange={(e) => setNewRoomSmart(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  Equipped with Interactive Smart Board
+                </label>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setModalKind(null)}>Cancel</Button>
+                  <Button type="submit" size="sm" className="bg-blue-600 text-white">Register Room</Button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       )}
     </div>

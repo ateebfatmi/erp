@@ -1,20 +1,19 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Users,
   CheckCircle2,
-  XCircle,
   Clock,
   Send,
   AlertCircle,
   UserCheck,
-  ShieldCheck,
-  Calendar,
   Sparkles,
+  FileSpreadsheet,
 } from 'lucide-react';
 import {
   LeaveRequest,
@@ -94,9 +93,13 @@ export function TeacherAttendanceManager() {
       setRoster((prev) =>
         prev.map((s) => (s.id === request.studentId ? { ...s, status: 'ON_LEAVE' } : s))
       );
-      setFeedback(`Leave sanctioned for ${request.studentName}. Roster updated to 'On Approved Leave'.`);
+      const msg = `Leave sanctioned for ${request.studentName}. Roster updated to 'On Approved Leave'.`;
+      setFeedback(msg);
+      toast.success(msg);
     } else {
-      setFeedback(`Leave request from ${request.studentName} marked as Rejected.`);
+      const msg = `Leave request from ${request.studentName} marked as Rejected.`;
+      setFeedback(msg);
+      toast.info(msg);
     }
 
     setTimeout(() => setFeedback(null), 5000);
@@ -117,11 +120,30 @@ export function TeacherAttendanceManager() {
       prev.map((s) => (s.status === 'ON_LEAVE' ? s : { ...s, status: 'PRESENT', timeIn: '07:55 AM' }))
     );
     setFeedback('All eligible students marked PRESENT.');
+    toast.success('All eligible students marked PRESENT');
     setTimeout(() => setFeedback(null), 4000);
   };
 
+  const handleExportMusterCsv = () => {
+    const headers = ['Roll No', 'Student Name', 'Status', 'Clock-In Time'];
+    const rows = roster.map((s) => [s.rollNo, `"${s.name.replace(/"/g, '""')}"`, s.status, s.timeIn || 'N/A']);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `Class_10A_Attendance_Muster_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success('Exported daily attendance muster roll to CSV');
+  };
+
   const handlePublishRollCall = () => {
-    setFeedback(`Daily Muster Roll finalized! ${presentCount} Present, ${absentCount} Absent, ${onLeaveCount} on Leave. Automated attendance SMS sent to absent parents.`);
+    const msg = `Daily Muster Roll finalized! ${presentCount} Present, ${absentCount} Absent, ${onLeaveCount} on Leave. Automated attendance SMS sent to absent parents.`;
+    setFeedback(msg);
+    toast.success('Daily Muster Roll finalized & parent alerts dispatched');
     setTimeout(() => setFeedback(null), 6000);
   };
 
@@ -264,7 +286,16 @@ export function TeacherAttendanceManager() {
               Date: {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
             </CardDescription>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportMusterCsv}
+              className="text-xs h-8 flex items-center gap-1.5"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+              Export CSV
+            </Button>
             <Button
               variant="outline"
               size="sm"
