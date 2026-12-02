@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -64,7 +65,15 @@ const INITIAL_REQUESTS: LeaveRequest[] = [
   },
 ];
 
-export function ParentLeaveManager() {
+export function ParentLeaveManager({
+  studentName = 'Aarav Mehta',
+  gradeSection = 'Class 10 - Section A',
+  rollNo = '14',
+}: {
+  studentName?: string;
+  gradeSection?: string;
+  rollNo?: string;
+}) {
   const [requests, setRequests] = useState<LeaveRequest[]>(INITIAL_REQUESTS);
   const [showForm, setShowForm] = useState(false);
   const [leaveType, setLeaveType] = useState<LeaveType>('MEDICAL');
@@ -74,6 +83,7 @@ export function ParentLeaveManager() {
   const [reason, setReason] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  const lvSeqRef = useRef(102);
 
   // Child statistics
   const totalWorkingDays = 110;
@@ -95,12 +105,13 @@ export function ParentLeaveManager() {
       return;
     }
 
+    lvSeqRef.current += 1;
     const newRequest: LeaveRequest = {
-      id: `LV-2024-${Math.floor(100 + Math.random() * 900)}`,
+      id: `LV-2026-${lvSeqRef.current}`,
       studentId: 'STD-101',
-      studentName: 'Aarav Sharma',
-      gradeSection: 'Grade 10-A',
-      rollNo: '14',
+      studentName,
+      gradeSection,
+      rollNo,
       leaveType,
       startDate,
       endDate,
@@ -113,7 +124,9 @@ export function ParentLeaveManager() {
     };
 
     setRequests([newRequest, ...requests]);
-    setFeedback(`Leave application submitted successfully for ${newRequest.totalDays} day(s). Notification dispatched to Class Teacher.`);
+    const msg = `Leave application submitted for ${studentName} (${newRequest.totalDays} day(s)). Notification dispatched to Class Teacher.`;
+    setFeedback(msg);
+    toast.success(msg);
     setShowForm(false);
     setReason('');
     setStartDate('');
@@ -210,7 +223,7 @@ export function ParentLeaveManager() {
               New Student Leave Application
             </CardTitle>
             <CardDescription className="text-xs text-indigo-700">
-              Submitted requests are routed directly to Aarav&apos;s Class Teacher for immediate authorization.
+              Submitted requests are routed directly to {studentName.split(' ')[0]}&apos;s Class Teacher for immediate authorization.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4">

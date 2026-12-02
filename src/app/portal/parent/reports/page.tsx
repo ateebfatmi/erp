@@ -12,7 +12,7 @@ export default async function ParentReportsPage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
+  const { child, childrenOptions, childName, admissionNumber, classLabel } = await resolveParentChildContext(
     auth.tenantId,
     resolved.childId
   );
@@ -37,7 +37,14 @@ export default async function ParentReportsPage({
       </div>
 
       {/* Main Interactive Holistic Progress Card */}
-      <CbseReportCardView role="parent" />
+      <CbseReportCardView
+        role="parent"
+        enrollmentId={child?.id}
+        studentName={childName}
+        admissionNumber={admissionNumber}
+        classLabel={classLabel}
+        rollNumber={String(child?.roll_number || '14')}
+      />
     </div>
   );
 }

@@ -25,9 +25,21 @@ import {
 
 interface Props {
   role?: 'parent' | 'student';
+  enrollmentId?: string;
+  studentName?: string;
+  admissionNumber?: string;
+  classLabel?: string;
+  rollNumber?: string;
 }
 
-export function CbseReportCardView({ role = 'student' }: Props) {
+export function CbseReportCardView({
+  role = 'student',
+  enrollmentId = 'enr-aarav',
+  studentName = 'Aarav Mehta',
+  admissionNumber = 'DPS-2024-0412',
+  classLabel = 'Grade 10-A',
+  rollNumber = '14',
+}: Props) {
   const [activeTerm, setActiveTerm] = useState<'ANNUAL' | 'TERM_1'>('ANNUAL');
 
   const scholasticResults = [
@@ -62,16 +74,16 @@ export function CbseReportCardView({ role = 'student' }: Props) {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-slate-900 tracking-tight">Aarav Mehta</h2>
+              <h2 className="text-xl font-bold text-slate-900 tracking-tight">{studentName}</h2>
               <Badge variant="success" className="text-[10px]">
-                Promoted to Grade 11
+                Promoted ({role === 'parent' ? 'Guardian Copy' : 'Student Copy'})
               </Badge>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Roll No: <span className="font-semibold text-slate-800">14</span> &bull; Adm No: <span className="font-mono text-slate-800">DPS-2024-0412</span> &bull; CBSE Affiliation: <span className="font-mono text-slate-800">2130842</span>
+              Roll No: <span className="font-semibold text-slate-800">{rollNumber}</span> &bull; Adm No: <span className="font-mono text-slate-800">{admissionNumber}</span> &bull; CBSE Affiliation: <span className="font-mono text-slate-800">2130842</span>
             </p>
             <p className="text-xs text-slate-600 mt-1">
-              Class & Section: <span className="font-bold text-slate-900">Grade 10-A</span> &bull; Academic Session: <span className="font-semibold text-slate-800">2024-2025</span> &bull; Attendance: <span className="font-bold text-emerald-700">94.1%</span>
+              Class & Section: <span className="font-bold text-slate-900">{classLabel}</span> &bull; Academic Session: <span className="font-semibold text-slate-800">2025-2026</span> &bull; Attendance: <span className="font-bold text-emerald-700">94.1%</span>
             </p>
           </div>
         </div>
@@ -85,7 +97,7 @@ export function CbseReportCardView({ role = 'student' }: Props) {
             <Printer className="h-4 w-4" />
             <span>Print Report Card</span>
           </Button>
-          <a href="/api/documents/report-card/aarav" target="_blank" rel="noreferrer">
+          <a href={`/api/documents/report-card/${encodeURIComponent(enrollmentId)}`} target="_blank" rel="noreferrer">
             <Button className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-9 gap-2 shadow-xs cursor-pointer">
               <Download className="h-4 w-4" />
               <span>Download Official CBSE Report Card (PDF)</span>

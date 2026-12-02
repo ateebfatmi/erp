@@ -1,9 +1,23 @@
 import React from 'react';
 import { Calendar, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { resolveParentChildContext } from '@/lib/portal/parent-context';
+import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { ParentLeaveManager } from '@/components/modules/attendance/parent-leave-manager';
 
-export default function ParentLeavePage() {
+export default async function ParentLeavePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ childId?: string }>;
+}) {
+  const auth = await getVerifiedAuthContext();
+  const resolved = await searchParams;
+  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
+    auth.tenantId,
+    resolved.childId
+  );
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -14,10 +28,14 @@ export default function ParentLeavePage() {
             Student Absence & Leave Application Desk
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Apply for medical and casual leaves for your ward, track approval status, and monitor CBSE Rule 13 minimum 75% examination eligibility in real time.
+            Apply for medical and casual leaves for <span className="font-semibold text-slate-700">{childName}</span> ({classLabel}), track approval status, and monitor CBSE Rule 13 minimum 75% examination eligibility in real time.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ParentChildSwitcher
+            childrenOptions={childrenOptions}
+            selectedChildId={child?.id || ''}
+          />
           <Badge className="bg-indigo-100 text-indigo-800 border-indigo-200 flex items-center gap-1">
             <ShieldCheck className="h-3 w-3" />
             CBSE Rule 13 Protected
@@ -26,7 +44,11 @@ export default function ParentLeavePage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <ParentLeaveManager />
+      <ParentLeaveManager
+        studentName={childName}
+        gradeSection={classLabel}
+        rollNo={String(child?.roll_number || '14')}
+      />
     </div>
   );
 }

@@ -37,7 +37,11 @@ export default async function ParentAttendancePage({
       </div>
 
       {/* Main Interactive Parent Leave & Attendance Suite */}
-      <ParentLeaveManager />
+      <ParentLeaveManager
+        studentName={childName}
+        gradeSection={classLabel}
+        rollNo={String(child?.roll_number || '14')}
+      />
     </div>
   );
 }
