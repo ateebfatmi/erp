@@ -141,8 +141,12 @@ export function searchNotices(
  */
 export function recordNoticeAcknowledgement(
   notice: SchoolNotice,
-  _parentId: string
+  parentId: string
 ): { success: boolean; updatedNotice: SchoolNotice } {
+  if (!parentId.trim()) {
+    return { success: false, updatedNotice: notice };
+  }
+
   if (!notice.acknowledgementRequired) {
     return { success: true, updatedNotice: notice };
   }

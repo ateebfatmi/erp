@@ -246,7 +246,7 @@ export function DataTable<T extends object>({
     }
   };
 
-  const toggleSelectRow = (key: string | number, _row: T) => {
+  const toggleSelectRow = (key: string | number) => {
     const isSelected = selectedKeys.includes(key);
     const nextKeys = isSelected
       ? selectedKeys.filter((k) => k !== key)
@@ -466,7 +466,7 @@ export function DataTable<T extends object>({
                           <button
                             type="button"
                             disabled={!isSelectable}
-                            onClick={() => toggleSelectRow(key, row)}
+                            onClick={() => toggleSelectRow(key)}
                             className={cn(
                               'text-slate-400 hover:text-indigo-600 focus:outline-none',
                               !isSelectable && 'opacity-40 cursor-not-allowed'
