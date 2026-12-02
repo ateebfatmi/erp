@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,13 +11,17 @@ import {
   ArrowRightLeft,
   AlertCircle,
   CheckCircle2,
-  Calendar,
-  User,
   PlusCircle,
   Coins,
-  Library as LibraryIcon,
+  Search,
+  RotateCw,
+  FileSpreadsheet,
 } from 'lucide-react';
-import { calculateOverdueFine, BookLoan } from '@/modules/library/circulation';
+import {
+  BookLoan,
+  calculateOverdueFine,
+  validateBorrowerEligibility,
+} from '@/modules/library/circulation';
 
 const INITIAL_LOANS: BookLoan[] = [
   {
@@ -68,48 +73,135 @@ const INITIAL_LOANS: BookLoan[] = [
 
 export function LibraryCirculationDesk() {
   const [loans, setLoans] = useState<BookLoan[]>(INITIAL_LOANS);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'overdue' | 'returned'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('Concepts of Physics (Vol 2) - H.C. Verma');
   const [newBorrower, setNewBorrower] = useState('Rohan Verma (DPGA/2021/1048)');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const accSeqRef = useRef(120);
 
   const activeLoansCount = loans.filter((l) => l.status !== 'returned').length;
   const overdueCount = loans.filter((l) => l.status === 'overdue').length;
   const totalFines = loans.reduce((sum, l) => sum + (l.finePaid ? 0 : l.fineAmount), 0);
 
+  const filteredLoans = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return loans.filter((loan) => {
+      if (statusFilter !== 'all' && loan.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        loan.bookTitle.toLowerCase().includes(q) ||
+        loan.accessionNumber.toLowerCase().includes(q) ||
+        loan.borrowerName.toLowerCase().includes(q) ||
+        loan.borrowerCode.toLowerCase().includes(q)
+      );
+    });
+  }, [loans, statusFilter, searchQuery]);
+
   const handleReturnBook = (loanId: string) => {
+    const target = loans.find((l) => l.id === loanId);
+    const todayIso = new Date().toISOString().split('T')[0];
+    const fineAudit = target ? calculateOverdueFine(target.dueDate, todayIso) : null;
+    const fineCollected = Math.max(target?.fineAmount || 0, fineAudit?.fineAmount || 0);
+
     setLoans((prev) =>
       prev.map((l) => {
         if (l.id === loanId) {
           return {
             ...l,
             status: 'returned',
-            returnDate: new Date().toISOString().split('T')[0],
+            returnDate: todayIso,
+            fineAmount: fineCollected,
             finePaid: true,
           };
         }
         return l;
       })
     );
-    setFeedback(`Book returned successfully. Any overdue fine has been settled.`);
+    const msg = fineCollected > 0
+      ? `Book returned. Overdue fine of ₹${fineCollected} settled.`
+      : `Book "${target?.bookTitle}" returned on time.`;
+    setFeedback(msg);
+    toast.success(msg);
     setTimeout(() => setFeedback(null), 3500);
+  };
+
+  const handleRenewLoan = (loanId: string) => {
+    const target = loans.find((l) => l.id === loanId);
+    if (!target || target.status !== 'active') return;
+    const nextDue = new Date(target.dueDate);
+    nextDue.setDate(nextDue.getDate() + 14);
+    const nextDueIso = nextDue.toISOString().split('T')[0];
+
+    setLoans((prev) =>
+      prev.map((l) => (l.id === loanId ? { ...l, dueDate: nextDueIso } : l))
+    );
+    const msg = `Loan renewed for ${target.borrowerName} until ${nextDueIso}.`;
+    setFeedback(msg);
+    toast.success(msg);
+    setTimeout(() => setFeedback(null), 3500);
+  };
+
+  const handleExportCsv = () => {
+    const headers = ['Accession No', 'Book Title', 'Borrower', 'Code', 'Type', 'Issue Date', 'Due Date', 'Status', 'Fine INR'];
+    const rows = filteredLoans.map((l) => [
+      l.accessionNumber,
+      `"${l.bookTitle.replace(/"/g, '""')}"`,
+      `"${l.borrowerName.replace(/"/g, '""')}"`,
+      l.borrowerCode,
+      l.borrowerType,
+      l.issueDate,
+      l.dueDate,
+      l.status,
+      l.fineAmount,
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `DPGA_Library_Circulation_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success('Library circulation register exported to CSV');
   };
 
   const handleIssueBook = (e: React.FormEvent) => {
     e.preventDefault();
+    const borrowerName = newBorrower.split('(')[0].trim();
+    const borrowerCode = newBorrower.match(/\((.*?)\)/)?.[1] || 'DPGA/2026/001';
+    const borrowerType: 'student' | 'staff' = borrowerCode.includes('-T') ? 'staff' : 'student';
+
+    const existingActiveCount = loans.filter(
+      (l) => l.borrowerCode === borrowerCode && l.status !== 'returned'
+    ).length;
+    const unpaidFines = loans
+      .filter((l) => l.borrowerCode === borrowerCode && !l.finePaid)
+      .reduce((sum, l) => sum + l.fineAmount, 0);
+
+    const eligibility = validateBorrowerEligibility(borrowerType, existingActiveCount, unpaidFines);
+    if (!eligibility.isEligible) {
+      toast.error(eligibility.reason || 'Borrower ineligible for checkout');
+      return;
+    }
+
     const today = new Date();
     const due = new Date();
     due.setDate(today.getDate() + 14);
+    accSeqRef.current += 1;
 
     const newLoan: BookLoan = {
       id: `loan-${Date.now()}`,
       bookId: `book-${Date.now()}`,
       bookTitle: newTitle,
-      accessionNumber: `ACC/LIB/${Math.floor(1000 + Math.random() * 9000)}`,
-      borrowerId: `stu-${Date.now()}`,
-      borrowerName: newBorrower.split('(')[0].trim(),
-      borrowerType: 'student',
-      borrowerCode: newBorrower.match(/\((.*?)\)/)?.[1] || 'DPGA/2026/001',
+      accessionNumber: `ACC/LIB/2026/${accSeqRef.current}`,
+      borrowerId: `${borrowerType}-${accSeqRef.current}`,
+      borrowerName,
+      borrowerType,
+      borrowerCode,
       issueDate: today.toISOString().split('T')[0],
       dueDate: due.toISOString().split('T')[0],
       status: 'active',
@@ -119,9 +211,17 @@ export function LibraryCirculationDesk() {
 
     setLoans([newLoan, ...loans]);
     setIsModalOpen(false);
-    setFeedback(`Volume "${newTitle}" checked out to ${newLoan.borrowerName} until ${newLoan.dueDate}.`);
+    const msg = `Volume "${newTitle}" checked out to ${newLoan.borrowerName} until ${newLoan.dueDate}.`;
+    setFeedback(msg);
+    toast.success(msg);
     setTimeout(() => setFeedback(null), 3500);
   };
+
+  const expectedDuePreview = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 14);
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -167,7 +267,7 @@ export function LibraryCirculationDesk() {
 
       {/* Circulation Desk Table */}
       <Card className="bg-white border-slate-200">
-        <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between">
+        <CardHeader className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
               <ArrowRightLeft className="h-4 w-4 text-indigo-600" />
@@ -178,13 +278,48 @@ export function LibraryCirculationDesk() {
             </p>
           </div>
 
-          <Button
-            size="sm"
-            onClick={() => setIsModalOpen(true)}
-            className="text-xs gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white"
-          >
-            <PlusCircle className="h-3.5 w-3.5" /> Issue Book Volume
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search title, accession, borrower..."
+                className="h-8 pl-8 text-xs w-52"
+              />
+            </div>
+            <div className="flex items-center bg-slate-100 rounded-lg p-0.5 text-[11px] font-medium">
+              {(['all', 'active', 'overdue', 'returned'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setStatusFilter(tab)}
+                  className={`px-2.5 py-1 rounded-md capitalize transition-colors ${
+                    statusFilter === tab
+                      ? 'bg-white text-indigo-700 shadow-2xs font-semibold'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              className="text-xs h-8 gap-1.5"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> Export CSV
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setIsModalOpen(true)}
+              className="text-xs h-8 gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              <PlusCircle className="h-3.5 w-3.5" /> Issue Book Volume
+            </Button>
+          </div>
         </CardHeader>
 
         <CardContent className="p-0">
@@ -202,56 +337,77 @@ export function LibraryCirculationDesk() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {loans.map((loan) => (
-                  <tr key={loan.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-3 font-mono font-medium text-slate-700">
-                      {loan.accessionNumber}
-                    </td>
-                    <td className="py-3 px-3">
-                      <div className="font-semibold text-slate-900">{loan.bookTitle}</div>
-                    </td>
-                    <td className="py-3 px-3">
-                      <div className="font-medium text-slate-800">{loan.borrowerName}</div>
-                      <div className="text-[10px] text-slate-400 font-mono">
-                        {loan.borrowerCode} ({loan.borrowerType})
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 text-slate-600">{loan.issueDate}</td>
-                    <td className="py-3 px-3 font-medium text-slate-800">{loan.dueDate}</td>
-                    <td className="py-3 px-3">
-                      {loan.status === 'overdue' ? (
-                        <div className="flex items-center gap-1.5">
-                          <Badge variant="destructive" className="text-[10px]">
-                            Overdue
-                          </Badge>
-                          <span className="text-red-600 font-bold font-mono">₹{loan.fineAmount} Fine</span>
-                        </div>
-                      ) : loan.status === 'returned' ? (
-                        <Badge variant="outline" className="text-[10px] text-slate-500">
-                          Returned
-                        </Badge>
-                      ) : (
-                        <Badge variant="success" className="text-[10px]">
-                          Active Loan
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 text-right">
-                      {loan.status !== 'returned' ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleReturnBook(loan.id)}
-                          className="h-7 px-2 text-[11px] gap-1 text-slate-700 hover:text-emerald-700 hover:border-emerald-300"
-                        >
-                          <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Return Book
-                        </Button>
-                      ) : (
-                        <span className="text-[10px] text-emerald-600 font-semibold">Cleared</span>
-                      )}
+                {filteredLoans.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-slate-500 text-xs">
+                      No library loan records match the active filter.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  filteredLoans.map((loan) => (
+                    <tr key={loan.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3 px-3 font-mono font-medium text-slate-700">
+                        {loan.accessionNumber}
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="font-semibold text-slate-900">{loan.bookTitle}</div>
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="font-medium text-slate-800">{loan.borrowerName}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">
+                          {loan.borrowerCode} ({loan.borrowerType})
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-slate-600">{loan.issueDate}</td>
+                      <td className="py-3 px-3 font-medium text-slate-800">{loan.dueDate}</td>
+                      <td className="py-3 px-3">
+                        {loan.status === 'overdue' ? (
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="destructive" className="text-[10px]">
+                              Overdue
+                            </Badge>
+                            <span className="text-red-600 font-bold font-mono">₹{loan.fineAmount} Fine</span>
+                          </div>
+                        ) : loan.status === 'returned' ? (
+                          <Badge variant="outline" className="text-[10px] text-slate-500">
+                            Returned
+                          </Badge>
+                        ) : (
+                          <Badge variant="success" className="text-[10px]">
+                            Active Loan
+                          </Badge>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        {loan.status !== 'returned' ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            {loan.status === 'active' && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleRenewLoan(loan.id)}
+                                className="h-7 px-2 text-[11px] gap-1 text-indigo-700 hover:bg-indigo-50"
+                                title="Extend due date by 14 days"
+                              >
+                                <RotateCw className="h-3 w-3" /> Renew
+                              </Button>
+                            )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleReturnBook(loan.id)}
+                              className="h-7 px-2 text-[11px] gap-1 text-slate-700 hover:text-emerald-700 hover:border-emerald-300"
+                            >
+                              <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Return Book
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-[10px] text-emerald-600 font-semibold">Cleared</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -306,7 +462,7 @@ export function LibraryCirculationDesk() {
 
               <div className="p-3 bg-slate-50 rounded-lg text-[11px] text-slate-600 space-y-1">
                 <div>Loan Duration: <strong className="text-slate-800">14 Days</strong></div>
-                <div>Expected Return Date: <strong className="text-blue-600">8 Dec 2026</strong></div>
+                <div>Expected Return Date: <strong className="text-blue-600">{expectedDuePreview}</strong></div>
                 <div>Overdue Fine Rate: <strong className="text-red-600">₹5.00 / day</strong></div>
               </div>
 

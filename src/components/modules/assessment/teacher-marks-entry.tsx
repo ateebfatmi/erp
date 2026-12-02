@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,13 +9,11 @@ import {
   Award,
   BookOpen,
   CheckCircle2,
-  Download,
   Lock,
   Save,
-  Sparkles,
   TrendingUp,
-  AlertCircle,
   FileSpreadsheet,
+  Printer,
 } from 'lucide-react';
 import {
   StudentSubjectScore,
@@ -79,11 +78,42 @@ const INITIAL_SCORES: StudentSubjectScore[] = [
   },
 ];
 
+const SUBJECT_CATALOG: Record<string, { code: string; name: string; shortLabel: string }> = {
+  '041': { code: '041', name: 'Mathematics Standard', shortLabel: 'Math (041)' },
+  '086': { code: '086', name: 'Science & Lab Practices', shortLabel: 'Science (086)' },
+  '184': { code: '184', name: 'English Language & Literature', shortLabel: 'English (184)' },
+  '087': { code: '087', name: 'Social Science', shortLabel: 'Social Sci (087)' },
+};
+
 export function TeacherMarksEntry() {
   const [selectedSubject, setSelectedSubject] = useState('041');
-  const [scores, setScores] = useState<StudentSubjectScore[]>(INITIAL_SCORES);
-  const [isLocked, setIsLocked] = useState(false);
+  const [subjectScores, setSubjectScores] = useState<Record<string, StudentSubjectScore[]>>({
+    '041': INITIAL_SCORES,
+    '086': INITIAL_SCORES.map((s) => ({
+      ...s,
+      subjectCode: '086',
+      subjectName: 'Science & Lab Practices',
+      theoryMarks: Math.min(80, Math.max(30, s.theoryMarks - 2)),
+    })),
+    '184': INITIAL_SCORES.map((s) => ({
+      ...s,
+      subjectCode: '184',
+      subjectName: 'English Language & Literature',
+      theoryMarks: Math.min(80, Math.max(35, s.theoryMarks + 3)),
+    })),
+    '087': INITIAL_SCORES.map((s) => ({
+      ...s,
+      subjectCode: '087',
+      subjectName: 'Social Science',
+      theoryMarks: Math.min(80, Math.max(32, s.theoryMarks + 1)),
+    })),
+  });
+  const [lockedSubjects, setLockedSubjects] = useState<Record<string, boolean>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  const scores = subjectScores[selectedSubject] || INITIAL_SCORES;
+  const isLocked = Boolean(lockedSubjects[selectedSubject]);
+  const activeMeta = SUBJECT_CATALOG[selectedSubject] || SUBJECT_CATALOG['041'];
 
   // Computed results
   const computedResults: ComputedSubjectResult[] = scores.map(computeSubjectScore);
@@ -104,40 +134,45 @@ export function TeacherMarksEntry() {
     if (isLocked) return;
     const num = parseFloat(value) || 0;
 
-    setScores((prev) =>
-      prev.map((s) => {
+    setSubjectScores((prev) => ({
+      ...prev,
+      [selectedSubject]: (prev[selectedSubject] || INITIAL_SCORES).map((s) => {
         if (s.studentId !== studentId) return s;
         if (field === 'theoryMarks') {
           return { ...s, theoryMarks: Math.min(80, Math.max(0, num)) };
-        } else {
-          return {
-            ...s,
-            internalAssessment: {
-              ...s.internalAssessment,
-              [field]: Math.min(5, Math.max(0, num)),
-            },
-          };
         }
-      })
-    );
+        return {
+          ...s,
+          internalAssessment: {
+            ...s.internalAssessment,
+            [field]: Math.min(5, Math.max(0, num)),
+          },
+        };
+      }),
+    }));
   };
 
   const handleSaveDraft = () => {
-    setFeedback('Draft marks saved successfully in session storage.');
+    const msg = `Draft marks saved for ${activeMeta.name} (${activeMeta.code}).`;
+    setFeedback(msg);
+    toast.success(msg);
     setTimeout(() => setFeedback(null), 4000);
   };
 
   const handleLockAndPublish = () => {
-    setIsLocked(true);
-    setFeedback('Marks locked and published! CBSE Gazette synchronized and Report Cards updated.');
+    setLockedSubjects((prev) => ({ ...prev, [selectedSubject]: true }));
+    const msg = `${activeMeta.name} marks locked and published! CBSE Gazette synchronized.`;
+    setFeedback(msg);
+    toast.success(msg);
     setTimeout(() => setFeedback(null), 6000);
   };
 
   const handleExportCSV = () => {
-    const headers = ['Roll No', 'Student Name', 'PT (5)', 'MA (5)', 'PF (5)', 'SE (5)', 'IA Total (20)', 'Theory (80)', 'Grand Total (100)', 'Grade', 'Status'];
+    const headers = ['Roll No', 'Student Name', 'Subject', 'PT (5)', 'MA (5)', 'PF (5)', 'SE (5)', 'IA Total (20)', 'Theory (80)', 'Grand Total (100)', 'Grade', 'Status'];
     const rows = computedResults.map((r, i) => [
       r.rollNo,
-      r.studentName,
+      `"${r.studentName.replace(/"/g, '""')}"`,
+      `"${activeMeta.name}"`,
       scores[i].internalAssessment.periodicTest,
       scores[i].internalAssessment.multipleAssessment,
       scores[i].internalAssessment.portfolio,
@@ -149,21 +184,24 @@ export function TeacherMarksEntry() {
       r.status,
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvContent = [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.href = url;
     link.setAttribute('download', `CBSE_Class10A_${selectedSubject}_Marks_Gazette.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${activeMeta.shortLabel} CBSE Marks Gazette CSV`);
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 printable-document">
       {/* Top Banner Alert */}
       {feedback && (
-        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between text-emerald-800 text-xs font-medium animate-in fade-in duration-200">
+        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between text-emerald-800 text-xs font-medium animate-in fade-in duration-200 no-print">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-shrink-0" />
             <span>{feedback}</span>
@@ -181,7 +219,7 @@ export function TeacherMarksEntry() {
             </div>
             <div>
               <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Class & Subject</p>
-              <p className="text-sm font-bold text-slate-900">Grade 10-A • Math (041)</p>
+              <p className="text-sm font-bold text-slate-900">Grade 10-A • {activeMeta.shortLabel}</p>
               <p className="text-[10px] text-slate-500">{totalStudents} Students Evaluated</p>
             </div>
           </CardContent>
@@ -239,14 +277,35 @@ export function TeacherMarksEntry() {
               Internal Assessment (20 Marks) = PT(5) + MA(5) + Portfolio(5) + Practical/SE(5) | Theory = 80 Marks.
             </CardDescription>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 no-print">
+            <select
+              value={selectedSubject}
+              onChange={(e) => setSelectedSubject(e.target.value)}
+              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800"
+              aria-label="Select CBSE Subject"
+            >
+              {Object.values(SUBJECT_CATALOG).map((subj) => (
+                <option key={subj.code} value={subj.code}>
+                  {subj.name} ({subj.code})
+                </option>
+              ))}
+            </select>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.print()}
+              className="text-xs h-8 flex items-center gap-1.5"
+            >
+              <Printer className="h-3.5 w-3.5 text-slate-600" />
+              Print Gazette
+            </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={handleExportCSV}
               className="text-xs h-8 flex items-center gap-1.5"
             >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-slate-600" />
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
               Export Gazette (CSV)
             </Button>
             {!isLocked ? (
