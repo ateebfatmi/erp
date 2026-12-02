@@ -1,9 +1,15 @@
 import React from 'react';
 import { HeartPulse, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { StudentHealthManager } from '@/components/modules/health/student-health-manager';
 
-export default function StudentHealthPage() {
+export default async function StudentHealthPage() {
+  const auth = await getVerifiedAuthContext();
+  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const enr = enrollments[0];
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -26,7 +32,16 @@ export default function StudentHealthPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <StudentHealthManager role="student" />
+      <StudentHealthManager
+        role="student"
+        studentId={enr?.id || 'enr-aarav'}
+        studentName={enr?.student?.full_name || 'Aarav Mehta'}
+        admissionNo={enr?.student?.admission_number || 'DPGA/2021/1042'}
+        gradeSection={`${enr?.class_name || 'Class 10'}-${enr?.section_name || 'A'}`}
+        bloodGroup={enr?.student?.blood_group || 'B+'}
+        dob={enr?.student?.dob || '2010-04-14'}
+        gender={enr?.student?.gender === 'female' ? 'FEMALE' : 'MALE'}
+      />
     </div>
   );
 }

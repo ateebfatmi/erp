@@ -44,7 +44,16 @@ export default async function ParentHealthPage({
       </div>
 
       {/* Main Interactive Suite */}
-      <StudentHealthManager role="parent" />
+      <StudentHealthManager
+        role="parent"
+        studentId={child?.id || 'enr-aarav'}
+        studentName={childName}
+        admissionNo={child?.student?.admission_number || 'DPGA/2021/1042'}
+        gradeSection={classLabel}
+        bloodGroup={child?.student?.blood_group || 'B+'}
+        dob={child?.student?.dob || '2010-04-14'}
+        gender={child?.student?.gender === 'female' ? 'FEMALE' : 'MALE'}
+      />
     </div>
   );
 }

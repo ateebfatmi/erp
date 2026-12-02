@@ -11,11 +11,7 @@ import {
   UserCheck,
   CheckCircle2,
   Users,
-  MapPin,
   CalendarCheck,
-  AlertCircle,
-  FileText,
-  XCircle,
 } from 'lucide-react';
 import {
   PtmSlot,
@@ -47,17 +43,27 @@ BASE_SLOTS[3] = {
 
 interface Props {
   role?: 'parent' | 'teacher';
+  studentId?: string;
+  studentName?: string;
+  studentRollNo?: string;
+  classLabel?: string;
 }
 
-export function PtmScheduler({ role = 'parent' }: Props) {
+export function PtmScheduler({
+  role = 'parent',
+  studentId = 'enr-aarav',
+  studentName = 'Aarav Mehta',
+  studentRollNo = '14',
+  classLabel = 'Class 10-A',
+}: Props) {
   const [slots, setSlots] = useState<PtmSlot[]>(BASE_SLOTS);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [parentName, setParentName] = useState('Sanjay Mehta');
-  const [agenda, setAgenda] = useState('Discussion on Mathematics Olympiad & Pre-Board Preparation');
+  const [agenda, setAgenda] = useState('Discussion on Academic Progress & Term Preparation');
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  // Check if current student (Aarav Mehta - std-101) holds a booking
-  const myBooking = slots.find((s) => s.bookedByStudentId === 'std-101');
+  // Check if current student holds a booking
+  const myBooking = slots.find((s) => s.bookedByStudentId === studentId);
   const bookedSlotsCount = slots.filter((s) => s.isBooked).length;
   const availableSlotsCount = slots.filter((s) => !s.isBooked).length;
 
@@ -67,16 +73,16 @@ export function PtmScheduler({ role = 'parent' }: Props) {
 
     try {
       const updated = bookPtmSlot(slots, selectedSlotId, {
-        studentId: 'std-101',
-        studentName: 'Aarav Mehta',
+        studentId,
+        studentName,
         parentName,
-        studentRollNo: '14',
+        studentRollNo,
         discussionNotes: agenda,
       });
 
       setSlots(updated);
       const booked = updated.find((s) => s.slotId === selectedSlotId);
-      setFeedback(`PTM appointment confirmed for ${booked?.timeRange}! Room: Room 204.`);
+      setFeedback(`PTM appointment confirmed for ${studentName} (${booked?.timeRange})! Room: Room 204.`);
       setSelectedSlotId(null);
     } catch (err: unknown) {
       setFeedback(`Error: ${err instanceof Error ? err.message : 'Unable to book slot'}`);
@@ -112,10 +118,12 @@ export function PtmScheduler({ role = 'parent' }: Props) {
               <CalendarCheck className="h-5 w-5 text-indigo-600" />
               Parent-Teacher Meeting (PTM) Appointment Desk
             </h1>
-            <Badge variant="success">Term 1 Periodic Review</Badge>
+            <Badge variant="success">
+              {role === 'teacher' ? 'Faculty Roster' : 'Term 1 Periodic Review'}
+            </Badge>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Saturday, 30 November 2024 &bull; 09:00 AM – 01:00 PM &bull; Class 10-A (Ms. Priya Sen, Room 204)
+            Saturday, 30 November 2026 &bull; 09:00 AM – 01:00 PM &bull; {classLabel} (Ms. Priya Sen, Room 204)
           </p>
         </div>
       </div>

@@ -35,7 +35,13 @@ export default async function ParentPtmPage({
         />
       </div>
 
-      <PtmScheduler role="parent" />
+      <PtmScheduler
+        role="parent"
+        studentId={child?.id || 'enr-aarav'}
+        studentName={childName}
+        studentRollNo={String(child?.roll_number || '14')}
+        classLabel={classLabel}
+      />
     </div>
   );
 }

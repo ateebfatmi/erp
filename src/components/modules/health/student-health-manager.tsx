@@ -1,30 +1,24 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
 import {
   HeartPulse,
   Activity,
   AlertTriangle,
-  CheckCircle2,
   Phone,
   Eye,
-  Smile,
-  Thermometer,
   ShieldAlert,
-  Calendar,
   FileText,
-  User,
   PlusCircle,
-  Clock,
 } from 'lucide-react';
 import {
+  BloodGroup,
   StudentHealthCard,
   InfirmaryVisitRecord,
-  calculateBmiAndCategory,
 } from '@/modules/health/infirmary';
 
 const INITIAL_HEALTH_CARD: StudentHealthCard = {
@@ -91,13 +85,59 @@ const INITIAL_VISITS: InfirmaryVisitRecord[] = [
 
 interface Props {
   role?: 'parent' | 'student';
+  studentId?: string;
+  studentName?: string;
+  admissionNo?: string;
+  gradeSection?: string;
+  bloodGroup?: string;
+  dob?: string;
+  gender?: 'MALE' | 'FEMALE' | 'OTHER';
 }
 
-export function StudentHealthManager({ role = 'parent' }: Props) {
-  const [healthCard] = useState<StudentHealthCard>(INITIAL_HEALTH_CARD);
-  const [visits] = useState<InfirmaryVisitRecord[]>(INITIAL_VISITS);
+export function StudentHealthManager({
+  role = 'parent',
+  studentId = 'enr-aarav',
+  studentName = 'Aarav Mehta',
+  admissionNo = 'DPGA/2021/1042',
+  gradeSection = 'Class 10-A',
+  bloodGroup = 'B+',
+  dob = '2010-04-14',
+  gender = 'MALE',
+}: Props) {
+  const healthCard = useMemo<StudentHealthCard>(
+    () => ({
+      ...INITIAL_HEALTH_CARD,
+      studentId,
+      studentName,
+      admissionNo,
+      gradeSection,
+      bloodGroup: (bloodGroup as BloodGroup) || INITIAL_HEALTH_CARD.bloodGroup,
+      dob,
+      gender,
+      heightCm: gender === 'FEMALE' ? 152 : 168,
+      weightKg: gender === 'FEMALE' ? 44 : 58,
+      bmi: gender === 'FEMALE' ? 19.0 : 20.5,
+      emergencyContact: {
+        name: `Mr. Rajesh ${studentName.split(' ').slice(1).join(' ') || 'Mehta'} (Father)`,
+        relationship: 'Father',
+        phone: '+91 98101 23456',
+      },
+    }),
+    [studentId, studentName, admissionNo, gradeSection, bloodGroup, dob, gender]
+  );
+
+  const visits = useMemo<InfirmaryVisitRecord[]>(
+    () =>
+      INITIAL_VISITS.map((v) => ({
+        ...v,
+        studentId,
+        studentName,
+        gradeSection,
+      })),
+    [studentId, studentName, gradeSection]
+  );
+
   const [activeTab, setActiveTab] = useState<'card' | 'visits' | 'exemption'>('card');
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   // Exemption request form state
   const [exemptionReason, setExemptionReason] = useState<string>('');
@@ -108,32 +148,14 @@ export function StudentHealthManager({ role = 'parent' }: Props) {
     e.preventDefault();
     if (!exemptionReason.trim()) return;
 
-    setFeedback(
-      `Medical Exemption Notice submitted to Physical Education Department and School Infirmary for ${healthCard.studentName}.`
+    toast.success(
+      `${role === 'parent' ? 'Parent-authorized ' : ''}Medical Exemption Notice submitted to Physical Education Department for ${healthCard.studentName}.`
     );
     setExemptionReason('');
-    setTimeout(() => setFeedback(null), 5000);
   };
 
   return (
     <div className="space-y-6">
-      {/* Feedback Toast */}
-      {feedback && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-sm font-medium flex items-center justify-between shadow-xs">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-            <span>{feedback}</span>
-          </div>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-emerald-700 h-7"
-            onClick={() => setFeedback(null)}
-          >
-            Dismiss
-          </Button>
-        </div>
-      )}
 
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
