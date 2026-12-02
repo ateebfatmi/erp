@@ -11,21 +11,16 @@ import {
   INITIAL_RTE_APPLICANTS,
 } from '@/modules/admissions/rte-quota';
 import {
-  ShieldCheck,
   CheckCircle2,
   AlertTriangle,
   Clock,
   Printer,
   FileText,
-  UserCheck,
   DollarSign,
   Shuffle,
   Users,
   Search,
-  Check,
-  X,
   Scale,
-  Sparkles,
 } from 'lucide-react';
 
 const CATEGORY_LABELS: Record<RteCategory, { label: string; badge: string }> = {
@@ -173,8 +168,19 @@ export function RteQuotaManager() {
             <span>Entry Intake Capacity</span>
             <Users className="w-4 h-4 text-blue-500" />
           </div>
-          <div className="text-2xl font-bold text-foreground mt-1">{totalIntake} Seats</div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">Pre-School / Class 1</div>
+          <div className="mt-1 flex items-baseline gap-1.5">
+            <input
+              type="number"
+              min={20}
+              max={600}
+              value={totalIntake}
+              onChange={(e) => setTotalIntake(Math.max(20, Number(e.target.value) || 20))}
+              aria-label="Entry Intake Capacity"
+              className="w-20 text-2xl font-bold text-foreground bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-teal-500"
+            />
+            <span className="text-sm font-semibold text-muted-foreground">Seats</span>
+          </div>
+          <div className="text-[11px] text-muted-foreground mt-0.5">Editable Pre-School / Class 1</div>
         </div>
 
         <div className="bg-card border border-border rounded-xl p-4 shadow-sm">

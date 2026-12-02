@@ -4,10 +4,8 @@ import React, { useState, useMemo } from 'react';
 import {
   Compass,
   Sparkles,
-  BookOpen,
   GraduationCap,
   Target,
-  FileCheck2,
   Calendar,
   User,
   Search,
@@ -16,7 +14,6 @@ import {
   AlertCircle,
   ExternalLink,
   Printer,
-  TrendingUp,
   Brain,
   Award,
   ChevronRight,

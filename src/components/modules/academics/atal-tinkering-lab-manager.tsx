@@ -6,20 +6,14 @@ import {
   Sparkles,
   Award,
   Layers,
-  Wrench,
-  Activity,
   Plus,
   Search,
   CheckCircle2,
   Clock,
   Printer,
-  FileText,
   Users,
-  Compass,
   Zap,
-  TrendingUp,
   ChevronRight,
-  ExternalLink,
   ShieldCheck,
   AlertCircle,
 } from 'lucide-react';
@@ -209,7 +203,7 @@ export function AtalTinkeringLabManager({ role = 'admin' }: AtalTinkeringLabMana
             </Badge>
             <Badge className="bg-emerald-500/30 text-emerald-200 border-emerald-400/40 text-xs py-0.5 flex items-center gap-1">
               <Sparkles className="h-3 w-3" />
-              CBSE STEM & Tinkering Hub
+              {role === 'admin' ? 'Faculty Lab Coordinator' : 'Student Innovator Desk'}
             </Badge>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2">

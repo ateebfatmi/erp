@@ -8,16 +8,10 @@ import { Input } from '@/components/ui/input';
 import {
   Building2,
   CheckCircle2,
-  Globe,
   GraduationCap,
-  Layers,
   Save,
-  ShieldCheck,
   Sparkles,
-  Users,
-  Settings,
   BellRing,
-  ArrowRight,
   School,
 } from 'lucide-react';
 import {

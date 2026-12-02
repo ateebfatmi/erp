@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import {
   StaffAttendanceRecord,
-  StaffMusterSummary,
   TerminalType,
   AttendanceStatus,
   INITIAL_STAFF_ATTENDANCE_LOGS,
@@ -17,16 +16,11 @@ import {
   MapPin,
   Clock,
   CheckCircle2,
-  AlertTriangle,
   Users,
   Search,
-  Filter,
   ArrowRight,
-  ShieldCheck,
   Printer,
-  Sparkles,
   CalendarCheck,
-  FileText,
   AlertCircle,
   Radio,
 } from 'lucide-react';
@@ -197,7 +191,11 @@ export function StaffAttendanceManager({
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 mb-2">
               <Fingerprint className="w-3.5 h-3.5" />
-              <span>Biometric AIS-Terminals & Geofence (200m Perimeter)</span>
+              <span>
+                {viewMode === 'teacher'
+                  ? 'Faculty Self-Service Clock-In & Muster View'
+                  : 'Biometric AIS-Terminals & Geofence (200m Perimeter)'}
+              </span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight">Faculty & Staff Biometric Attendance Desk</h1>
             <p className="text-sm text-indigo-200/80 max-w-2xl mt-1">

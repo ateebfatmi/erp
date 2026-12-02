@@ -8,17 +8,11 @@ import {
   Users,
   ShieldCheck,
   CheckCircle2,
-  AlertTriangle,
-  Calendar,
-  Sparkles,
-  Award,
   Plus,
   Send,
   MessageSquare,
   Lock,
   Star,
-  BookOpen,
-  Filter,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -477,6 +471,32 @@ export function WellnessManager({ role = 'admin' }: Props) {
                         <strong className="text-emerald-700">{pe.sessionsFacilitated} Sessions</strong>
                       </div>
                     </div>
+                    {role !== 'student' && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setEducators((prev) =>
+                            prev.map((item) =>
+                              item.id === pe.id
+                                ? {
+                                    ...item,
+                                    sessionsFacilitated: item.sessionsFacilitated + 1,
+                                    trainingBadgeLevel:
+                                      item.sessionsFacilitated + 1 >= 5
+                                        ? 'Master Peer Leader'
+                                        : item.trainingBadgeLevel,
+                                  }
+                                : item
+                            )
+                          )
+                        }
+                        className="w-full h-7 text-[11px] border-slate-200 cursor-pointer"
+                      >
+                        +1 Log Facilitated Circle
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>

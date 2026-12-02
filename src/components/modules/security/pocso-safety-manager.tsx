@@ -13,14 +13,9 @@ import {
   FileCheck,
   AlertTriangle,
   PhoneCall,
-  Lock,
-  PlusCircle,
   CheckCircle2,
   Printer,
-  Clock,
   EyeOff,
-  Building2,
-  Calendar,
 } from 'lucide-react';
 import {
   CpcMember,
@@ -386,13 +381,41 @@ export function PocsoSafetyManager({ role = 'admin' }: PocsoSafetyManagerProps) 
                       </p>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      <Badge variant={item.isCompliant ? 'success' : 'destructive'} className="text-[10px]">
-                        {item.isCompliant ? 'COMPLIANT' : 'DEFICIENT'}
-                      </Badge>
-                      <span className="text-[10px] text-slate-400 block mt-1">
-                        Audited: {item.lastAuditedDate}
-                      </span>
+                    <div className="text-right shrink-0 space-y-1.5">
+                      <div>
+                        <Badge variant={item.isCompliant ? 'success' : 'destructive'} className="text-[10px]">
+                          {item.isCompliant ? 'COMPLIANT' : 'DEFICIENT'}
+                        </Badge>
+                        <span className="text-[10px] text-slate-400 block mt-1">
+                          Audited: {item.lastAuditedDate}
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const today = new Date().toISOString().split('T')[0];
+                          setChecklist((prev) =>
+                            prev.map((c) =>
+                              c.id === item.id
+                                ? {
+                                    ...c,
+                                    isCompliant: !c.isCompliant,
+                                    lastAuditedDate: today,
+                                    auditorNotes: !c.isCompliant
+                                      ? 'Re-verified compliant by Child Protection Officer'
+                                      : 'Flagged for immediate corrective rectification',
+                                  }
+                                : c
+                            )
+                          );
+                          toast.success(`Updated safety check "${item.checkTitle}"`);
+                        }}
+                        className="h-7 text-[10px] border-slate-300 cursor-pointer"
+                      >
+                        {item.isCompliant ? 'Flag Deficient' : 'Mark Compliant'}
+                      </Button>
                     </div>
                   </div>
                 ))}

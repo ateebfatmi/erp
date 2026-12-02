@@ -10,14 +10,9 @@ import {
   UserCheck,
   DoorOpen,
   Plus,
-  Search,
   CheckCircle2,
-  Clock,
-  Car,
-  Phone,
   FileCheck,
   LogOut,
-  AlertCircle,
 } from 'lucide-react';
 import {
   VisitorPass,

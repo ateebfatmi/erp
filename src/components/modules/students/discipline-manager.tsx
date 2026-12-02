@@ -8,20 +8,13 @@ import { Input } from '@/components/ui/input';
 import {
   Trophy,
   Shield,
-  Award,
-  AlertTriangle,
   Search,
-  Filter,
   CheckCircle2,
   PlusCircle,
-  Bell,
-  Sparkles,
-  Users,
 } from 'lucide-react';
 import {
   HouseName,
   IncidentType,
-  DemeritSeverity,
   BehaviorRecord,
   INITIAL_BEHAVIOR_RECORDS,
   calculateHouseStandings,
