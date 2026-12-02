@@ -27,7 +27,7 @@ export default async function ParentHelpdeskPage({
           selectedChildId={child?.id || ''}
         />
       </div>
-      <ParentHelpdeskClient />
+      <ParentHelpdeskClient key={child?.id || 'enr-aarav'} studentName={childName} />
     </div>
   );
 }

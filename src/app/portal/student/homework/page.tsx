@@ -1,10 +1,17 @@
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { BookOpen, Sparkles, FileText } from 'lucide-react';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { CbtExamRunner } from '@/components/modules/assessment/cbt-exam-runner';
 import { StudentAssignmentManager } from '@/components/modules/academics/student-assignment-manager';
 
-export default function StudentHomeworkPage() {
+export default async function StudentHomeworkPage() {
+  const auth = await getVerifiedAuthContext();
+  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const enr = enrollments[0];
+  const classBadge = enr ? `${enr.class_name || 'Class 10'}-${enr.section_name || 'A'}` : 'Class 10-A';
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -12,7 +19,7 @@ export default function StudentHomeworkPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <BookOpen className="h-5 w-5 text-blue-600" />
-            Digital Assignments, Homework & CBT Assessment Hub
+            Digital Assignments, Homework &amp; CBT Assessment Hub
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Submit coursework solutions, access teacher instructions and evaluated feedback, and practice timed Computer-Based Tests (CBT).
@@ -20,7 +27,7 @@ export default function StudentHomeworkPage() {
         </div>
         <div className="flex items-center gap-2">
           <Badge className="bg-blue-100 text-blue-800 border-blue-200">
-            Class 12-A • Science Stream
+            {classBadge} &bull; {enr?.student?.full_name || 'Student Portal'}
           </Badge>
           <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">
             Auto-Grading Live

@@ -6,7 +6,11 @@ import { Badge } from '@/components/ui/badge';
 import { GrievanceManager } from './grievance-manager';
 import { PocsoSafetyManager } from '../security/pocso-safety-manager';
 
-export function ParentHelpdeskClient() {
+export function ParentHelpdeskClient({
+  studentName = 'Aarav Mehta',
+}: {
+  studentName?: string;
+}) {
   const [activeTab, setActiveTab] = useState<'grievance' | 'pocso-safety'>('grievance');
 
   return (
@@ -65,7 +69,7 @@ export function ParentHelpdeskClient() {
       </div>
 
       {activeTab === 'grievance' ? (
-        <GrievanceManager role="parent" />
+        <GrievanceManager role="parent" studentName={studentName} />
       ) : (
         <PocsoSafetyManager role="parent" />
       )}

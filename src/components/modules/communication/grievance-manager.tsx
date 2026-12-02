@@ -28,9 +28,15 @@ import {
 
 interface Props {
   role?: 'parent' | 'admin';
+  studentName?: string;
+  guardianName?: string;
 }
 
-export function GrievanceManager({ role = 'parent' }: Props) {
+export function GrievanceManager({
+  role = 'parent',
+  studentName = 'Aarav Mehta',
+  guardianName = 'Sanjay Mehta',
+}: Props) {
   const [tickets, setTickets] = useState<GrievanceTicket[]>(INITIAL_GRIEVANCE_TICKETS);
   const [selectedTicketId, setSelectedTicketId] = useState<string>(tickets[0].id);
   const [activeTab, setActiveTab] = useState<'tickets' | 'newTicket'>('tickets');
@@ -73,8 +79,8 @@ export function GrievanceManager({ role = 'parent' }: Props) {
       id: `grv-${seq}`,
       ticketNo,
       studentId: 'std-101',
-      studentName: 'Aarav Mehta',
-      parentName: 'Sanjay Mehta',
+      studentName,
+      parentName: guardianName,
       parentPhone: '+91 98112 00412',
       category: newCategory,
       priority: newPriority,
@@ -88,7 +94,7 @@ export function GrievanceManager({ role = 'parent' }: Props) {
         {
           id: `msg-${seq}`,
           senderRole: 'PARENT',
-          senderName: 'Sanjay Mehta',
+          senderName: guardianName,
           messageText: newDescription,
           timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
         },
@@ -114,7 +120,7 @@ export function GrievanceManager({ role = 'parent' }: Props) {
     const newMsg = {
       id: `msg-${seq}`,
       senderRole: (role === 'admin' ? 'SCHOOL_ADMIN' : 'PARENT') as 'SCHOOL_ADMIN' | 'PARENT',
-      senderName: role === 'admin' ? 'Redressal Officer' : 'Parent (Sanjay Mehta)',
+      senderName: role === 'admin' ? 'Redressal Officer' : `Parent (${guardianName})`,
       messageText: replyText,
       timestamp,
     };
