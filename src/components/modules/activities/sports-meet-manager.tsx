@@ -9,20 +9,15 @@ import {
   Trophy,
   Medal,
   Timer,
-  Flag,
-  Calendar,
   Clock,
   Printer,
-  PlusCircle,
   CheckCircle2,
   AlertTriangle,
   Play,
-  RotateCcw,
 } from 'lucide-react';
 import {
   AthleticEvent,
   RaceHeat,
-  HeatResult,
   HouseName,
   INITIAL_ATHLETIC_EVENTS,
   INITIAL_RACE_HEATS,
@@ -80,6 +75,11 @@ export function SportsMeetManager({ role = 'admin' }: SportsMeetManagerProps) {
 
   const activeHeat = heats.find((h) => h.id === selectedHeatId) || heats[0];
   const standings = calculateLiveSportsShield(tallies);
+  const heatCollisions = validateScheduleCollisions(
+    heats.filter((h) => h.id !== activeHeat.id),
+    activeHeat.athletes,
+    activeHeat.scheduledTime
+  );
 
   const handleOpenRecordModal = (heat: RaceHeat) => {
     setRecordingHeat(heat);
@@ -305,6 +305,16 @@ export function SportsMeetManager({ role = 'admin' }: SportsMeetManagerProps) {
               {activeHeat.status === 'COMPLETED' && (
                 <Badge variant="success" className="gap-1 text-xs">
                   <CheckCircle2 className="h-3 w-3" /> Results Certified & Recorded
+                </Badge>
+              )}
+
+              {!heatCollisions.valid ? (
+                <Badge variant="destructive" className="gap-1 text-[10px]" title={heatCollisions.conflicts.join('; ')}>
+                  <AlertTriangle className="h-3 w-3" /> {heatCollisions.conflicts.length} Schedule Collision
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="gap-1 text-[10px] text-emerald-700 border-emerald-200 bg-emerald-50">
+                  <CheckCircle2 className="h-3 w-3" /> Track Schedule Clear
                 </Badge>
               )}
             </CardHeader>

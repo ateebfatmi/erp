@@ -1,29 +1,24 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
 import {
   HeartPulse,
   Activity,
-  AlertTriangle,
   Plus,
-  Search,
   CheckCircle2,
   Stethoscope,
   Eye,
   Thermometer,
-  ShieldAlert,
-  Send,
-  UserCheck,
   FileText,
 } from 'lucide-react';
 import {
   StudentHealthCard,
   InfirmaryVisitRecord,
-  TriageLevel,
   calculateBmiAndCategory,
   evaluateInfirmaryTriage,
   aggregateSchoolHealthIndicators,
@@ -133,7 +128,10 @@ export function InfirmaryManager() {
   const [visits, setVisits] = useState<InfirmaryVisitRecord[]>(INITIAL_VISITS);
   const [healthCards, setHealthCards] = useState<StudentHealthCard[]>(INITIAL_HEALTH_CARDS);
   const [showLogModal, setShowLogModal] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [editingCard, setEditingCard] = useState<StudentHealthCard | null>(null);
+  const [editHeightCm, setEditHeightCm] = useState('165');
+  const [editWeightKg, setEditWeightKg] = useState('55');
+  const opdSeqRef = useRef(100);
 
   // Form State
   const [selectedStudentId, setSelectedStudentId] = useState('std-101');
@@ -152,9 +150,10 @@ export function InfirmaryManager() {
 
     const tempNum = parseFloat(temperature) || 98.6;
     const triageEval = evaluateInfirmaryTriage(complaint, tempNum, student.chronicConditions);
+    const seq = opdSeqRef.current++;
 
     const newVisit: InfirmaryVisitRecord = {
-      visitId: `OPD-2024-${Math.floor(100 + Math.random() * 900)}`,
+      visitId: `OPD-2026-${seq}`,
       studentId: student.studentId,
       studentName: student.studentName,
       gradeSection: student.gradeSection,
@@ -170,26 +169,69 @@ export function InfirmaryManager() {
     };
 
     setVisits([newVisit, ...visits]);
-    setFeedback(`Infirmary record logged for ${student.studentName}. ${triageEval.requiresImmediateParentCall ? 'Urgent parent intimation SMS dispatched.' : 'Discharged to class.'}`);
+    toast.success(
+      `Infirmary record logged for ${student.studentName}. ${
+        triageEval.requiresImmediateParentCall ? 'Urgent parent intimation dispatched.' : 'Discharged to class.'
+      }`
+    );
     setShowLogModal(false);
     setComplaint('');
     setFirstAid('');
+  };
 
-    setTimeout(() => setFeedback(null), 6000);
+  const handleDischargeVisit = (
+    visitId: string,
+    nextStatus: 'DISCHARGED_TO_CLASS' | 'HOSPITAL_TRANSFERRED'
+  ) => {
+    setVisits((prev) =>
+      prev.map((v) =>
+        v.visitId === visitId
+          ? {
+              ...v,
+              status: nextStatus,
+              dischargeNotes:
+                nextStatus === 'DISCHARGED_TO_CLASS'
+                  ? 'Vitals stabilized under observation; cleared to resume class.'
+                  : 'Referred to partner hospital emergency wing with nurse escort.',
+            }
+          : v
+      )
+    );
+    toast.success(
+      nextStatus === 'DISCHARGED_TO_CLASS'
+        ? `OPD case ${visitId} discharged safely to class.`
+        : `OPD case ${visitId} escalated to hospital transfer protocol.`
+    );
+  };
+
+  const handleSaveBiometrics = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCard) return;
+    const h = Math.max(80, Number(editHeightCm) || editingCard.heightCm);
+    const w = Math.max(10, Number(editWeightKg) || editingCard.weightKg);
+    const bmiRes = calculateBmiAndCategory(w, h);
+    setHealthCards((prev) =>
+      prev.map((c) =>
+        c.studentId === editingCard.studentId
+          ? {
+              ...c,
+              heightCm: h,
+              weightKg: w,
+              bmi: bmiRes.bmi,
+              bmiCategory: bmiRes.category,
+              lastCheckedDate: '2026-12-02',
+            }
+          : c
+      )
+    );
+    toast.success(
+      `Updated BMI (${bmiRes.bmi} — ${bmiRes.category.replace('_', ' ')}) for ${editingCard.studentName}.`
+    );
+    setEditingCard(null);
   };
 
   return (
     <div className="space-y-6">
-      {/* Toast */}
-      {feedback && (
-        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between text-emerald-800 text-xs font-medium animate-in fade-in duration-200">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-shrink-0" />
-            <span>{feedback}</span>
-          </div>
-          <Badge variant="success">Logged</Badge>
-        </div>
-      )}
 
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
@@ -354,12 +396,25 @@ export function InfirmaryManager() {
                         {v.firstAidGiven}
                       </td>
                       <td className="py-3 px-3">
-                        <Badge
-                          variant={v.status === 'UNDER_OBSERVATION' ? 'warning' : 'success'}
-                          className="text-[10px]"
-                        >
-                          {v.status.replace(/_/g, ' ')}
-                        </Badge>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge
+                            variant={v.status === 'UNDER_OBSERVATION' ? 'warning' : 'success'}
+                            className="text-[10px]"
+                          >
+                            {v.status.replace(/_/g, ' ')}
+                          </Badge>
+                          {v.status === 'UNDER_OBSERVATION' && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleDischargeVisit(v.visitId, 'DISCHARGED_TO_CLASS')}
+                              className="h-6 px-2 text-[10px] text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                            >
+                              Discharge
+                            </Button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -395,6 +450,7 @@ export function InfirmaryManager() {
                     <th className="py-2.5 px-3">Vision (L/R)</th>
                     <th className="py-2.5 px-3">Chronic Markers</th>
                     <th className="py-2.5 px-3">Emergency Contact</th>
+                    <th className="py-2.5 px-3 text-right">Biometrics</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -439,11 +495,67 @@ export function InfirmaryManager() {
                         <span className="text-slate-800 font-medium block">{c.emergencyContact.name}</span>
                         <span className="text-[10px] font-mono text-slate-500">{c.emergencyContact.phone}</span>
                       </td>
+                      <td className="py-3 px-3 text-right">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingCard(c);
+                            setEditHeightCm(String(c.heightCm));
+                            setEditWeightKg(String(c.weightKg));
+                          }}
+                          className="h-7 px-2 text-[11px]"
+                        >
+                          Update BMI
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+
+            {editingCard && (
+              <form
+                onSubmit={handleSaveBiometrics}
+                className="p-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-end gap-3 text-xs"
+              >
+                <div>
+                  <span className="font-semibold text-slate-800 block mb-1">
+                    Update Growth Checkup &mdash; {editingCard.studentName}
+                  </span>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">Height (cm)</label>
+                  <Input
+                    type="number"
+                    min={80}
+                    max={220}
+                    value={editHeightCm}
+                    onChange={(e) => setEditHeightCm(e.target.value)}
+                    className="h-8 w-24 text-xs font-mono bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">Weight (kg)</label>
+                  <Input
+                    type="number"
+                    min={10}
+                    max={150}
+                    value={editWeightKg}
+                    onChange={(e) => setEditWeightKg(e.target.value)}
+                    className="h-8 w-24 text-xs font-mono bg-white"
+                  />
+                </div>
+                <Button type="submit" size="sm" className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs">
+                  Recalculate BMI
+                </Button>
+                <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => setEditingCard(null)}>
+                  Cancel
+                </Button>
+              </form>
+            )}
           </CardContent>
         </Card>
       )}
