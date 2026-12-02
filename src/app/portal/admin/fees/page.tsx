@@ -5,17 +5,37 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { CheckCircle2, CreditCard, Receipt } from 'lucide-react';
+import { CheckCircle2, CreditCard, FileSpreadsheet, FileText, Receipt, Search } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { recordFeePaymentAction } from '@/modules/fees/actions';
 import { UnifiedFeesHub } from '@/components/modules/fees/unified-fees-hub';
 import { TriplicateReceiptTriggerButton } from '@/components/modules/fees/triplicate-fee-receipt-modal';
 
-export default async function FeesPage() {
+export default async function FeesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ search?: string; feeStatus?: string }>;
+}) {
   const auth = await getVerifiedAuthContext();
+  const resolvedSearch = await searchParams;
+  const searchQuery = (resolvedSearch.search || '').trim();
+  const statusFilter = resolvedSearch.feeStatus || 'all';
+
   const feeAllocations = await repository.getFeeAllocations(auth.tenantId);
   const transactions = await repository.getFeeTransactions(auth.tenantId);
   const enrollments = await repository.getEnrollments(auth.tenantId);
+
+  const filteredAllocations = feeAllocations.filter((alloc) => {
+    if (statusFilter !== 'all' && alloc.status !== statusFilter) return false;
+    if (!searchQuery) return true;
+    const enrollment = enrollments.find((e) => e.id === alloc.enrollment_id);
+    const q = searchQuery.toLowerCase();
+    return (
+      (enrollment?.student?.full_name || '').toLowerCase().includes(q) ||
+      (enrollment?.student?.admission_number || '').toLowerCase().includes(q) ||
+      (alloc.title || alloc.structure_id || '').toLowerCase().includes(q)
+    );
+  });
 
   const totalCollected = transactions.reduce((acc, t) => acc + t.total_amount, 0);
   const totalDue = feeAllocations.reduce(
@@ -107,18 +127,57 @@ export default async function FeesPage() {
         {/* Left 2 Columns: Table of Student Allocations */}
         <div className="lg:col-span-2 space-y-6">
           <Card>
-            <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-sm font-bold text-slate-800">
-                  Student Fee Allocation & Demand Register
-                </CardTitle>
-                <p className="text-xs text-slate-500">
-                  Real-time status of academic year fee installments and concessions.
-                </p>
+            <CardHeader className="pb-3 border-b border-slate-100 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-sm font-bold text-slate-800">
+                    Student Fee Allocation & Demand Register
+                  </CardTitle>
+                  <p className="text-xs text-slate-500">
+                    Real-time status of academic year fee installments and concessions.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <a href="/api/reports/export?report=fee-collection&format=xlsx" download>
+                    <Button variant="outline" size="sm" className="h-7 px-2.5 text-[11px] gap-1">
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> Excel
+                    </Button>
+                  </a>
+                  <a href="/api/reports/export?report=fee-collection&format=pdf" target="_blank" rel="noreferrer">
+                    <Button variant="outline" size="sm" className="h-7 px-2.5 text-[11px] gap-1">
+                      <FileText className="h-3.5 w-3.5 text-rose-600" /> PDF
+                    </Button>
+                  </a>
+                  <Badge variant="outline">
+                    {filteredAllocations.length} / {feeAllocations.length} Records
+                  </Badge>
+                </div>
               </div>
-              <Badge variant="outline">
-                {feeAllocations.length} Active Records
-              </Badge>
+
+              <form method="GET" action="/portal/admin/fees" className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[180px]">
+                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Input
+                    name="search"
+                    defaultValue={searchQuery}
+                    placeholder="Filter by student, Adm No, or fee head..."
+                    className="h-8 pl-8 text-xs"
+                  />
+                </div>
+                <select
+                  name="feeStatus"
+                  defaultValue={statusFilter}
+                  className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-700"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="unpaid">Outstanding</option>
+                  <option value="partially_paid">Partially Paid</option>
+                  <option value="paid">Fully Settled</option>
+                </select>
+                <Button type="submit" size="sm" variant="outline" className="h-8 text-xs">
+                  Apply
+                </Button>
+              </form>
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
@@ -133,7 +192,14 @@ export default async function FeesPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {feeAllocations.map((alloc) => {
+                    {filteredAllocations.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-500">
+                          No fee allocations match your current filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredAllocations.map((alloc) => {
                       const enrollment = enrollments.find((e) => e.id === alloc.enrollment_id);
                       const balance = alloc.due_amount - alloc.discount_amount - alloc.paid_amount;
                       return (
@@ -175,7 +241,7 @@ export default async function FeesPage() {
                           </td>
                         </tr>
                       );
-                    })}
+                    }))}
                   </tbody>
                 </table>
               </div>

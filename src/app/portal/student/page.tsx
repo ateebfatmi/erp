@@ -1,11 +1,30 @@
 import React from 'react';
+import { repository } from '@/lib/database/repository';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Calendar, FileText, BookOpen, CalendarCheck, Clock, Award, ArrowRight } from 'lucide-react';
+import {
+  Calendar,
+  FileText,
+  Clock,
+  Award,
+  CreditCard,
+  Library,
+  Compass,
+  HeartPulse,
+  ShieldCheck,
+} from 'lucide-react';
 import Link from 'next/link';
 
-export default function StudentDashboardPage() {
+export default async function StudentDashboardPage() {
+  const auth = await getVerifiedAuthContext();
+  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const studentEnr = enrollments[0];
+  const studentName = studentEnr?.student?.full_name || 'Aarav Mehta';
+  const rollNumber = studentEnr?.roll_number || '01';
+  const classSection = `${studentEnr?.class_name || 'Class 10'} - Section ${studentEnr?.section_name || 'A'}`;
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -15,10 +34,10 @@ export default function StudentDashboardPage() {
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">
               Student Learning Workspace
             </h1>
-            <Badge variant="default">Aarav Mehta &bull; Roll #01</Badge>
+            <Badge variant="default">{studentName} &bull; Roll #{rollNumber}</Badge>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Class 10 - Section A &bull; Delhi Public Global Academy (Main Campus)
+            {classSection} &bull; Delhi Public Global Academy (Main Campus)
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -137,6 +156,31 @@ export default function StudentDashboardPage() {
               <Link href="/portal/student/timetable" className="block">
                 <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
                   <Calendar className="h-4 w-4 text-indigo-600" /> Weekly Timetable
+                </Button>
+              </Link>
+              <Link href="/portal/student/admit-card" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600" /> Exam Hall Ticket & Admit Card
+                </Button>
+              </Link>
+              <Link href="/portal/student/id-card" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
+                  <CreditCard className="h-4 w-4 text-cyan-600" /> Digital Student PVC ID Card
+                </Button>
+              </Link>
+              <Link href="/portal/student/library" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
+                  <Library className="h-4 w-4 text-teal-600" /> Digital Library & Catalog
+                </Button>
+              </Link>
+              <Link href="/portal/student/career" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
+                  <Compass className="h-4 w-4 text-rose-600" /> Career Counseling & CUET
+                </Button>
+              </Link>
+              <Link href="/portal/student/health" className="block">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs gap-2">
+                  <HeartPulse className="h-4 w-4 text-pink-600" /> CBSE Health & Fitness Card
                 </Button>
               </Link>
             </CardContent>
