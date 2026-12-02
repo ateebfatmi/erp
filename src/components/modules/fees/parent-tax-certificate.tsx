@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,7 +13,6 @@ import {
   Info,
   Calendar,
   Building2,
-  ExternalLink,
 } from 'lucide-react';
 import {
   generateSection80CCertificate,
@@ -32,9 +31,10 @@ export function ParentTaxCertificateManager({
   admissionNumber = 'ADM-2024-001',
   gradeClass = 'Class 10A',
 }: ParentTaxCertificateProps) {
-  const [financialYear, setFinancialYear] = useState<string>('2024-25');
+  const [financialYear, setFinancialYear] = useState<string>('2026-27');
   const [copied, setCopied] = useState(false);
 
+  const surname = studentName.split(' ').slice(1).join(' ') || 'Mehta';
   const cert: Section80CCertificate = generateSection80CCertificate({
     financialYear,
     student: {
@@ -45,8 +45,8 @@ export function ParentTaxCertificateManager({
       rollNumber: '1014',
     },
     parent: {
-      fatherOrGuardianName: 'Rajesh Mehta',
-      motherName: 'Sunita Mehta',
+      fatherOrGuardianName: `Rajesh ${surname}`,
+      motherName: `Sunita ${surname}`,
       parentPan: 'ABCDE1234F',
     },
     feePayments: SAMPLE_80C_PAYMENTS,
@@ -91,6 +91,8 @@ export function ParentTaxCertificateManager({
                 onChange={(e) => setFinancialYear(e.target.value)}
                 className="rounded-md border border-slate-300 text-xs py-1.5 px-2.5 bg-white text-slate-800 font-medium focus:ring-1 focus:ring-emerald-500 cursor-pointer"
               >
+                <option value="2026-27">FY 2026-27 (AY 2027-28)</option>
+                <option value="2025-26">FY 2025-26 (AY 2026-27)</option>
                 <option value="2024-25">FY 2024-25 (AY 2025-26)</option>
                 <option value="2023-24">FY 2023-24 (AY 2024-25)</option>
               </select>

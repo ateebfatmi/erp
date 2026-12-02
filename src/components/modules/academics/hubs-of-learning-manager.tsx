@@ -1,24 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { toast } from 'sonner';
 import {
   Network,
   School,
   Building2,
   Users,
-  Calendar,
-  CheckCircle2,
-  AlertTriangle,
-  Clock,
-  Sparkles,
-  Award,
-  Layers,
-  ArrowRight,
   Plus,
   BookOpen,
-  MapPin,
-  ShieldCheck,
-  Check,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -38,11 +28,12 @@ import {
 } from '@/modules/academics/hubs-of-learning';
 
 export function HubsOfLearningManager() {
-  const [cluster, setCluster] = useState<HubCluster>(INITIAL_HUB_CLUSTER);
+  const [cluster] = useState<HubCluster>(INITIAL_HUB_CLUSTER);
   const [bookings, setBookings] = useState<SharedResourceBooking[]>(INITIAL_RESOURCE_BOOKINGS);
   const [moderations, setModerations] = useState<PreBoardModeration[]>(INITIAL_PREBOARD_MODERATIONS);
   const [observations, setObservations] = useState<TeacherPeerObservation[]>(INITIAL_PEER_OBSERVATIONS);
   const [activeTab, setActiveTab] = useState<'network' | 'resources' | 'moderation' | 'observations'>('network');
+  const seqRef = useRef(100);
 
   // New Resource Booking Form State
   const [reqFacility, setReqFacility] = useState('Advanced ATL Robotics & AI Lab');
@@ -80,11 +71,12 @@ export function HubsOfLearningManager() {
   // Create booking
   const handleCreateBooking = (e: React.FormEvent) => {
     e.preventDefault();
+    const seq = seqRef.current++;
     const newBooking: SharedResourceBooking = {
-      id: `res-${Date.now().toString().slice(-4)}`,
+      id: `res-${seq}`,
       facilityName: reqFacility,
       hostSchoolId: 'sch-01',
-      hostSchoolName: 'Vidya Mandir Senior Secondary School',
+      hostSchoolName: 'Delhi Public Global Academy',
       requestingSchoolId: 'sch-02',
       requestingSchoolName: reqSchool,
       bookingDate: reqDate,
@@ -96,6 +88,7 @@ export function HubsOfLearningManager() {
     };
     setBookings((prev) => [newBooking, ...prev]);
     setActiveTab('resources');
+    toast.success(`Approved shared facility booking for ${reqFacility}.`);
   };
 
   // Approve Pre-Board moderation
@@ -103,15 +96,17 @@ export function HubsOfLearningManager() {
     setModerations((prev) =>
       prev.map((m) => (m.id === modId ? { ...m, status: 'approved_for_print' } : m))
     );
+    toast.success('Pre-Board paper approved for CBSE cluster printing.');
   };
 
   // Submit Observation
   const handleCreateObservation = (e: React.FormEvent) => {
     e.preventDefault();
+    const seq = seqRef.current++;
     const newObs: TeacherPeerObservation = {
-      id: `obs-${Date.now().toString().slice(-4)}`,
+      id: `obs-${seq}`,
       observerTeacherName: newObsTeacher,
-      observerSchoolName: 'Vidya Mandir Senior Secondary School',
+      observerSchoolName: 'Delhi Public Global Academy',
       hostTeacherName: newHostTeacher,
       hostSchoolName: 'Partner Cluster School',
       subject: newSubject,
@@ -123,6 +118,7 @@ export function HubsOfLearningManager() {
     };
     setObservations((prev) => [newObs, ...prev]);
     setActiveTab('observations');
+    toast.success(`Logged peer lesson observation for ${newSubject} (${newGrade}).`);
   };
 
   return (
@@ -474,6 +470,15 @@ export function HubsOfLearningManager() {
                   </div>
                 </div>
 
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">Academic Purpose</label>
+                  <Input
+                    value={reqPurpose}
+                    onChange={(e) => setReqPurpose(e.target.value)}
+                    className="text-xs"
+                  />
+                </div>
+
                 <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs">
                   Submit Facility Sharing Reservation
                 </Button>
@@ -550,6 +555,9 @@ export function HubsOfLearningManager() {
                             title="HOTS (Evaluation/Creation)"
                           />
                         </div>
+                        <span className={`inline-block text-[10px] font-semibold ${bp.isBalanced ? 'text-emerald-700' : 'text-rose-700'}`}>
+                          {bp.isBalanced ? '✓ CBSE 30:50:20 Blueprint Verified' : bp.message}
+                        </span>
                       </div>
 
                       <p className="text-[11px] text-slate-600 italic">&ldquo;{mod.moderationRemarks}&rdquo;</p>
@@ -627,6 +635,63 @@ export function HubsOfLearningManager() {
                   </div>
                 ))}
               </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-slate-200 shadow-xs">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <Plus className="h-4 w-4 text-purple-600" />
+                Log Inter-School Lesson Study Observation
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleCreateObservation} className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Observer Teacher</label>
+                  <Input value={newObsTeacher} onChange={(e) => setNewObsTeacher(e.target.value)} required className="h-8 text-xs" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Host Teacher &amp; School</label>
+                  <Input value={newHostTeacher} onChange={(e) => setNewHostTeacher(e.target.value)} required className="h-8 text-xs" />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="col-span-2">
+                    <label className="font-semibold text-slate-700 block mb-1">Subject</label>
+                    <Input value={newSubject} onChange={(e) => setNewSubject(e.target.value)} required className="h-8 text-xs" />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Grade</label>
+                    <Input value={newGrade} onChange={(e) => setNewGrade(e.target.value)} required className="h-8 text-xs" />
+                  </div>
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">NEP Pedagogy Domain</label>
+                  <select
+                    value={newDomain}
+                    onChange={(e) => setNewDomain(e.target.value as 'inquiry' | 'experiential' | 'art_integrated' | 'tech_blended')}
+                    className="w-full h-8 rounded-md border border-slate-200 px-2 text-xs bg-white"
+                  >
+                    <option value="inquiry">Inquiry-Based Learning</option>
+                    <option value="experiential">Experiential Pedagogy</option>
+                    <option value="art_integrated">Art-Integrated Learning</option>
+                    <option value="tech_blended">Technology-Blended Classroom</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Reflection Notes</label>
+                  <Input value={newReflection} onChange={(e) => setNewReflection(e.target.value)} required className="h-8 text-xs" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Best Practice Shared</label>
+                  <Input value={newBestPractice} onChange={(e) => setNewBestPractice(e.target.value)} required className="h-8 text-xs" />
+                </div>
+                <div className="md:col-span-2 flex justify-end">
+                  <Button type="submit" size="sm" className="bg-purple-600 hover:bg-purple-700 text-white text-xs">
+                    Save Peer Observation Record
+                  </Button>
+                </div>
+              </form>
             </CardContent>
           </Card>
         </div>

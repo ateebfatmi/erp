@@ -1,26 +1,24 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Award,
   BookOpen,
-  Calendar,
   CheckCircle2,
   Download,
   GraduationCap,
   Sparkles,
-  UserCheck,
   TrendingUp,
-  FileText,
   Star,
   Printer,
 } from 'lucide-react';
 import {
-  StudentReportSummary,
+  ComputedSubjectResult,
   calculateCumulativeCGPA,
+  getCbseGradeAndPoint,
 } from '@/modules/assessment/cbse-grading';
 
 interface Props {
@@ -42,14 +40,28 @@ export function CbseReportCardView({
 }: Props) {
   const [activeTerm, setActiveTerm] = useState<'ANNUAL' | 'TERM_1'>('ANNUAL');
 
-  const scholasticResults = [
-    { code: '184', subject: 'English Language & Literature', pt: 4.5, ma: 4.5, pf: 4.5, se: 4.5, ia: 18, theory: 72, total: 90, grade: 'A2', gp: 9.0 },
-    { code: '002', subject: 'Hindi Course-A', pt: 4.0, ma: 4.5, pf: 4.5, se: 5.0, ia: 18, theory: 70, total: 88, grade: 'A2', gp: 9.0 },
-    { code: '041', subject: 'Mathematics Standard', pt: 5.0, ma: 5.0, pf: 5.0, se: 5.0, ia: 20, theory: 75, total: 95, grade: 'A1', gp: 10.0 },
-    { code: '086', subject: 'Science (Theory & Practical)', pt: 4.0, ma: 4.0, pf: 4.0, se: 4.0, ia: 16, theory: 65, total: 81, grade: 'A2', gp: 9.0 },
-    { code: '087', subject: 'Social Science', pt: 4.5, ma: 4.5, pf: 4.5, se: 4.5, ia: 18, theory: 68, total: 86, grade: 'A2', gp: 9.0 },
-    { code: '402', subject: 'Information Technology (Skill Subject)', pt: 5.0, ma: 5.0, pf: 5.0, se: 5.0, ia: 20, theory: 76, total: 96, grade: 'A1', gp: 10.0 },
-  ];
+  const scholasticResults = useMemo(() => {
+    const base = [
+      { code: '184', subject: 'English Language & Literature', pt: 4.5, ma: 4.5, pf: 4.5, se: 4.5, ia: 18, theory: 72 },
+      { code: '002', subject: 'Hindi Course-A', pt: 4.0, ma: 4.5, pf: 4.5, se: 5.0, ia: 18, theory: 70 },
+      { code: '041', subject: 'Mathematics Standard', pt: 5.0, ma: 5.0, pf: 5.0, se: 5.0, ia: 20, theory: 75 },
+      { code: '086', subject: 'Science (Theory & Practical)', pt: 4.0, ma: 4.0, pf: 4.0, se: 4.0, ia: 16, theory: 65 },
+      { code: '087', subject: 'Social Science', pt: 4.5, ma: 4.5, pf: 4.5, se: 4.5, ia: 18, theory: 68 },
+      { code: '402', subject: 'Information Technology (Skill Subject)', pt: 5.0, ma: 5.0, pf: 5.0, se: 5.0, ia: 20, theory: 76 },
+    ];
+    return base.map((row) => {
+      const theory = activeTerm === 'TERM_1' ? Math.max(28, row.theory - 3) : row.theory;
+      const total = row.ia + theory;
+      const { grade, gradePoint } = getCbseGradeAndPoint(total);
+      return {
+        ...row,
+        theory,
+        total,
+        grade,
+        gp: gradePoint,
+      };
+    });
+  }, [activeTerm]);
 
   const coScholastic = [
     { area: 'Work Education (Pre-Vocational)', grade: 'A', descriptor: 'Outstanding initiative in mechanical craft & computational design' },
@@ -59,10 +71,25 @@ export function CbseReportCardView({
   ];
 
   // CGPA calculation on top 5 main academic subjects
-  const top5 = scholasticResults.slice(0, 5);
-  const totalGP = top5.reduce((sum, s) => sum + s.gp, 0);
-  const cgpa = (totalGP / 5).toFixed(2);
-  const indicativePct = (parseFloat(cgpa) * 9.5).toFixed(1);
+  const cgpaSummary = useMemo(() => {
+    const mapped: ComputedSubjectResult[] = scholasticResults.slice(0, 5).map((s) => ({
+      studentId: enrollmentId,
+      studentName,
+      rollNo: rollNumber,
+      subjectCode: s.code,
+      subjectName: s.subject,
+      internalTotal: s.ia,
+      theoryMarks: s.theory,
+      grandTotal: s.total,
+      grade: s.grade,
+      gradePoint: s.gp,
+      status: 'PASSED',
+    }));
+    return calculateCumulativeCGPA(mapped);
+  }, [scholasticResults, enrollmentId, studentName, rollNumber]);
+
+  const cgpa = cgpaSummary.cgpa.toFixed(2);
+  const indicativePct = cgpaSummary.indicativePercentage.toFixed(1);
 
   return (
     <div className="space-y-6 printable-document">
@@ -88,7 +115,27 @@ export function CbseReportCardView({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 no-print">
+        <div className="flex flex-wrap items-center gap-2 no-print">
+          <div className="inline-flex rounded-lg bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => setActiveTerm('TERM_1')}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold ${
+                activeTerm === 'TERM_1' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Term 1
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTerm('ANNUAL')}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold ${
+                activeTerm === 'ANNUAL' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Annual Final
+            </button>
+          </div>
           <Button
             onClick={() => window.print()}
             variant="outline"
@@ -142,7 +189,7 @@ export function CbseReportCardView({
             <div>
               <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Class Standing</p>
               <p className="text-2xl font-bold text-slate-900">Rank #3</p>
-              <p className="text-[10px] text-slate-500">Top 5th Percentile in Section 10-A</p>
+              <p className="text-[10px] text-slate-500">Top 5th Percentile in {classLabel}</p>
             </div>
           </CardContent>
         </Card>
