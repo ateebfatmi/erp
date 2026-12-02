@@ -3,6 +3,9 @@ import {
   createJournalVoucher,
   calculateTrialBalance,
   exportToTallyXml,
+  buildFeeTransactionVouchers,
+  buildPayrollJournalVoucher,
+  serializeTrialBalanceCsv,
 } from '../double-entry';
 
 describe('Double-Entry School Accounting & Daybook Engine', () => {
@@ -73,5 +76,39 @@ describe('Double-Entry School Accounting & Daybook Engine', () => {
     expect(xml).toContain('<VOUCHER VCHTYPE="RECEIPT"');
     expect(xml).toContain('<VOUCHERNUMBER>V1</VOUCHERNUMBER>');
     expect(xml).toContain('</ENVELOPE>');
+  });
+
+  it('derives balanced vouchers from fee transactions and payroll and serializes Trial Balance CSV', () => {
+    const feeVouchers = buildFeeTransactionVouchers([
+      {
+        receipt_number: 'RCPT-101',
+        recorded_at: '2026-11-24T10:00:00Z',
+        total_amount: 10000,
+        student_name: 'Aarav & Riya',
+        enrollment_id: 'enr-1',
+        admission_number: 'ADM-01',
+        payment_method: 'upi',
+      },
+    ]);
+    expect(feeVouchers).toHaveLength(1);
+    expect(feeVouchers[0].isBalanced).toBe(true);
+    expect(feeVouchers[0].totalDebit).toBe(10000);
+
+    const payrollVoucher = buildPayrollJournalVoucher(
+      { gross: 100000, net: 82000, statutory: 10000, tds: 8000 },
+      2
+    );
+    expect(payrollVoucher.isBalanced).toBe(true);
+    expect(payrollVoucher.totalCredit).toBe(100000);
+
+    const xml = exportToTallyXml('DPGA & Co', [...feeVouchers, payrollVoucher]);
+    expect(xml).toContain('DPGA &amp; Co');
+    expect(xml).toContain('Aarav &amp; Riya');
+
+    const tb = calculateTrialBalance([...feeVouchers, payrollVoucher]);
+    expect(tb.isBalanced).toBe(true);
+    const csv = serializeTrialBalanceCsv(tb.items);
+    expect(csv).toContain('Account Code,Account Name,Category');
+    expect(csv).toContain('1001,"HDFC Bank Operations A/C",ASSET');
   });
 });

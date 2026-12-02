@@ -10,6 +10,11 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import { recordFeePaymentAction } from '@/modules/fees/actions';
 import { UnifiedFeesHub } from '@/components/modules/fees/unified-fees-hub';
 import { TriplicateReceiptTriggerButton } from '@/components/modules/fees/triplicate-fee-receipt-modal';
+import { calculateSalaryBreakdown } from '@/modules/payroll/calculator';
+import {
+  buildFeeTransactionVouchers,
+  buildPayrollJournalVoucher,
+} from '@/modules/accounting/double-entry';
 
 export default async function FeesPage({
   searchParams,
@@ -24,6 +29,25 @@ export default async function FeesPage({
   const feeAllocations = await repository.getFeeAllocations(auth.tenantId);
   const transactions = await repository.getFeeTransactions(auth.tenantId);
   const enrollments = await repository.getEnrollments(auth.tenantId);
+  const employees = await repository.getEmployees(auth.tenantId);
+
+  const feeVouchers = buildFeeTransactionVouchers(transactions);
+  const payrollTotals = employees.reduce(
+    (acc, emp) => {
+      const b = calculateSalaryBreakdown(emp.basic_salary);
+      return {
+        gross: acc.gross + b.grossSalary,
+        net: acc.net + b.netSalary,
+        statutory: acc.statutory + b.epf + b.esi + b.professionalTax,
+        tds: acc.tds + b.tds,
+      };
+    },
+    { gross: 0, net: 0, statutory: 0, tds: 0 }
+  );
+  const ledgerVouchers = [
+    ...feeVouchers,
+    buildPayrollJournalVoucher(payrollTotals, employees.length),
+  ];
 
   const filteredAllocations = feeAllocations.filter((alloc) => {
     if (statusFilter !== 'all' && alloc.status !== statusFilter) return false;
@@ -404,5 +428,11 @@ export default async function FeesPage({
     </div>
   );
 
-  return <UnifiedFeesHub initialTab="collections" collectionsContent={collectionsContent} />;
+  return (
+    <UnifiedFeesHub
+      initialTab="collections"
+      collectionsContent={collectionsContent}
+      initialVouchers={ledgerVouchers}
+    />
+  );
 }

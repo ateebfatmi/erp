@@ -1,20 +1,23 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CreditCard, Percent, Scale, Receipt, ShieldCheck } from 'lucide-react';
+import { CreditCard, Percent, Scale, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 import { FeeConcessionsManager } from '@/components/modules/fees/fee-concessions-manager';
 import { DoubleEntryLedgerViewer } from '@/components/modules/accounting/ledger-viewer';
+import { JournalVoucher } from '@/modules/accounting/double-entry';
 
 interface UnifiedFeesHubProps {
   initialTab?: 'collections' | 'concessions' | 'ledger';
   collectionsContent: React.ReactNode;
+  initialVouchers?: JournalVoucher[];
 }
 
 export function UnifiedFeesHub({
   initialTab = 'collections',
   collectionsContent,
+  initialVouchers,
 }: UnifiedFeesHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
@@ -67,7 +70,7 @@ export function UnifiedFeesHub({
 
       {activeTab === 'ledger' && (
         <div className="pt-2">
-          <DoubleEntryLedgerViewer />
+          <DoubleEntryLedgerViewer initialVouchers={initialVouchers} />
         </div>
       )}
     </div>
