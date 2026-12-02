@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import {
   Briefcase,
   Clock,
@@ -14,14 +15,19 @@ import {
   Download,
   ShieldCheck,
   Users,
+  UserPlus,
+  FileSpreadsheet,
+  X,
 } from 'lucide-react';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { DataTable, DataTableColumn } from '@/components/ui/data-table';
 import { formatCurrency } from '@/lib/utils';
 import { calculateSalaryBreakdown } from '@/modules/payroll/calculator';
+import { createStaffMemberAction } from '@/modules/staff/actions';
 import { StaffAttendanceManager } from '@/components/modules/staff/staff-attendance-manager';
 import { SubstitutionManager } from '@/components/modules/academics/substitution-manager';
 import { TeacherCpdManager } from '@/components/modules/staff/teacher-cpd-manager';
@@ -85,12 +91,25 @@ export function UnifiedStaffHub({
   ],
   payrollStats: initialPayrollStats,
 }: UnifiedStaffHubProps) {
+  const [staffList, setStaffList] = useState<EmployeeRecord[]>(employees);
   const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [showOnboardModal, setShowOnboardModal] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Compute aggregate stats if not provided
+  // Onboarding form state
+  const [empCode, setEmpCode] = useState('DPGA-T14');
+  const [empName, setEmpName] = useState('');
+  const [empDept, setEmpDept] = useState('Computer Science & AI');
+  const [empDesig, setEmpDesig] = useState('PGT Computer Science');
+  const [empEmail, setEmpEmail] = useState('');
+  const [empPhone, setEmpPhone] = useState('+91 98110 44210');
+  const [empBasic, setEmpBasic] = useState('54000');
+
   const computedPayrollStats = React.useMemo(() => {
-    if (initialPayrollStats) return initialPayrollStats;
-    return employees.reduce(
+    if (initialPayrollStats && staffList.length === employees.length) {
+      return initialPayrollStats;
+    }
+    return staffList.reduce(
       (acc, emp) => {
         const b = calculateSalaryBreakdown(emp.basic_salary);
         return {
@@ -101,14 +120,43 @@ export function UnifiedStaffHub({
       },
       { gross: 0, deductions: 0, net: 0 }
     );
-  }, [employees, initialPayrollStats]);
+  }, [staffList, employees.length, initialPayrollStats]);
+
+  const handleOnboardSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    try {
+      const formData = new FormData();
+      formData.set('employeeCode', empCode);
+      formData.set('fullName', empName);
+      formData.set('department', empDept);
+      formData.set('designation', empDesig);
+      formData.set('email', empEmail);
+      formData.set('phone', empPhone);
+      formData.set('basicSalary', empBasic);
+
+      const res = await createStaffMemberAction(formData);
+      if (!res.success) {
+        toast.error(res.error);
+        return;
+      }
+
+      setStaffList((prev) => [res.data, ...prev]);
+      setShowOnboardModal(false);
+      setEmpName('');
+      setEmpEmail('');
+      toast.success(`Onboarded ${res.data.full_name} (${res.data.employee_code})`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const tabs: SubTabItem[] = [
     {
       id: 'directory',
       label: 'Faculty Directory & Payroll',
       icon: Briefcase,
-      badge: `${employees.length} Staff`,
+      badge: `${staffList.length} Staff`,
     },
     {
       id: 'attendance',
@@ -243,7 +291,7 @@ export function UnifiedStaffHub({
               Faculty HRIS & Academic Staff Management Suite
             </h1>
             <Badge variant="success" className="text-[11px]">
-              {employees.length} Certified Faculty Members
+              {staffList.length} Certified Faculty Members
             </Badge>
           </div>
           <p className="text-xs text-slate-500 mt-1 max-w-3xl">
@@ -327,7 +375,7 @@ export function UnifiedStaffHub({
 
           {/* Interactive DataTable */}
           <DataTable
-            data={employees}
+            data={staffList}
             columns={directoryColumns}
             rowKey="id"
             searchPlaceholder="Search by faculty name, employee code, department, or designation..."
@@ -335,7 +383,90 @@ export function UnifiedStaffHub({
             paginated={true}
             pageSize={10}
             selectable={false}
+            toolbarActions={
+              <div className="flex items-center gap-2">
+                <a href="/api/reports/export?report=payroll-summary&format=xlsx" download>
+                  <Button variant="outline" size="sm" className="h-9 text-xs gap-1.5">
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                    Payroll Excel
+                  </Button>
+                </a>
+                <Button
+                  size="sm"
+                  onClick={() => setShowOnboardModal(true)}
+                  className="h-9 text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Onboard Staff
+                </Button>
+              </div>
+            }
           />
+        </div>
+      )}
+
+      {showOnboardModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-5 border border-slate-200 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <UserPlus className="h-4 w-4 text-indigo-600" />
+                Onboard New Faculty / Staff Member
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowOnboardModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleOnboardSubmit} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Employee Code *</label>
+                  <Input value={empCode} onChange={(e) => setEmpCode(e.target.value)} required className="text-xs font-mono" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Basic Pay (INR) *</label>
+                  <Input type="number" min={10000} value={empBasic} onChange={(e) => setEmpBasic(e.target.value)} required className="text-xs font-mono" />
+                </div>
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Full Name *</label>
+                <Input placeholder="e.g. Mrs. Meera Nair" value={empName} onChange={(e) => setEmpName(e.target.value)} required className="text-xs" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Department *</label>
+                  <Input value={empDept} onChange={(e) => setEmpDept(e.target.value)} required className="text-xs" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Designation *</label>
+                  <Input value={empDesig} onChange={(e) => setEmpDesig(e.target.value)} required className="text-xs" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Official Email</label>
+                  <Input type="email" placeholder="meera@dpga.edu.in" value={empEmail} onChange={(e) => setEmpEmail(e.target.value)} className="text-xs" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Phone Number</label>
+                  <Input value={empPhone} onChange={(e) => setEmpPhone(e.target.value)} className="text-xs font-mono" />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowOnboardModal(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={isSubmitting} className="bg-indigo-600 text-white">
+                  {isSubmitting ? 'Saving...' : 'Complete Onboarding'}
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
