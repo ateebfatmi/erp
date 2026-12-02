@@ -14,9 +14,7 @@ import {
   History,
   Lock,
   Unlock,
-  PlusCircle,
   Coffee,
-  Sparkles,
   ShoppingBag,
 } from 'lucide-react';
 import {
@@ -227,6 +225,25 @@ export function CanteenManager({ role = 'parent' }: Props) {
                     className="text-xs h-8 font-mono text-blue-700 bg-blue-50/50"
                   >
                     +₹1,000
+                  </Button>
+                </div>
+                <div className="flex items-center gap-2 mt-2">
+                  <Input
+                    type="number"
+                    min={50}
+                    max={5000}
+                    value={customRecharge}
+                    onChange={(e) => setCustomRecharge(Number(e.target.value))}
+                    className="text-xs h-8 font-mono"
+                    aria-label="Custom top-up amount"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => customRecharge > 0 && handleRecharge(customRecharge)}
+                    className="text-xs h-8 shrink-0 bg-blue-600 hover:bg-blue-700 text-white"
+                  >
+                    Top-Up Custom
                   </Button>
                 </div>
               </div>

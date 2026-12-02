@@ -11,15 +11,9 @@ import {
   Gauge,
   Fuel,
   CheckCircle2,
-  AlertTriangle,
-  Clock,
   Printer,
-  PlusCircle,
   ShieldCheck,
-  UserCheck,
   Navigation,
-  FileText,
-  Activity,
   Radio,
   Bell,
   MapPin,
@@ -800,10 +794,23 @@ export function TransportTripsManager() {
                   <select
                     value={busId}
                     onChange={(e) => {
-                      setBusId(e.target.value);
-                      if (e.target.value === 'BUS-01') setRegNo('UP 16 BT 4410');
-                      if (e.target.value === 'BUS-02') setRegNo('UP 16 BT 4412');
-                      if (e.target.value === 'BUS-03') setRegNo('UP 16 BT 5520');
+                      const val = e.target.value;
+                      setBusId(val);
+                      if (val === 'BUS-01') {
+                        setRegNo('UP 16 BT 4410');
+                        setRouteNo('Route 1 (Sector 62 / Indirapuram)');
+                        setCapacity(45);
+                      }
+                      if (val === 'BUS-02') {
+                        setRegNo('UP 16 BT 4412');
+                        setRouteNo('Route 2 (Vaishali / Kaushambi)');
+                        setCapacity(42);
+                      }
+                      if (val === 'BUS-03') {
+                        setRegNo('UP 16 BT 5520');
+                        setRouteNo('Route 3 (Crossing Republik / Gaur City)');
+                        setCapacity(40);
+                      }
                     }}
                     className="w-full rounded-md border border-slate-300 py-1.5 px-2 bg-white text-slate-800 font-medium"
                   >
@@ -824,6 +831,31 @@ export function TransportTripsManager() {
                     <option value="AFTERNOON_DROP">Afternoon Drop Run</option>
                     <option value="SPECIAL_EXCURSION">Excursion / Sports Run</option>
                   </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <label className="font-semibold text-slate-700 block mb-1">Assigned Route *:</label>
+                  <Input
+                    type="text"
+                    required
+                    value={routeNo}
+                    onChange={(e) => setRouteNo(e.target.value)}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Seat Capacity *:</label>
+                  <Input
+                    type="number"
+                    min={10}
+                    max={80}
+                    required
+                    value={capacity}
+                    onChange={(e) => setCapacity(Number(e.target.value))}
+                    className="h-8 text-xs font-mono"
+                  />
                 </div>
               </div>
 
@@ -1089,16 +1121,29 @@ export function TransportTripsManager() {
                 </div>
               </div>
 
-              <div>
-                <label className="font-semibold text-slate-700 block mb-1">Fuel Bunk Invoice / Bill No *:</label>
-                <Input
-                  type="text"
-                  required
-                  placeholder="e.g. IOCL-NOIDA-58912"
-                  value={billNo}
-                  onChange={(e) => setBillNo(e.target.value)}
-                  className="h-8 text-xs font-mono"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Fuel Bunk Invoice / Bill No *:</label>
+                  <Input
+                    type="text"
+                    required
+                    placeholder="e.g. IOCL-NOIDA-58912"
+                    value={billNo}
+                    onChange={(e) => setBillNo(e.target.value)}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Refueling Driver *:</label>
+                  <Input
+                    type="text"
+                    required
+                    placeholder="Driver full name"
+                    value={fuelDriver}
+                    onChange={(e) => setFuelDriver(e.target.value)}
+                    className="h-8 text-xs"
+                  />
+                </div>
               </div>
 
               <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-between font-bold text-xs">

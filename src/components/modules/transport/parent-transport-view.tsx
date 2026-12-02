@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,13 +12,9 @@ import {
   Phone,
   ShieldCheck,
   CheckCircle2,
-  Navigation,
   AlertTriangle,
   Radio,
-  UserCheck,
   Gauge,
-  Sparkles,
-  Bell,
 } from 'lucide-react';
 import {
   TransportAlert,
@@ -177,10 +173,14 @@ export function ParentTransportView() {
               <div className="h-8 w-px bg-white/20" />
 
               <div className="text-center px-2">
-                <div className="text-slate-300 text-[10px] uppercase tracking-wide">Ignition</div>
+                <div className="text-slate-300 text-[10px] uppercase tracking-wide">
+                  {etaInfo.isAlreadyReached ? 'Stop Status' : 'Stop ETA'}
+                </div>
                 <div className="text-sm font-bold text-white mt-0.5 flex items-center justify-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 inline-block" />
-                  {telematics.ignitionStatus}
+                  <Clock className="h-3.5 w-3.5 text-emerald-400" />
+                  {etaInfo.isAlreadyReached
+                    ? `Boarded (${etaInfo.nextStopName})`
+                    : `${etaInfo.etaMinutes} min (${etaInfo.nextStopName})`}
                 </div>
               </div>
 
