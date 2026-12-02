@@ -171,7 +171,7 @@ export function HolisticProgressManager({ role = 'teacher' }: Props) {
           <Badge variant={validation.isComplete ? 'success' : 'outline'} className="text-[10px]">
             {validation.isComplete
               ? '360° Inputs Complete'
-              : `${validation.missingSections.length} Pending Section(s)`}
+              : `${validation.pendingSections.length} Pending Section(s)`}
           </Badge>
           {hpc.status === 'FINALIZED' ? (
             <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 flex items-center gap-1">
