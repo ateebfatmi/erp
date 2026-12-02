@@ -4,7 +4,6 @@ import {
   validateScheduleCollisions,
   recordHeatResults,
   calculateLiveSportsShield,
-  INITIAL_RACE_HEATS,
   RaceHeat,
 } from '../sports-meet';
 

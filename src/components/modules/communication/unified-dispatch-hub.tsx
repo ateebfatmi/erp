@@ -6,19 +6,10 @@ import {
   MessageSquare,
   Smartphone,
   CheckCircle2,
-  AlertCircle,
-  Clock,
   Zap,
-  Filter,
   Search,
   RefreshCw,
-  Sparkles,
-  ShieldCheck,
   FileText,
-  Activity,
-  Layers,
-  Phone,
-  Check,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -27,12 +18,9 @@ import { Input } from '@/components/ui/input';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 import {
   DispatchRecord,
-  MessageTemplate,
   APPROVED_TEMPLATES,
   INITIAL_DISPATCH_LOGS,
   triggerAutomatedBatch,
-  interpolateTemplate,
-  DispatchTriggerType,
   DispatchChannel,
 } from '@/modules/communication/automated-dispatch';
 
@@ -465,13 +453,23 @@ export function UnifiedDispatchHub() {
                     />
                   </div>
 
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Guardian Name</label>
-                    <Input
-                      value={composeRecipient}
-                      onChange={(e) => setComposeRecipient(e.target.value)}
-                      className="text-xs h-8"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Guardian Name</label>
+                      <Input
+                        value={composeRecipient}
+                        onChange={(e) => setComposeRecipient(e.target.value)}
+                        className="text-xs h-8"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Student Name</label>
+                      <Input
+                        value={composeStudent}
+                        onChange={(e) => setComposeStudent(e.target.value)}
+                        className="text-xs h-8"
+                      />
+                    </div>
                   </div>
 
                   <div>

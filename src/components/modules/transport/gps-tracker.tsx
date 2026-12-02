@@ -1,20 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-  Bus,
   Navigation,
-  MapPin,
   Gauge,
   Fuel,
-  ShieldCheck,
-  AlertTriangle,
   Users,
   CheckCircle2,
-  Clock,
   Send,
   Radio,
   Play,

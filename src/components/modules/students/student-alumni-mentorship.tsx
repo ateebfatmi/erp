@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   GraduationCap,
-  Users,
   Search,
   Filter,
   CheckCircle2,
@@ -15,11 +14,9 @@ import {
   Clock,
   Video,
   ExternalLink,
-  MessageSquare,
   Building2,
   MapPin,
   Sparkles,
-  BookOpen,
   Send,
 } from 'lucide-react';
 import {

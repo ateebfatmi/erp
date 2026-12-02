@@ -5,14 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-  Calendar,
   Clock,
   BookOpen,
   MapPin,
   Users,
   Printer,
-  Sparkles,
-  CheckCircle2,
   Briefcase,
   Coffee,
   AlertCircle,

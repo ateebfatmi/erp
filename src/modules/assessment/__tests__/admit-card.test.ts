@@ -3,7 +3,6 @@ import {
   generateCbseAdmitCard,
   verifyAdmitCardRelease,
   SAMPLE_CLASS_10_SUBJECTS,
-  INITIAL_ADMIT_CARD,
 } from '../admit-card';
 
 describe('CBSE Board Examination Admit Card Engine', () => {

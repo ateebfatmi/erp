@@ -11,12 +11,7 @@ import {
   Fuel,
   Wrench,
   CheckCircle2,
-  AlertTriangle,
-  FileCheck,
-  Calendar,
-  Gauge,
   PlusCircle,
-  Sparkles,
 } from 'lucide-react';
 import {
   VehicleComplianceRecord,

@@ -11,15 +11,10 @@ import {
   Bed,
   Moon,
   Utensils,
-  UserCheck,
   CheckCircle2,
-  AlertTriangle,
-  Phone,
-  Clock,
   PlusCircle,
   ShieldCheck,
   Layers,
-  Sparkles,
 } from 'lucide-react';
 import {
   HostelWing,

@@ -9,8 +9,6 @@ import { Input } from '@/components/ui/input';
 import {
   Library,
   BookOpen,
-  Calendar,
-  Clock,
   Search,
   CheckCircle2,
   AlertCircle,
@@ -18,9 +16,7 @@ import {
   BookmarkPlus,
   Coins,
   MapPin,
-  Sparkles,
   BookMarked,
-  Info,
 } from 'lucide-react';
 import { calculateOverdueFine, BookLoan } from '@/modules/library/circulation';
 

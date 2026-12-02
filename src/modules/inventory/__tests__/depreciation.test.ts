@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   calculateDepreciationSchedule,
-  getCurrentBookValue,
   analyzeStockHealth,
   SchoolAsset,
   StockItem,

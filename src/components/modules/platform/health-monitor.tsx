@@ -8,15 +8,11 @@ import {
   Sparkles,
   CheckCircle2,
   Database,
-  Cpu,
   HardDrive,
   RefreshCw,
-  Server,
-  Zap,
   Activity,
   Radio,
   Clock,
-  ShieldCheck,
 } from 'lucide-react';
 
 interface ServiceProbe {

@@ -4,8 +4,6 @@ import {
   calculateConsentManifestSummary,
   getAuthorizedPassengerManifest,
   INITIAL_STUDENT_CONSENTS,
-  INITIAL_CONSENT_CAMPAIGNS,
-  StudentConsentRecord,
 } from '../consent';
 
 describe('Parental Digital Consent & Field Trip Authorization Engine', () => {

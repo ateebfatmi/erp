@@ -10,18 +10,13 @@ import {
   GraduationCap,
   Users,
   Search,
-  Filter,
   CheckCircle2,
   FileCheck,
   Building2,
   MapPin,
-  Mail,
-  Phone,
   Briefcase,
   Sparkles,
-  Download,
   PlusCircle,
-  ExternalLink,
   Video,
 } from 'lucide-react';
 import {
@@ -32,7 +27,6 @@ import {
   INITIAL_TRANSCRIPT_REQUESTS,
   INITIAL_MENTORSHIP_SESSIONS,
   filterAlumniDirectory,
-  generateVerificationBarcode,
   updateMentorshipStatus,
 } from '@/modules/students/alumni';
 

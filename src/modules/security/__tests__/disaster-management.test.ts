@@ -6,7 +6,6 @@ import {
   INITIAL_FIRE_EQUIPMENT,
   INITIAL_MOCK_DRILLS,
   StatutorySafetyCertificate,
-  FireSafetyEquipment,
   EvacuationMockDrill,
 } from '../disaster-management';
 

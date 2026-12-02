@@ -4,16 +4,11 @@ import React, { useState } from 'react';
 import {
   Calendar,
   Sparkles,
-  Download,
   Plus,
   CheckCircle2,
-  AlertCircle,
-  Clock,
   Landmark,
   ShieldCheck,
   RefreshCw,
-  Users,
-  Layers,
 } from 'lucide-react';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -284,8 +279,20 @@ export function UnifiedHolidayHub({ initialTab = 'calendar' }: UnifiedHolidayHub
       header: 'Muster Roll Link',
       align: 'center',
       render: (row) => (
-        <Badge variant="outline" className="gap-1 text-[10px] text-emerald-700 border-emerald-200 bg-emerald-50/50">
-          <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Auto-H
+        <Badge
+          variant="outline"
+          className={`gap-1 text-[10px] ${
+            row.isAttendanceLinked
+              ? 'text-emerald-700 border-emerald-200 bg-emerald-50/50'
+              : 'text-slate-600 border-slate-200 bg-slate-50/50'
+          }`}
+        >
+          <CheckCircle2
+            className={`h-3 w-3 ${
+              row.isAttendanceLinked ? 'text-emerald-600' : 'text-slate-400'
+            }`}
+          />{' '}
+          {row.isAttendanceLinked ? 'Auto-H' : 'Optional'}
         </Badge>
       ),
     },

@@ -5,8 +5,6 @@ import {
   INITIAL_ATL_INVENTORY,
   INITIAL_ATL_PROJECTS,
   INITIAL_MOC_SESSIONS,
-  AtlEquipmentItem,
-  AtlProject,
 } from '../atal-tinkering-lab';
 
 describe('NITI Aayog Atal Tinkering Lab (ATL) Engine', () => {

@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input';
 import {
   FileText,
   Award,
-  CreditCard,
   QrCode,
   CheckCircle2,
   AlertTriangle,
@@ -16,14 +15,12 @@ import {
   Download,
   ShieldCheck,
   Search,
-  Filter,
   PlusCircle,
   ExternalLink,
   Ban,
   School,
   Stamp,
   Eye,
-  RefreshCw,
 } from 'lucide-react';
 import {
   DocumentCategory,

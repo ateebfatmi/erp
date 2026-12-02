@@ -8,9 +8,6 @@ import {
   BookOpen,
   FileText,
   Download,
-  Calendar,
-  CheckCircle2,
-  TrendingUp,
   GraduationCap,
 } from 'lucide-react';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';

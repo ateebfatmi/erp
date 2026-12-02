@@ -246,7 +246,7 @@ export function DataTable<T extends object>({
     }
   };
 
-  const toggleSelectRow = (key: string | number, row: T) => {
+  const toggleSelectRow = (key: string | number, _row: T) => {
     const isSelected = selectedKeys.includes(key);
     const nextKeys = isSelected
       ? selectedKeys.filter((k) => k !== key)
@@ -265,7 +265,7 @@ export function DataTable<T extends object>({
   const handleExportCsv = () => {
     if (sortedData.length === 0) return;
     const headers = columns.map((col) => `"${String(col.header).replace(/"/g, '""')}"`);
-    const rows = sortedData.map((row, idx) => {
+    const rows = sortedData.map((row) => {
       return columns
         .map((col) => {
           let val = col.sortValue ? col.sortValue(row) : getFieldValue(row, col.key);

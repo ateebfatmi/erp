@@ -9,12 +9,8 @@ import {
   Vote,
   Award,
   CheckCircle2,
-  Users,
   Trophy,
-  Sparkles,
   Printer,
-  ShieldCheck,
-  Flag,
   Lock,
 } from 'lucide-react';
 import {
@@ -109,7 +105,7 @@ export function StudentCouncilManager({
                 Session 2024-25 Elections
               </Badge>
               <Badge className="bg-emerald-500/80 text-white text-[10px] font-semibold">
-                Secret Digital Ballot
+                {role === 'admin' ? 'Returning Officer Mode' : 'Secret Digital Ballot'}
               </Badge>
             </div>
             <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">

@@ -56,9 +56,9 @@ describe('DataTable Logic Suite', () => {
 
   it('paginates data slice correctly', () => {
     const pageSize = 2;
-    const page1 = sampleData.slice(0, 2);
-    const page2 = sampleData.slice(2, 4);
-    const page3 = sampleData.slice(4, 6);
+    const page1 = sampleData.slice(0, pageSize);
+    const page2 = sampleData.slice(pageSize, pageSize * 2);
+    const page3 = sampleData.slice(pageSize * 2, pageSize * 3);
 
     expect(page1).toHaveLength(2);
     expect(page2).toHaveLength(2);

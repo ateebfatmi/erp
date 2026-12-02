@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input';
 import {
   CheckCircle2,
   XCircle,
-  Clock,
   Compass,
   Bus,
   MapPin,
@@ -16,12 +15,7 @@ import {
   Phone,
   ShieldCheck,
   Printer,
-  PlusCircle,
-  FileText,
-  AlertTriangle,
   Users,
-  Search,
-  ExternalLink,
 } from 'lucide-react';
 import {
   ConsentCampaign,

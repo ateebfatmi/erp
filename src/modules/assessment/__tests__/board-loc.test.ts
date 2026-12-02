@@ -4,7 +4,6 @@ import {
   calculateLOCSummary,
   formatParikshaSangamRow,
   INITIAL_LOC_CANDIDATES,
-  LOCCandidate,
 } from '../board-loc';
 
 describe('CBSE Board LOC & Pariksha Sangam Verification Engine', () => {

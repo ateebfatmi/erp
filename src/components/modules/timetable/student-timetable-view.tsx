@@ -7,11 +7,9 @@ import { Button } from '@/components/ui/button';
 import {
   Calendar,
   Clock,
-  BookOpen,
   MapPin,
   User,
   Printer,
-  Sparkles,
   CheckCircle2,
   Backpack,
 } from 'lucide-react';

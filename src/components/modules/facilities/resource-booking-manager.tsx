@@ -14,10 +14,6 @@ import {
   AlertTriangle,
   PlusCircle,
   Cpu,
-  Video,
-  Monitor,
-  Activity,
-  Users,
 } from 'lucide-react';
 import {
   CampusFacility,
@@ -190,7 +186,10 @@ export function ResourceBookingManager({ role = 'teacher' }: Props) {
           </Button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline" className="text-[10px] font-semibold">
+            {role === 'admin' ? 'Admin Estate Controller' : 'Faculty Lab Booking'}
+          </Badge>
           <span className="text-xs text-slate-500">Date:</span>
           <Input
             type="date"

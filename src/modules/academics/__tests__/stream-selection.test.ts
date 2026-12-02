@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   evaluateStreamEligibility,
   validateSubjectCombination,
-  INITIAL_STREAM_BASKETS,
 } from '../stream-selection';
 
 describe('NEP 2020 Senior Secondary Stream & Career Engine', () => {

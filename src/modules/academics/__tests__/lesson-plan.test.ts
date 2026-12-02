@@ -6,7 +6,6 @@ import {
   formatBloomLevel,
   formatPedagogy,
   INITIAL_LESSON_PLANS,
-  LessonPlan,
 } from '../lesson-plan';
 
 describe('NEP 2020 Pedagogical Lesson Planner & Micro-Plan Desk', () => {

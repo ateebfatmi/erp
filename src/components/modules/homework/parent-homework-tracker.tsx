@@ -5,20 +5,15 @@ import {
   FileText,
   CheckCircle2,
   Clock,
-  AlertCircle,
-  Award,
   BookOpen,
   Calendar,
-  Check,
   UserCheck,
   Sparkles,
-  ChevronRight,
   TrendingUp,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 
 export interface WardHomework {
   id: string;

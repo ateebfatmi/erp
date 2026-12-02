@@ -6,24 +6,17 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
-  Bus,
   MapPin,
   Clock,
-  Users,
   ShieldCheck,
   AlertTriangle,
   PlusCircle,
   Phone,
   CheckCircle2,
-  Navigation,
-  ArrowRight,
-  TrendingUp,
   DollarSign,
-  Info,
 } from 'lucide-react';
 import {
   TransportRouteRecord,
-  RouteStopSchedule,
   INITIAL_TRANSPORT_ROUTES,
   calculateTransportFeeSlab,
   evaluateCapacityCompliance,

@@ -1,11 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   evaluatePunchPunctuality,
-  calculateHaversineDistanceMeters,
   verifyCampusGeofence,
   processStaffPunch,
   compileStaffMusterRoll,
-  INITIAL_STAFF_ATTENDANCE_LOGS,
   StaffAttendanceRecord,
 } from '../biometric-attendance';
 

@@ -5,15 +5,11 @@ import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
-  FileText,
   UploadCloud,
   CheckCircle2,
   Clock,
-  AlertCircle,
   Download,
-  BookOpen,
   Calendar,
   Send,
   Sparkles,

@@ -3,16 +3,10 @@
 import React, { useState } from 'react';
 import {
   Award,
-  FileText,
   Printer,
   Plus,
   Sliders,
-  CheckCircle2,
-  Sparkles,
-  Download,
   Eye,
-  FileCheck,
-  ShieldCheck,
   Building,
 } from 'lucide-react';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';

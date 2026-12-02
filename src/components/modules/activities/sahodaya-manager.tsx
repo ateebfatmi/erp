@@ -6,21 +6,15 @@ import {
   Award,
   Users,
   Calendar,
-  MapPin,
-  Clock,
   Bus,
   CheckCircle2,
   AlertTriangle,
-  XCircle,
-  FileText,
   Plus,
   ShieldCheck,
   Phone,
   Printer,
-  ChevronRight,
   Sparkles,
   School,
-  ExternalLink,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -29,7 +23,6 @@ import { Input } from '@/components/ui/input';
 import {
   SahodayaEvent,
   DelegationMember,
-  EscortTeacher,
   INITIAL_SAHODAYA_EVENTS,
   calculateDelegationReadiness,
   calculateClusterTrophySummary,

@@ -6,17 +6,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Compass,
-  GraduationCap,
-  BookOpen,
   CheckCircle2,
   AlertTriangle,
   Sparkles,
-  ArrowRight,
   Send,
   Target,
-  Trophy,
-  HelpCircle,
-  Briefcase,
 } from 'lucide-react';
 import {
   StreamDiscipline,
