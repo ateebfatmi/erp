@@ -8,17 +8,14 @@ import { Input } from '@/components/ui/input';
 import {
   Building2,
   CheckCircle2,
-  Globe,
   Plus,
   Search,
-  ShieldAlert,
   Sparkles,
   TrendingUp,
   Users,
   ExternalLink,
   Power,
   ShieldCheck,
-  CreditCard,
 } from 'lucide-react';
 import {
   TenantAccount,
@@ -459,6 +456,11 @@ export function TenantManager() {
                               style={{ width: `${Math.min(100, quota.studentUtilizationPercent)}%` }}
                             />
                           </div>
+                          {quota.requiresUpgradeWarning && (
+                            <span className="text-[9px] font-semibold text-amber-700 block">
+                              Near quota ({quota.studentUtilizationPercent}% seats &bull; {quota.storageUtilizationPercent}% storage)
+                            </span>
+                          )}
                         </div>
                       </td>
 

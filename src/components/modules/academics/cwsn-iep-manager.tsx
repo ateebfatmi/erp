@@ -7,18 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   HeartHandshake,
-  FileCheck,
   CheckCircle2,
-  Clock,
-  Sparkles,
   Printer,
   Edit3,
   BookOpen,
   User,
-  Building2,
   ShieldCheck,
   Award,
-  AlertCircle,
 } from 'lucide-react';
 import {
   CwsnStudentProfile,
@@ -149,7 +144,10 @@ export function CwsnIepManager({ role = 'admin' }: CwsnIepManagerProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline" className="text-[10px] font-semibold border-teal-200 text-teal-800 bg-white">
+              {role === 'admin' ? 'Special Educator & Admin Desk' : 'Class Teacher IEP View'}
+            </Badge>
             <label htmlFor="student-selector" className="text-xs font-medium text-slate-600">Switch Learner:</label>
             <select
               id="student-selector"

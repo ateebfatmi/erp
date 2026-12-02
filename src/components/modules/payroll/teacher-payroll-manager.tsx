@@ -2,32 +2,23 @@
 
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
-  CreditCard,
   Download,
   Printer,
   Calendar,
-  Building2,
   Receipt,
   CheckCircle2,
-  FileText,
-  DollarSign,
-  TrendingDown,
   TrendingUp,
   Percent,
-  ExternalLink,
   ShieldCheck,
   Calculator,
-  User,
-  Info,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   calculateSalaryBreakdown,
   amountInWords,
-  SalaryBreakdown,
 } from '@/modules/payroll/calculator';
 
 interface PayslipHistoryItem {
@@ -100,21 +91,28 @@ export function TeacherPayrollManager() {
   const [sec80dHealth, setSec80dHealth] = useState<number>(18000);
   const [rentPaidAnnual, setRentPaidAnnual] = useState<number>(180000);
 
-  const breakdown = calculateSalaryBreakdown(54000);
+  const activePayslip =
+    HISTORICAL_PAYSLIPS.find((p) => `${p.month} ${p.year}` === selectedMonth) ?? HISTORICAL_PAYSLIPS[0];
+  const breakdown = calculateSalaryBreakdown(activePayslip.basic);
   const inWords = amountInWords(breakdown.netSalary);
 
   // Form 16 Tax computation
   const annualGross = breakdown.grossSalary * 12;
-  const standardDeduction = 50000;
+  const standardDeductionOld = 50000;
+  const standardDeductionNew = 75000;
   const annualEpf = breakdown.epf * 12;
   const total80c = Math.min(150000, annualEpf + sec80cTuition + sec80cPPF);
   const total80d = Math.min(25000, sec80dHealth);
-  const totalTaxDeductions = standardDeduction + total80c + total80d;
+  const hraExemptEstimate = Math.min(breakdown.hra * 12, Math.max(0, rentPaidAnnual - Math.round(breakdown.basic * 12 * 0.1)));
+  const totalTaxDeductions = standardDeductionOld + total80c + total80d + hraExemptEstimate;
   const taxableIncomeOld = Math.max(0, annualGross - totalTaxDeductions);
+  const taxableIncomeNew = Math.max(0, annualGross - standardDeductionNew);
 
   const handleSaveTaxDeclaration = (e: React.FormEvent) => {
     e.preventDefault();
-    setFeedback('Annual Income Tax Declaration (Section 80C/80D) saved and submitted to School Accounts Department.');
+    const message = 'Annual Income Tax Declaration (Section 80C/80D & HRA) saved and submitted to School Accounts Department.';
+    setFeedback(message);
+    toast.success(message);
     setTimeout(() => setFeedback(null), 5000);
   };
 
@@ -138,41 +136,68 @@ export function TeacherPayrollManager() {
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
-        <button
-          onClick={() => setActiveTab('current')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === 'current'
-              ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Receipt className="h-4 w-4" />
-          Latest Payslip ({selectedMonth})
-        </button>
-        <button
-          onClick={() => setActiveTab('history')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === 'history'
-              ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Calendar className="h-4 w-4" />
-          Payslip History ({HISTORICAL_PAYSLIPS.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('form16')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            activeTab === 'form16'
-              ? 'bg-blue-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Calculator className="h-4 w-4" />
-          IT Form-16 & Tax Declarations
-        </button>
+      {/* Tabs & Pay Period Selector */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setActiveTab('current')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+              activeTab === 'current'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Receipt className="h-4 w-4" />
+            Payslip ({selectedMonth})
+          </button>
+          <button
+            onClick={() => setActiveTab('history')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+              activeTab === 'history'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Calendar className="h-4 w-4" />
+            Payslip History ({HISTORICAL_PAYSLIPS.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('form16')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+              activeTab === 'form16'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Calculator className="h-4 w-4" />
+            IT Form-16 & Tax Declarations
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <label htmlFor="pay-period-select" className="text-xs font-medium text-slate-600">
+            Pay Period:
+          </label>
+          <select
+            id="pay-period-select"
+            value={selectedMonth}
+            onChange={(e) => {
+              setSelectedMonth(e.target.value);
+              setActiveTab('current');
+              toast.success(`Loaded payslip calculation for ${e.target.value}`);
+            }}
+            className="text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 cursor-pointer"
+          >
+            {HISTORICAL_PAYSLIPS.map((p) => {
+              const label = `${p.month} ${p.year}`;
+              return (
+                <option key={p.id} value={label}>
+                  {label}
+                </option>
+              );
+            })}
+          </select>
+        </div>
       </div>
 
       {/* TAB 1: CURRENT MONTH PAYSLIP */}
@@ -218,7 +243,7 @@ export function TeacherPayrollManager() {
                 <p className="text-xs text-slate-500 font-medium">Official Salary Slip</p>
                 <div className="mt-2 flex items-center gap-2">
                   <a
-                    href="/api/documents/salary-slip/emp-01"
+                    href={`/api/documents/salary-slip/${activePayslip.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex-1"
@@ -258,7 +283,7 @@ export function TeacherPayrollManager() {
                 </p>
               </div>
               <div className="text-left sm:text-right font-mono text-xs text-slate-300">
-                <span>Slip Ref: VOS-SAL-2024-10-048</span>
+                <span>Ref: {activePayslip.transactionRef}</span>
               </div>
             </div>
 
@@ -458,16 +483,32 @@ export function TeacherPayrollManager() {
                         <div className="text-[10px] text-slate-400 font-mono">{p.transactionRef}</div>
                       </td>
                       <td className="py-3 px-4 text-right font-sans">
-                        <a
-                          href={`/api/documents/salary-slip/${p.id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <Button size="sm" variant="outline" className="h-7 text-xs border-slate-300">
-                            <Download className="h-3 w-3 mr-1 text-slate-500" />
-                            PDF Slip
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              const label = `${p.month} ${p.year}`;
+                              setSelectedMonth(label);
+                              setActiveTab('current');
+                              toast.success(`Switched breakdown to ${label}`);
+                            }}
+                            className="h-7 text-xs text-blue-700 hover:text-blue-800 hover:bg-blue-50 cursor-pointer"
+                          >
+                            View Breakdown
                           </Button>
-                        </a>
+                          <a
+                            href={`/api/documents/salary-slip/${p.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Button size="sm" variant="outline" className="h-7 text-xs border-slate-300 cursor-pointer">
+                              <Download className="h-3 w-3 mr-1 text-slate-500" />
+                              PDF Slip
+                            </Button>
+                          </a>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -604,11 +645,26 @@ export function TeacherPayrollManager() {
                       ₹{total80d.toLocaleString('en-IN')}
                     </strong>
                   </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">HRA Exemption Est.:</span>
+                    <strong className="font-mono text-slate-900">
+                      ₹{hraExemptEstimate.toLocaleString('en-IN')}
+                    </strong>
+                  </div>
                   <div className="pt-2 border-t border-slate-100 flex justify-between font-bold">
                     <span>Taxable Income (Old Regime):</span>
                     <span className="font-mono text-blue-700">
                       ₹{taxableIncomeOld.toLocaleString('en-IN')}
                     </span>
+                  </div>
+                  <div className="flex justify-between font-semibold text-slate-700">
+                    <span>Taxable Income (New Regime &bull; ₹75k Std Ded):</span>
+                    <span className="font-mono text-emerald-700">
+                      ₹{taxableIncomeNew.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="pt-1 text-[11px] font-medium text-indigo-700">
+                    Recommended: {taxableIncomeOld <= taxableIncomeNew ? 'Old Regime (lower taxable base)' : 'New Regime (lower taxable base)'}
                   </div>
                 </div>
 
