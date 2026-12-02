@@ -285,7 +285,7 @@ export function StudentHealthManager({ role = 'parent' }: Props) {
                   Medical Alerts & Emergency Protocol
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-500">
-                  Critical information displayed on school nurse's emergency dashboard.
+                  Critical information displayed on school nurse&apos;s emergency dashboard.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -457,13 +457,13 @@ export function StudentHealthManager({ role = 'parent' }: Props) {
                   <option value="3 days">3 Days</option>
                   <option value="1 week">1 Week</option>
                   <option value="2 weeks">2 Weeks</option>
-                  <option value="Medical Certificate Attached">Full Term (Doctor's Note Attached)</option>
+                  <option value="Medical Certificate Attached">Full Term (Doctor&apos;s Note Attached)</option>
                 </select>
               </div>
 
               <div>
                 <label className="text-xs font-semibold text-slate-700 block mb-1.5">
-                  Medical Reason & Doctor's Advice
+                  Medical Reason &amp; Doctor&apos;s Advice
                 </label>
                 <textarea
                   value={exemptionReason}

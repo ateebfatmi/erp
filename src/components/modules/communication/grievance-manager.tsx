@@ -102,7 +102,7 @@ export function GrievanceManager({ role = 'parent' }: Props) {
 
     const newMsg = {
       id: `msg-${Date.now()}`,
-      senderRole: (role === 'admin' ? 'SCHOOL_ADMIN' : 'PARENT') as any,
+      senderRole: (role === 'admin' ? 'SCHOOL_ADMIN' : 'PARENT') as 'SCHOOL_ADMIN' | 'PARENT',
       senderName: role === 'admin' ? 'Redressal Officer' : 'Parent (Sanjay Mehta)',
       messageText: replyText,
       timestamp,
@@ -380,7 +380,7 @@ export function GrievanceManager({ role = 'parent' }: Props) {
                   </label>
                   <select
                     value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value as any)}
+                    onChange={(e) => setNewCategory(e.target.value as GrievanceCategory)}
                     className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
                   >
                     <option value="TRANSPORT_ROUTE">Transport & Bus Route</option>
@@ -397,7 +397,7 @@ export function GrievanceManager({ role = 'parent' }: Props) {
                   </label>
                   <select
                     value={newPriority}
-                    onChange={(e) => setNewPriority(e.target.value as any)}
+                    onChange={(e) => setNewPriority(e.target.value as GrievancePriority)}
                     className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
                   >
                     <option value="NORMAL">Normal Priority (48-hr SLA)</option>

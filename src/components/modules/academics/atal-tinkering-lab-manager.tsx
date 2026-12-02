@@ -856,7 +856,7 @@ export function AtalTinkeringLabManager({ role = 'admin' }: AtalTinkeringLabMana
                 <label className="font-medium text-slate-700 block mb-1">AIM Package Classification</label>
                 <select
                   value={eqCategory}
-                  onChange={(e) => setEqCategory(e.target.value as any)}
+                  onChange={(e) => setEqCategory(e.target.value as AtlEquipmentItem['packageCategory'])}
                   className="w-full border rounded-lg p-2 text-xs bg-white border-slate-300"
                 >
                   <option value="P1_ELECTRONICS_DEVELOPMENT">Package 1: Electronics & Development Boards</option>

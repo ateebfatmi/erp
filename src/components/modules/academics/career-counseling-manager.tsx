@@ -1145,7 +1145,7 @@ export function CareerCounselingManager({ role = 'admin' }: CareerCounselingMana
                   <label className="font-medium text-slate-700 block mb-1">Region</label>
                   <select
                     value={appCountry}
-                    onChange={(e) => setAppCountry(e.target.value as any)}
+                    onChange={(e) => setAppCountry(e.target.value as 'India' | 'Abroad')}
                     className="w-full border rounded-lg p-2 text-xs bg-white border-slate-300"
                   >
                     <option value="India">India (Central/State/Deemed)</option>
@@ -1229,7 +1229,9 @@ export function CareerCounselingManager({ role = 'admin' }: CareerCounselingMana
                 <label className="font-medium text-slate-700 block mb-1">Session Primary Focus Area</label>
                 <select
                   value={sessionFocus}
-                  onChange={(e) => setSessionFocus(e.target.value as any)}
+                  onChange={(e) =>
+                    setSessionFocus(e.target.value as CounselingSession['focusArea'])
+                  }
                   className="w-full border rounded-lg p-2 text-xs bg-white border-slate-300"
                 >
                   <option value="CUET_Preparation">CUET & Entrance Examination Alignment</option>

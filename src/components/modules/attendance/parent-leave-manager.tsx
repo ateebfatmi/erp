@@ -210,7 +210,7 @@ export function ParentLeaveManager() {
               New Student Leave Application
             </CardTitle>
             <CardDescription className="text-xs text-indigo-700">
-              Submitted requests are routed directly to Aarav's Class Teacher for immediate authorization.
+              Submitted requests are routed directly to Aarav&apos;s Class Teacher for immediate authorization.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4">

@@ -443,7 +443,7 @@ export function DocumentStudioManager() {
                   </p>
 
                   <p>
-                    As per school records, the student's date of birth is recorded as{' '}
+                    As per school records, the student&apos;s date of birth is recorded as{' '}
                     <strong className="font-bold text-slate-950">{selectedStudent.dob}</strong>.
                     During their academic tenure at Delhi Public Global Academy, their conduct and
                     character have been observed to be{' '}
@@ -453,7 +453,7 @@ export function DocumentStudioManager() {
                   <p>
                     This certificate is issued upon formal institutional request for the specific purpose of:{' '}
                     <span className="italic font-semibold text-slate-900 bg-amber-50 px-2 py-0.5 border-b border-amber-300">
-                      "{customReason}"
+                      &ldquo;{customReason}&rdquo;
                     </span>
                     .
                   </p>

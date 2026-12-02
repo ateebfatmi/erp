@@ -78,8 +78,8 @@ export function PtmScheduler({ role = 'parent' }: Props) {
       const booked = updated.find((s) => s.slotId === selectedSlotId);
       setFeedback(`PTM appointment confirmed for ${booked?.timeRange}! Room: Room 204.`);
       setSelectedSlotId(null);
-    } catch (err: any) {
-      setFeedback(`Error: ${err.message}`);
+    } catch (err: unknown) {
+      setFeedback(`Error: ${err instanceof Error ? err.message : 'Unable to book slot'}`);
     }
     setTimeout(() => setFeedback(null), 5000);
   };

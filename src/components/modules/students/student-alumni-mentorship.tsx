@@ -83,8 +83,8 @@ export function StudentAlumniMentorship() {
         `Mentorship session booked successfully with ${bookingMentor.name}! Video consultation link generated.`
       );
       setTimeout(() => setFeedback(null), 5000);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to submit booking');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to submit booking');
     }
   };
 

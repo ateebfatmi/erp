@@ -99,7 +99,7 @@ export function LessonPlanManager({ role = 'teacher' }: Props) {
   // Filtered plans
   const filteredPlans = filterLessonPlans(plans, {
     subject: filterSubject,
-    status: filterStatus as any,
+    status: filterStatus === 'all' ? undefined : (filterStatus as LessonPlan['status']),
   }).filter((p) => {
     if (!searchTerm) return true;
     const term = searchTerm.toLowerCase();
@@ -585,7 +585,7 @@ export function LessonPlanManager({ role = 'teacher' }: Props) {
                         <div className="space-y-1.5">
                           <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                             <GraduationCap className="h-3.5 w-3.5 text-blue-600" />
-                            Bloom's Cognitive Levels
+                            Bloom&apos;s Cognitive Levels
                           </h4>
                           <div className="flex flex-wrap gap-1">
                             {selectedPlan.bloomLevels.map((lvl) => (
@@ -683,7 +683,7 @@ export function LessonPlanManager({ role = 'teacher' }: Props) {
                             </div>
                             {selectedPlan.reviewerRemarks && (
                               <div className="italic text-slate-600">
-                                "{selectedPlan.reviewerRemarks}"
+                                &ldquo;{selectedPlan.reviewerRemarks}&rdquo;
                               </div>
                             )}
                           </div>
@@ -897,7 +897,7 @@ export function LessonPlanManager({ role = 'teacher' }: Props) {
               {/* Bloom Cognitive Levels Checkboxes */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 block">
-                  Bloom's Cognitive Levels Targeted:
+                  Bloom&apos;s Cognitive Levels Targeted:
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {(

@@ -462,7 +462,7 @@ export function SyllabusManager({ role = 'teacher' }: Props) {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Learning Objectives (Competency & Bloom's Taxonomy) *
+                  Learning Objectives (Competency &amp; Bloom&apos;s Taxonomy) *
                 </label>
                 <textarea
                   required

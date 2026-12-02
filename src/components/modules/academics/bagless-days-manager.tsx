@@ -529,7 +529,7 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
                             ))}
                           </div>
                           <p className="text-[10px] text-slate-600 line-clamp-1 italic">
-                            "{log.studentReflectionText}"
+                            &ldquo;{log.studentReflectionText}&rdquo;
                           </p>
                         </td>
 
@@ -643,7 +643,7 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
                   <label className="text-xs font-semibold text-slate-700 block mb-1">Vocational Category</label>
                   <select
                     value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value as any)}
+                    onChange={(e) => setFormCategory(e.target.value as VocationalCategory)}
                     className="w-full text-xs rounded-md border border-slate-200 bg-white p-2"
                   >
                     <option value="pottery_clay">Terracotta & Clay Modeling</option>
@@ -697,7 +697,11 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
                   <label className="text-xs font-semibold text-slate-700 block mb-1">Venue Type</label>
                   <select
                     value={formVenueType}
-                    onChange={(e) => setFormVenueType(e.target.value as any)}
+                    onChange={(e) =>
+                      setFormVenueType(
+                        e.target.value as 'campus_workshop' | 'artisan_studio' | 'local_field_site'
+                      )
+                    }
                     className="w-full text-xs rounded-md border border-slate-200 bg-white p-2"
                   >
                     <option value="campus_workshop">On-Campus Workshop Room</option>
@@ -775,7 +779,7 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
                 <strong>{selectedCertLog.grade}-{selectedCertLog.section}</strong>, has successfully
                 completed the 6-hour hands-on vocational immersion module in:
                 <div className="mt-2 text-sm font-bold text-amber-900 bg-amber-100/70 p-2 rounded-md">
-                  "{selectedCertLog.craftCreated}"
+                  &ldquo;{selectedCertLog.craftCreated}&rdquo;
                 </div>
               </div>
 

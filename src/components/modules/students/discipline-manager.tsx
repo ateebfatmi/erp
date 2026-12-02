@@ -180,7 +180,7 @@ export function DisciplineManager() {
           <div className="flex items-center gap-2 flex-wrap">
             <select
               value={selectedHouse}
-              onChange={(e) => setSelectedHouse(e.target.value as any)}
+              onChange={(e) => setSelectedHouse(e.target.value as HouseName | 'ALL')}
               className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
             >
               <option value="ALL">All Houses</option>
@@ -192,7 +192,7 @@ export function DisciplineManager() {
 
             <select
               value={selectedType}
-              onChange={(e) => setSelectedType(e.target.value as any)}
+              onChange={(e) => setSelectedType(e.target.value as IncidentType | 'ALL')}
               className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
             >
               <option value="ALL">All Categories</option>
@@ -337,7 +337,7 @@ export function DisciplineManager() {
                   </label>
                   <select
                     value={newHouse}
-                    onChange={(e) => setNewHouse(e.target.value as any)}
+                    onChange={(e) => setNewHouse(e.target.value as HouseName)}
                     className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
                   >
                     <option value="ASHOKA">Ashoka House</option>

@@ -925,7 +925,7 @@ export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResour
                 <label className="font-medium text-slate-700 block mb-1">Category</label>
                 <select
                   value={newEqCategory}
-                  onChange={(e) => setNewEqCategory(e.target.value as any)}
+                  onChange={(e) => setNewEqCategory(e.target.value as SensoryEquipment['category'])}
                   className="w-full border rounded-lg p-2 text-xs bg-white border-slate-300"
                 >
                   <option value="SENSORY_REGULATION">Sensory Regulation & Calming</option>

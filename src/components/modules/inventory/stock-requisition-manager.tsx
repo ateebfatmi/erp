@@ -325,7 +325,7 @@ export function StockRequisitionManager({
                         </span>
                       </h4>
 
-                      <p className="text-xs text-slate-600 italic">"{req.justificationPurpose}"</p>
+                      <p className="text-xs text-slate-600 italic">&ldquo;{req.justificationPurpose}&rdquo;</p>
 
                       <div className="text-[11px] text-slate-400 flex items-center gap-2 font-mono">
                         <span>Requested by: {req.requesterName}</span>

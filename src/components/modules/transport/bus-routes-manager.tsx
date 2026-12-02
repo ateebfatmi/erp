@@ -237,7 +237,7 @@ export function BusRoutesManager() {
               Stop Sequence, Morning Pick-Up, Afternoon Drop & Distance Tiers
             </CardTitle>
             <CardDescription className="text-xs text-slate-500">
-              Timetable synchronized with parents' real-time tracking application.
+              Timetable synchronized with parents&apos; real-time tracking application.
             </CardDescription>
           </CardHeader>
           <CardContent>

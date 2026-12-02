@@ -384,7 +384,7 @@ export function HouseManager({ role = 'admin' }: Props) {
                   </label>
                   <select
                     value={firstHouse}
-                    onChange={(e) => setFirstHouse(e.target.value as any)}
+                    onChange={(e) => setFirstHouse(e.target.value as HouseName)}
                     className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
                   >
                     <option value="ASHOKA">Ashoka House</option>
@@ -400,7 +400,7 @@ export function HouseManager({ role = 'admin' }: Props) {
                   </label>
                   <select
                     value={secondHouse}
-                    onChange={(e) => setSecondHouse(e.target.value as any)}
+                    onChange={(e) => setSecondHouse(e.target.value as HouseName)}
                     className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
                   >
                     <option value="ASHOKA">Ashoka House</option>
@@ -416,7 +416,7 @@ export function HouseManager({ role = 'admin' }: Props) {
                   </label>
                   <select
                     value={thirdHouse}
-                    onChange={(e) => setThirdHouse(e.target.value as any)}
+                    onChange={(e) => setThirdHouse(e.target.value as HouseName)}
                     className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
                   >
                     <option value="ASHOKA">Ashoka House</option>

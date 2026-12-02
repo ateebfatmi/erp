@@ -47,7 +47,7 @@ export function HostelManager() {
 
   const occupancy = calculateHostelOccupancy(wings);
 
-  const handleUpdateRollCall = (recordId: string, status: any) => {
+  const handleUpdateRollCall = (recordId: string, status: NightRollCallRecord['status']) => {
     setRollCall((prev) =>
       prev.map((r) =>
         r.id === recordId
@@ -399,7 +399,12 @@ export function HostelManager() {
                       <td className="py-3 px-3 text-right">
                         <select
                           value={r.status}
-                          onChange={(e) => handleUpdateRollCall(r.id, e.target.value)}
+                          onChange={(e) =>
+                            handleUpdateRollCall(
+                              r.id,
+                              e.target.value as NightRollCallRecord['status']
+                            )
+                          }
                           className="h-7 px-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
                         >
                           <option value="PRESENT">Present</option>

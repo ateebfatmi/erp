@@ -369,7 +369,7 @@ export function EBSBManager({ role = 'admin' }: Props) {
                       <label className="text-xs font-semibold text-slate-700 block mb-1">EBSB Pillar</label>
                       <select
                         value={newPillar}
-                        onChange={(e) => setNewPillar(e.target.value as any)}
+                        onChange={(e) => setNewPillar(e.target.value as EBSBPillar)}
                         className="w-full text-xs rounded-md border border-slate-200 bg-white p-2"
                       >
                         <option value="bhasha_sangam">Bhasha Sangam</option>
@@ -492,7 +492,7 @@ export function EBSBManager({ role = 'admin' }: Props) {
                 Student Bhasha Sangam Badges & Language Mastery Roster
               </CardTitle>
               <CardDescription className="text-xs text-slate-500">
-                Recognizing students who have mastered conversational sentences in Sikkim's official languages
+                Recognizing students who have mastered conversational sentences in Sikkim&apos;s official languages
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-0">

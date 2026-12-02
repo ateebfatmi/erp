@@ -801,7 +801,9 @@ export function DisasterManagementManager() {
                 <label className="font-medium text-slate-700 block mb-1">Certificate Classification</label>
                 <select
                   value={certType}
-                  onChange={(e) => setCertType(e.target.value as any)}
+                  onChange={(e) =>
+                    setCertType(e.target.value as StatutorySafetyCertificate['certificateType'])
+                  }
                   className="w-full border rounded-lg p-2 text-xs bg-white border-slate-300"
                 >
                   <option value="FIRE_SAFETY_NOC_FORM_5">Form-5 Fire Safety NOC</option>

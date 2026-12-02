@@ -498,7 +498,12 @@ export function UnifiedHolidayHub({ initialTab = 'calendar' }: UnifiedHolidayHub
                     </label>
                     <select
                       value={newHoliday.category}
-                      onChange={(e) => setNewHoliday({ ...newHoliday, category: e.target.value as any })}
+                      onChange={(e) =>
+                        setNewHoliday({
+                          ...newHoliday,
+                          category: e.target.value as SchoolHoliday['category'],
+                        })
+                      }
                       className="w-full text-xs h-9 px-2 rounded-lg border border-slate-200 bg-white"
                     >
                       <option value="Gazetted">Gazetted National</option>
@@ -513,7 +518,12 @@ export function UnifiedHolidayHub({ initialTab = 'calendar' }: UnifiedHolidayHub
                     </label>
                     <select
                       value={newHoliday.applicableTo}
-                      onChange={(e) => setNewHoliday({ ...newHoliday, applicableTo: e.target.value as any })}
+                      onChange={(e) =>
+                        setNewHoliday({
+                          ...newHoliday,
+                          applicableTo: e.target.value as SchoolHoliday['applicableTo'],
+                        })
+                      }
                       className="w-full text-xs h-9 px-2 rounded-lg border border-slate-200 bg-white"
                     >
                       <option value="All School">All School</option>

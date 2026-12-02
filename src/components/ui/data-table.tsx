@@ -268,7 +268,7 @@ export function DataTable<T extends object>({
     const rows = sortedData.map((row, idx) => {
       return columns
         .map((col) => {
-          let val = col.sortValue ? col.sortValue(row) : row[col.key];
+          let val = col.sortValue ? col.sortValue(row) : getFieldValue(row, col.key);
           if (val === null || val === undefined) val = '';
           return `"${String(val).replace(/"/g, '""')}"`;
         })
@@ -481,7 +481,12 @@ export function DataTable<T extends object>({
                         </td>
                       )}
                       {columns.map((col) => {
-                        const cellVal = col.render ? col.render(row, index) : row[col.key];
+                        const rawField = getFieldValue(row, col.key);
+                        const cellVal: React.ReactNode = col.render
+                          ? col.render(row, index)
+                          : rawField === null || rawField === undefined
+                          ? null
+                          : String(rawField);
                         return (
                           <td
                             key={col.key}

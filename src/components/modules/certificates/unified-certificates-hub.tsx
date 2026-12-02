@@ -504,7 +504,12 @@ export function UnifiedCertificatesHub({ initialTab = 'issued' }: UnifiedCertifi
                   </label>
                   <select
                     value={newCert.certificateType}
-                    onChange={(e) => setNewCert({ ...newCert, certificateType: e.target.value as any })}
+                    onChange={(e) =>
+                      setNewCert({
+                        ...newCert,
+                        certificateType: e.target.value as IssuedCertificate['certificateType'],
+                      })
+                    }
                     className="w-full text-xs h-9 px-2 rounded-lg border border-slate-200 bg-white"
                   >
                     <option value="Bonafide">Bonafide Certificate</option>

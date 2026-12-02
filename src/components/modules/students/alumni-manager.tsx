@@ -622,7 +622,9 @@ export function AlumniManager() {
                     </label>
                     <select
                       value={newStream}
-                      onChange={(e) => setNewStream(e.target.value as any)}
+                      onChange={(e) =>
+                        setNewStream(e.target.value as 'SCIENCE' | 'COMMERCE' | 'HUMANITIES')
+                      }
                       className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
                       <option value="SCIENCE">Science</option>

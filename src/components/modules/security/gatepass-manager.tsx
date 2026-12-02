@@ -160,8 +160,8 @@ export function GatepassManager() {
       setVisitorPhone('');
       setPurpose('');
       setVehicleNo('');
-    } catch (err: any) {
-      setFeedback(`Error: ${err.message}`);
+    } catch (err: unknown) {
+      setFeedback(`Error: ${err instanceof Error ? err.message : 'Unable to issue visitor pass'}`);
     }
     setTimeout(() => setFeedback(null), 5000);
   };
@@ -185,8 +185,8 @@ export function GatepassManager() {
       setGatepasses([gp, ...gatepasses]);
       setFeedback(`Early Gatepass #${gp.gatepassId} issued for ${gp.studentName}. Verified for Gate 1 security.`);
       setShowExitModal(false);
-    } catch (err: any) {
-      setFeedback(`Error: ${err.message}`);
+    } catch (err: unknown) {
+      setFeedback(`Error: ${err instanceof Error ? err.message : 'Unable to issue visitor pass'}`);
     }
     setTimeout(() => setFeedback(null), 5000);
   };

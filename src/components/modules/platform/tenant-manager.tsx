@@ -348,7 +348,11 @@ export function TenantManager() {
                       <label className="block text-xs font-medium text-slate-700 mb-1">Education Board</label>
                       <select
                         value={newAffiliation}
-                        onChange={(e) => setNewAffiliation(e.target.value as any)}
+                        onChange={(e) =>
+                          setNewAffiliation(
+                            e.target.value as 'CBSE' | 'ICSE' | 'STATE_BOARD' | 'IB'
+                          )
+                        }
                         className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white"
                       >
                         <option value="CBSE">CBSE (Central Board)</option>

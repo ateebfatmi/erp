@@ -592,7 +592,7 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
                 key: 'status',
                 header: 'Stage',
                 render: (row) => {
-                  const variants: Record<string, any> = {
+                  const variants: Record<string, 'default' | 'secondary' | 'warning' | 'indigo' | 'success'> = {
                     new: 'secondary',
                     contacted: 'warning',
                     tour_scheduled: 'indigo',

@@ -773,7 +773,7 @@ export function SahodayaManager() {
                           <p className="text-xs text-slate-600 mt-0.5">
                             Host: {ev.hostSchool} • {ev.result?.trophyWon}
                           </p>
-                          <p className="text-[11px] text-slate-500 italic mt-1">"{ev.result?.remarks}"</p>
+                          <p className="text-[11px] text-slate-500 italic mt-1">&ldquo;{ev.result?.remarks}&rdquo;</p>
                         </div>
                         <div className="text-right shrink-0">
                           <span className="text-xl font-bold text-emerald-600">
@@ -902,7 +902,11 @@ export function SahodayaManager() {
                     <label className="text-xs font-semibold text-slate-700 block mb-1">Transit Mode</label>
                     <select
                       value={newTransport}
-                      onChange={(e) => setNewTransport(e.target.value as any)}
+                      onChange={(e) =>
+                        setNewTransport(
+                          e.target.value as 'school_bus' | 'school_van' | 'direct_parent_drop'
+                        )
+                      }
                       className="w-full text-xs rounded-md border border-slate-200 bg-white p-2"
                     >
                       <option value="school_bus">School Bus</option>
@@ -954,7 +958,17 @@ export function SahodayaManager() {
                 <label className="text-xs font-semibold text-slate-700 block mb-1">Podium Position</label>
                 <select
                   value={resPosition}
-                  onChange={(e) => setResPosition(e.target.value as any)}
+                  onChange={(e) =>
+                    setResPosition(
+                      e.target.value as
+                        | 'first'
+                        | 'second'
+                        | 'third'
+                        | 'best_delegate'
+                        | 'special_mention'
+                        | 'participation'
+                    )
+                  }
                   className="w-full text-xs rounded-md border border-slate-200 bg-white p-2"
                 >
                   <option value="first">🥇 1st Place / Champions (10 pts)</option>

@@ -374,7 +374,7 @@ export function HubsOfLearningManager() {
                     </div>
                   </div>
                   <p className="text-[11px] text-slate-600 line-clamp-2 italic">
-                    "{booking.purpose}"
+                    &ldquo;{booking.purpose}&rdquo;
                   </p>
 
                   <div className="pt-2 flex items-center justify-end gap-2 border-t">
@@ -552,7 +552,7 @@ export function HubsOfLearningManager() {
                         </div>
                       </div>
 
-                      <p className="text-[11px] text-slate-600 italic">"{mod.moderationRemarks}"</p>
+                      <p className="text-[11px] text-slate-600 italic">&ldquo;{mod.moderationRemarks}&rdquo;</p>
 
                       <div className="pt-2 border-t flex items-center justify-between text-[10px] text-slate-500">
                         <span>{mod.moderatorSchools.length} Schools in Committee</span>

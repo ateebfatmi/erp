@@ -329,7 +329,7 @@ export function HolisticProgressManager({ role = 'teacher' }: Props) {
                       </Badge>
                     </div>
                     <p className="text-xs text-slate-600 leading-relaxed italic">
-                      "{comp.evidenceOrObservation}"
+                      &ldquo;{comp.evidenceOrObservation}&rdquo;
                     </p>
                   </div>
                 ))}
@@ -351,17 +351,17 @@ export function HolisticProgressManager({ role = 'teacher' }: Props) {
                 <div>
                   <strong className="text-slate-900 block">Favorite Learning Moment:</strong>
                   <p className="text-slate-600 italic">
-                    "{hpc.selfAssessment?.favoriteLearningExperience}"
+                    &ldquo;{hpc.selfAssessment?.favoriteLearningExperience}&rdquo;
                   </p>
                 </div>
                 <div>
                   <strong className="text-slate-900 block">Challenge Overcome:</strong>
-                  <p className="text-slate-600 italic">"{hpc.selfAssessment?.challengeOvercome}"</p>
+                  <p className="text-slate-600 italic">&ldquo;{hpc.selfAssessment?.challengeOvercome}&rdquo;</p>
                 </div>
                 <div>
                   <strong className="text-slate-900 block">Next Term Focus Goal:</strong>
                   <p className="text-slate-600 italic">
-                    "{hpc.selfAssessment?.personalGoalForNextTerm}"
+                    &ldquo;{hpc.selfAssessment?.personalGoalForNextTerm}&rdquo;
                   </p>
                 </div>
                 <div className="pt-2 border-t border-blue-100 flex items-center justify-between">
@@ -388,13 +388,13 @@ export function HolisticProgressManager({ role = 'teacher' }: Props) {
                     <span className="text-purple-800">{hpc.peerAssessment?.peerStudentName}</span>
                   </strong>
                   <p className="text-slate-600 italic">
-                    "{hpc.peerAssessment?.teamworkFeedback}"
+                    &ldquo;{hpc.peerAssessment?.teamworkFeedback}&rdquo;
                   </p>
                 </div>
                 <div>
                   <strong className="text-slate-900 block">Appreciation & Mutual Learning:</strong>
                   <p className="text-slate-600 italic">
-                    "{hpc.peerAssessment?.appreciationNotes}"
+                    &ldquo;{hpc.peerAssessment?.appreciationNotes}&rdquo;
                   </p>
                 </div>
                 <div className="pt-2 border-t border-purple-100 flex items-center justify-between">
@@ -419,13 +419,13 @@ export function HolisticProgressManager({ role = 'teacher' }: Props) {
                 <div>
                   <strong className="text-slate-900 block">Home Learning Habits:</strong>
                   <p className="text-slate-600 italic">
-                    "{hpc.parentObservation?.homeHabitsObservation}"
+                    &ldquo;{hpc.parentObservation?.homeHabitsObservation}&rdquo;
                   </p>
                 </div>
                 <div>
                   <strong className="text-slate-900 block">Creative Hobbies & Passions:</strong>
                   <p className="text-slate-600 italic">
-                    "{hpc.parentObservation?.hobbiesAndCreativePursuits}"
+                    &ldquo;{hpc.parentObservation?.hobbiesAndCreativePursuits}&rdquo;
                   </p>
                 </div>
                 <div className="pt-2 border-t border-emerald-100 flex items-center justify-between">
@@ -451,7 +451,7 @@ export function HolisticProgressManager({ role = 'teacher' }: Props) {
                     Teacher: {hpc.teacherAnecdotal?.teacherName}
                   </strong>
                   <p className="text-slate-600 italic">
-                    "{hpc.teacherAnecdotal?.anecdotalNotes}"
+                    &ldquo;{hpc.teacherAnecdotal?.anecdotalNotes}&rdquo;
                   </p>
                 </div>
                 <div>

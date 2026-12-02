@@ -341,7 +341,7 @@ export function WellnessManager({ role = 'admin' }: Props) {
                     <label className="text-xs font-semibold text-slate-700 block mb-1">Select Module</label>
                     <select
                       value={newModule}
-                      onChange={(e) => setNewModule(e.target.value as any)}
+                      onChange={(e) => setNewModule(e.target.value as SHWPModule)}
                       className="w-full text-xs rounded-md border border-slate-200 bg-white p-2"
                     >
                       {ALL_SHWP_MODULES.map((m) => (
@@ -393,7 +393,9 @@ export function WellnessManager({ role = 'admin' }: Props) {
                       <label className="text-xs font-semibold text-slate-700 block mb-1">Pedagogy Mode</label>
                       <select
                         value={newPedagogy}
-                        onChange={(e) => setNewPedagogy(e.target.value as any)}
+                        onChange={(e) =>
+                          setNewPedagogy(e.target.value as WellnessSession['pedagogyMode'])
+                        }
                         className="w-full text-xs rounded-md border border-slate-200 bg-white p-2"
                       >
                         <option value="circle_time_discussion">Circle Time Peer Discussion</option>
@@ -527,7 +529,7 @@ export function WellnessManager({ role = 'admin' }: Props) {
                       <label className="text-xs font-semibold text-slate-700 block mb-1">Theme</label>
                       <select
                         value={queryTheme}
-                        onChange={(e) => setQueryTheme(e.target.value as any)}
+                        onChange={(e) => setQueryTheme(e.target.value as SHWPModule)}
                         className="w-full text-xs rounded-md border border-slate-200 bg-white p-2"
                       >
                         <option value="emotional_wellbeing">Exam Stress / Anxiety</option>
@@ -598,7 +600,7 @@ export function WellnessManager({ role = 'admin' }: Props) {
                     </Badge>
                   </div>
 
-                  <p className="text-slate-800 font-medium italic">"{q.queryText}"</p>
+                  <p className="text-slate-800 font-medium italic">&ldquo;{q.queryText}&rdquo;</p>
 
                   {q.counselorResponse && (
                     <div className="p-2.5 bg-blue-50/50 rounded-lg border border-blue-100 text-[11px] text-slate-700">
@@ -622,7 +624,11 @@ export function WellnessManager({ role = 'admin' }: Props) {
                           <div className="flex items-center justify-between gap-2">
                             <select
                               value={counselorAction}
-                              onChange={(e) => setCounselorAction(e.target.value as any)}
+                              onChange={(e) =>
+                                setCounselorAction(
+                                  e.target.value as 'addressed_in_class' | 'referred_for_1on1'
+                                )
+                              }
                               className="text-xs rounded border border-slate-200 p-1"
                             >
                               <option value="addressed_in_class">Address in Next Circle Time</option>

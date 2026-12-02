@@ -212,7 +212,7 @@ export function StaffAttendanceManager({
                 activeTab === 'today' ? 'bg-indigo-600 text-white shadow-xs' : 'text-indigo-300 hover:text-white'
               }`}
             >
-              Today's Live Clock-Ins
+              Today&apos;s Live Clock-Ins
             </button>
             <button
               onClick={() => setActiveTab('muster')}
