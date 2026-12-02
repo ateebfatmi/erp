@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { LifeBuoy, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { LifeBuoy, ShieldAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { GrievanceManager } from './grievance-manager';
 import { PocsoSafetyManager } from '../security/pocso-safety-manager';

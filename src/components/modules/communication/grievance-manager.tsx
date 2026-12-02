@@ -1,19 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
 import {
   LifeBuoy,
-  MessageSquare,
   Clock,
-  AlertTriangle,
-  CheckCircle2,
   PlusCircle,
   Send,
-  UserCheck,
   ShieldAlert,
   Search,
 } from 'lucide-react';
@@ -21,6 +18,7 @@ import {
   GrievanceTicket,
   GrievanceCategory,
   GrievancePriority,
+  GrievanceStatus,
   INITIAL_GRIEVANCE_TICKETS,
   calculateSlaRemainingHours,
   escalateTicketToPrincipal,
@@ -36,9 +34,11 @@ export function GrievanceManager({ role = 'parent' }: Props) {
   const [tickets, setTickets] = useState<GrievanceTicket[]>(INITIAL_GRIEVANCE_TICKETS);
   const [selectedTicketId, setSelectedTicketId] = useState<string>(tickets[0].id);
   const [activeTab, setActiveTab] = useState<'tickets' | 'newTicket'>('tickets');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | GrievanceStatus>('ALL');
+  const [ticketSearch, setTicketSearch] = useState('');
   const [replyText, setReplyText] = useState('');
   const [resolutionText, setResolutionText] = useState('');
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const seqRef = useRef(100);
 
   // New Ticket State
   const [newCategory, setNewCategory] = useState<GrievanceCategory>('TRANSPORT_ROUTE');
@@ -46,20 +46,31 @@ export function GrievanceManager({ role = 'parent' }: Props) {
   const [newSubject, setNewSubject] = useState('');
   const [newDescription, setNewDescription] = useState('');
 
-  const selectedTicket = tickets.find((t) => t.id === selectedTicketId) || tickets[0];
-  const currentTimeIso = new Date().toISOString();
-  const slaInfo = calculateSlaRemainingHours(selectedTicket.slaDeadline, currentTimeIso);
+  const filteredTickets = useMemo(
+    () => filterGrievanceTickets(tickets, 'ALL', statusFilter, ticketSearch),
+    [tickets, statusFilter, ticketSearch]
+  );
+
+  const selectedTicket =
+    filteredTickets.find((t) => t.id === selectedTicketId) ||
+    filteredTickets[0] ||
+    tickets[0];
+  const slaInfo = calculateSlaRemainingHours(
+    selectedTicket.slaDeadline,
+    selectedTicket.createdAt
+  );
 
   const handleCreateTicket = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSubject || !newDescription) return;
 
-    const ticketNo = `GRV-2024-${String(tickets.length + 90).padStart(3, '0')}`;
+    const seq = seqRef.current++;
+    const ticketNo = `GRV-2026-${String(tickets.length + 90).padStart(3, '0')}`;
     const deadlineDate = new Date();
     deadlineDate.setHours(deadlineDate.getHours() + 48); // 48h SLA
 
     const newTicket: GrievanceTicket = {
-      id: `grv-${Date.now()}`,
+      id: `grv-${seq}`,
       ticketNo,
       studentId: 'std-101',
       studentName: 'Aarav Mehta',
@@ -75,7 +86,7 @@ export function GrievanceManager({ role = 'parent' }: Props) {
       assignedOfficer: 'Parent Redressal Cell Desk',
       messages: [
         {
-          id: `msg-${Date.now()}`,
+          id: `msg-${seq}`,
           senderRole: 'PARENT',
           senderName: 'Sanjay Mehta',
           messageText: newDescription,
@@ -89,8 +100,7 @@ export function GrievanceManager({ role = 'parent' }: Props) {
     setNewSubject('');
     setNewDescription('');
     setActiveTab('tickets');
-    setFeedback(`Grievance ${ticketNo} logged. 48-hour statutory resolution timer activated.`);
-    setTimeout(() => setFeedback(null), 5000);
+    toast.success(`Grievance ${ticketNo} logged. 48-hour statutory SLA activated.`);
   };
 
   const handleSendReply = (e: React.FormEvent) => {
@@ -99,9 +109,10 @@ export function GrievanceManager({ role = 'parent' }: Props) {
 
     const now = new Date();
     const timestamp = `${now.toISOString().split('T')[0]} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    const seq = seqRef.current++;
 
     const newMsg = {
-      id: `msg-${Date.now()}`,
+      id: `msg-${seq}`,
       senderRole: (role === 'admin' ? 'SCHOOL_ADMIN' : 'PARENT') as 'SCHOOL_ADMIN' | 'PARENT',
       senderName: role === 'admin' ? 'Redressal Officer' : 'Parent (Sanjay Mehta)',
       messageText: replyText,
@@ -115,16 +126,14 @@ export function GrievanceManager({ role = 'parent' }: Props) {
     );
 
     setReplyText('');
-    setFeedback('Reply posted to ticket audit thread.');
-    setTimeout(() => setFeedback(null), 3000);
+    toast.success('Reply posted to ticket audit thread.');
   };
 
   const handleEscalate = () => {
     if (!selectedTicket) return;
     const escalated = escalateTicketToPrincipal(selectedTicket, 'Parent requested direct Principal review.');
     setTickets((prev) => prev.map((t) => (t.id === escalated.id ? escalated : t)));
-    setFeedback(`Ticket ${selectedTicket.ticketNo} ESCALATED directly to Principal's docket.`);
-    setTimeout(() => setFeedback(null), 5000);
+    toast.success(`Ticket ${selectedTicket.ticketNo} escalated to Principal's docket.`);
   };
 
   const handleResolve = () => {
@@ -132,27 +141,11 @@ export function GrievanceManager({ role = 'parent' }: Props) {
     const resolved = resolveGrievanceTicket(selectedTicket, resolutionText, 'Head of Redressal Cell');
     setTickets((prev) => prev.map((t) => (t.id === resolved.id ? resolved : t)));
     setResolutionText('');
-    setFeedback(`Ticket ${selectedTicket.ticketNo} marked RESOLVED with statutory audit closure.`);
-    setTimeout(() => setFeedback(null), 5000);
+    toast.success(`Ticket ${selectedTicket.ticketNo} marked RESOLVED with audit closure.`);
   };
 
   return (
     <div className="space-y-6">
-      {/* Toast Feedback */}
-      {feedback && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-sm flex items-center justify-between shadow-xs animate-in fade-in duration-200">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-            <span>{feedback}</span>
-          </div>
-          <button
-            onClick={() => setFeedback(null)}
-            className="text-xs text-emerald-600 hover:text-emerald-900 font-semibold"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       {/* Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
@@ -190,8 +183,36 @@ export function GrievanceManager({ role = 'parent' }: Props) {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Ticket List Column */}
           <div className="space-y-3 lg:col-span-1">
-            {tickets.map((t) => {
-              const isSelected = t.id === selectedTicket.id;
+            <div className="space-y-2">
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                <Input
+                  value={ticketSearch}
+                  onChange={(e) => setTicketSearch(e.target.value)}
+                  placeholder="Search ticket no., student, subject..."
+                  className="pl-8 h-8 text-xs"
+                />
+              </div>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as 'ALL' | GrievanceStatus)}
+                className="w-full h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs text-slate-700"
+              >
+                <option value="ALL">All Statuses ({tickets.length})</option>
+                <option value="OPEN">Open</option>
+                <option value="IN_INVESTIGATION">In Investigation</option>
+                <option value="ESCALATED_TO_PRINCIPAL">Escalated to Principal</option>
+                <option value="RESOLVED">Resolved</option>
+              </select>
+            </div>
+
+            {filteredTickets.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl bg-white">
+                No grievance tickets match this filter.
+              </div>
+            ) : (
+              filteredTickets.map((t) => {
+                const isSelected = t.id === selectedTicket.id;
 
               return (
                 <div
@@ -226,7 +247,8 @@ export function GrievanceManager({ role = 'parent' }: Props) {
                   </div>
                 </div>
               );
-            })}
+            })
+            )}
           </div>
 
           {/* Ticket Detail & Thread Column */}

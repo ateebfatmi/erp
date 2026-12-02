@@ -1,31 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  FileText,
   ShieldCheck,
   CheckCircle2,
   AlertTriangle,
   Download,
   Printer,
   Search,
-  Filter,
   Users,
-  CreditCard,
-  Camera,
-  PenTool,
-  Sparkles,
-  School,
-  X,
   IndianRupee,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import {
   LOCCandidate,
-  BoardClass,
   INITIAL_LOC_CANDIDATES,
   validateCandidateLOC,
   calculateLOCSummary,
@@ -40,7 +32,7 @@ export function BoardLOCManager() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [inspectingCandidateId, setInspectingCandidateId] = useState<string | null>(null);
   const [showPrintRoll, setShowPrintRoll] = useState<boolean>(false);
-  const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
+  const exportSeqRef = useRef(1);
 
   // Edit fields for candidate being inspected
   const [editPEN, setEditPEN] = useState<string>('');
@@ -65,7 +57,27 @@ export function BoardLOCManager() {
   });
 
   const inspectedCandidate = candidates.find((c) => c.id === inspectingCandidateId);
-  const inspectedValidation = inspectedCandidate ? validateCandidateLOC(inspectedCandidate) : null;
+
+  const handleSaveIdentityCredentials = (candidateId: string) => {
+    setCandidates((prev) =>
+      prev.map((c) => {
+        if (c.id !== candidateId) return c;
+        const updated = {
+          ...c,
+          udisePEN: editPEN.trim(),
+          aadharNumber: editAadhar.trim(),
+        };
+        const val = validateCandidateLOC(updated);
+        return {
+          ...updated,
+          validationStatus: val.isValid ? 'verified' : 'data_error',
+          validationErrors: val.errors,
+          feeAmount: val.calculatedFee,
+        };
+      })
+    );
+    toast.success('Updated U-DISE+ PEN & Aadhaar credentials and re-validated candidate against CBSE rules.');
+  };
 
   const handleOpenInspect = (cand: LOCCandidate) => {
     setInspectingCandidateId(cand.id);
@@ -162,13 +174,12 @@ export function BoardLOCManager() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `CBSE_LOC_2026_PARIKSHA_SANGAM_${Date.now()}.csv`);
+    link.setAttribute('download', `CBSE_LOC_2026_PARIKSHA_SANGAM_${exportSeqRef.current++}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
 
-    setDownloadSuccess('CBSE Pariksha Sangam formatted CSV exported successfully!');
-    setTimeout(() => setDownloadSuccess(null), 5000);
+    toast.success('CBSE Pariksha Sangam formatted CSV exported successfully.');
   };
 
   return (
@@ -239,13 +250,6 @@ export function BoardLOCManager() {
           </CardContent>
         </Card>
       </div>
-
-      {downloadSuccess && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-          <span>{downloadSuccess}</span>
-        </div>
-      )}
 
       {/* Filter and Action Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-xs">
@@ -502,12 +506,33 @@ export function BoardLOCManager() {
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 font-medium block">UDISE+ PEN:</span>
-                <span className="font-mono font-bold text-slate-900">{inspectedCandidate.udisePEN}</span>
+                <span className="text-slate-400 font-medium block mb-1">UDISE+ PEN (11 Digits):</span>
+                <Input
+                  value={editPEN}
+                  onChange={(e) => setEditPEN(e.target.value)}
+                  className="h-8 font-mono font-bold text-slate-900 bg-white text-xs"
+                  placeholder="21300450013"
+                />
               </div>
               <div>
-                <span className="text-slate-400 font-medium block">Aadhar UID:</span>
-                <span className="font-mono font-bold text-slate-900">{inspectedCandidate.aadharNumber}</span>
+                <span className="text-slate-400 font-medium block mb-1">Aadhar UID (12 Digits):</span>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    value={editAadhar}
+                    onChange={(e) => setEditAadhar(e.target.value)}
+                    className="h-8 font-mono font-bold text-slate-900 bg-white text-xs"
+                    placeholder="12-digit Aadhaar"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleSaveIdentityCredentials(inspectedCandidate.id)}
+                    className="h-8 text-[11px] shrink-0 text-blue-700 border-blue-200 hover:bg-blue-50"
+                  >
+                    Save
+                  </Button>
+                </div>
               </div>
             </div>
 
