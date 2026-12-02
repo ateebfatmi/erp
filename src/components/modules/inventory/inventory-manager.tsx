@@ -9,12 +9,9 @@ import {
   AlertTriangle,
   TrendingDown,
   ShoppingCart,
-  Plus,
   CheckCircle2,
   Calendar,
   Layers,
-  ArrowRight,
-  ShieldCheck,
   Building2,
 } from 'lucide-react';
 import {
@@ -22,7 +19,6 @@ import {
   StockItem,
   calculateDepreciationSchedule,
   analyzeStockHealth,
-  STATUTORY_DEPRECIATION_RATES,
 } from '@/modules/inventory/depreciation';
 
 const INITIAL_ASSETS: SchoolAsset[] = [
@@ -129,7 +125,7 @@ const INITIAL_STOCKS: StockItem[] = [
 
 export function InventoryManager() {
   const [activeTab, setActiveTab] = useState<'ASSETS' | 'CONSUMABLES'>('ASSETS');
-  const [assets, setAssets] = useState<SchoolAsset[]>(INITIAL_ASSETS);
+  const [assets] = useState<SchoolAsset[]>(INITIAL_ASSETS);
   const [stocks, setStocks] = useState<StockItem[]>(INITIAL_STOCKS);
   const [selectedAssetForSchedule, setSelectedAssetForSchedule] = useState<SchoolAsset | null>(null);
   const [raisedPoNotification, setRaisedPoNotification] = useState<string | null>(null);

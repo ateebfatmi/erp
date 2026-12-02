@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -28,25 +28,16 @@ import {
   ClipboardList,
   HeartPulse,
   CheckCircle2,
-  Bed,
   Trophy,
   UtensilsCrossed,
-  Wrench,
   LifeBuoy,
   Layers,
   Award,
   Compass,
-  MapPin,
-  HeartHandshake,
-  Gauge,
   ShoppingBag,
-  Scale,
   Fingerprint,
-  Percent,
   ShieldCheck,
-  Network,
   Languages,
-  Flame,
   Cpu,
   FileSpreadsheet,
   Smartphone,

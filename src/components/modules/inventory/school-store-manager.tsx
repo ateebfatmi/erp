@@ -22,12 +22,10 @@ import {
   QrCode,
   PackageCheck,
   Search,
-  Filter,
   AlertCircle,
   Plus,
   ArrowRight,
   ShieldCheck,
-  ChevronRight,
   UserCheck,
 } from 'lucide-react';
 
@@ -76,8 +74,8 @@ export function SchoolStoreManager({
   });
 
   // Calculate cart totals
-  const cartEntries = Object.entries(cart).filter(([_, data]) => data.quantity > 0);
-  const cartItemCount = cartEntries.reduce((sum, [_, data]) => sum + data.quantity, 0);
+  const cartEntries = Object.entries(cart).filter(([, data]) => data.quantity > 0);
+  const cartItemCount = cartEntries.reduce((sum, [, data]) => sum + data.quantity, 0);
   const cartTotalAmount = cartEntries.reduce((sum, [itemId, data]) => {
     const item = catalog.find((i) => i.id === itemId);
     return sum + (item ? item.price * data.quantity : 0);
@@ -746,6 +744,15 @@ export function SchoolStoreManager({
                   <h3 className="font-bold text-lg text-foreground">
                     Campus Store Distribution Pass
                   </h3>
+                  <span
+                    className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                      isReady
+                        ? 'bg-amber-500/10 text-amber-700 border-amber-500/30'
+                        : 'bg-emerald-500/10 text-emerald-700 border-emerald-500/30'
+                    }`}
+                  >
+                    {isReady ? 'Ready for Store Pickup' : 'Collected & Verified'}
+                  </span>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Official Kit Pickup Authorization &bull; VidyaOS Central Stores
                   </p>
