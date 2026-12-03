@@ -225,7 +225,7 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
       </div>
 
       {/* Main Tab Navigation */}
-      <div className="flex border-b border-slate-200 gap-2">
+      <div className="flex border-b border-slate-200 gap-2 overflow-x-auto whitespace-nowrap scrollbar-none">
         <button
           type="button"
           onClick={() => setActiveTab('schedule')}

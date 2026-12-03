@@ -256,7 +256,7 @@ export function ParentHomeworkTracker({
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         <Button
           variant={filter === 'all' ? 'default' : 'outline'}
           size="sm"

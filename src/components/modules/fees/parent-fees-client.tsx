@@ -85,7 +85,7 @@ export function ParentFeesClient({
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex border-b border-slate-200 gap-2">
+      <div className="flex flex-wrap border-b border-slate-200 gap-2">
         <button
           type="button"
           onClick={() => setActiveTab('payments')}
