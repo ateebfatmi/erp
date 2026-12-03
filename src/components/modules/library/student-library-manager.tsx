@@ -134,8 +134,22 @@ const CATALOG_BOOKS: CatalogBook[] = [
   },
 ];
 
-export function StudentLibraryManager() {
-  const [loans, setLoans] = useState<BookLoan[]>(INITIAL_STUDENT_LOANS);
+interface StudentLibraryManagerProps {
+  studentName?: string;
+  admissionNo?: string;
+}
+
+export function StudentLibraryManager({
+  studentName = 'Aarav Mehta',
+  admissionNo = 'DPGA/2021/1042',
+}: StudentLibraryManagerProps) {
+  const [loans, setLoans] = useState<BookLoan[]>(() =>
+    INITIAL_STUDENT_LOANS.map((loan) => ({
+      ...loan,
+      borrowerName: studentName,
+      borrowerCode: admissionNo,
+    }))
+  );
   const [catalog, setCatalog] = useState<CatalogBook[]>(CATALOG_BOOKS);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedSubject, setSelectedSubject] = useState<string>('ALL');

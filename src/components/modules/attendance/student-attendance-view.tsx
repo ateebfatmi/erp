@@ -49,7 +49,19 @@ const NOVEMBER_DAYS = [
   { day: 25, status: 'P', time: '07:48 AM' },
 ];
 
-export function StudentAttendanceView() {
+interface StudentAttendanceViewProps {
+  studentName?: string;
+  classLabel?: string;
+  admissionNo?: string;
+  latestRollCallStatus?: string;
+}
+
+export function StudentAttendanceView({
+  studentName = 'Aarav Mehta',
+  classLabel = 'Class 10-A',
+  admissionNo = 'DPGA/2021/1042',
+  latestRollCallStatus = 'present',
+}: StudentAttendanceViewProps) {
   const totalWorkingDays = 204;
   const daysPresent = 192;
   const approvedLeaves = 10;
@@ -61,14 +73,18 @@ export function StudentAttendanceView() {
       {/* Top Compliance Banner */}
       <div className="bg-emerald-500 text-white p-6 rounded-xl shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="p-1.5 bg-white/20 rounded-lg">
               <ShieldCheck className="h-5 w-5" />
             </span>
             <h2 className="text-lg font-bold">CBSE Rule 13 Examination Clearance: Granted</h2>
+            <Badge className="bg-white/20 text-white border-white/30 text-[10px] uppercase">
+              Latest Roll Call: {latestRollCallStatus}
+            </Badge>
           </div>
           <p className="text-xs text-emerald-100 max-w-2xl leading-relaxed">
-            Your cumulative attendance of <strong>{attendancePercent}%</strong> comfortably satisfies the statutory CBSE 75% minimum threshold required for Board Examination Roll Number & Admit Card generation.
+            <strong>{studentName}</strong> ({classLabel} &bull; {admissionNo}) maintains cumulative attendance of{' '}
+            <strong>{attendancePercent}%</strong>, satisfying the statutory CBSE 75% minimum threshold required for Board Examination Roll Number &amp; Admit Card generation.
           </p>
         </div>
         <div className="text-right flex-shrink-0">

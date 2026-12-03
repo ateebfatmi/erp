@@ -1,8 +1,19 @@
 import React from 'react';
 import { Calendar } from 'lucide-react';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { StudentAttendanceView } from '@/components/modules/attendance/student-attendance-view';
 
-export default function StudentAttendancePage() {
+export default async function StudentAttendancePage() {
+  const auth = await getVerifiedAuthContext();
+  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const enr = enrollments[0];
+  const studentName = enr?.student?.full_name || 'Aarav Mehta';
+  const classLabel = enr ? `${enr.class_name || 'Class 10'}-${enr.section_name || 'A'}` : 'Class 10-A';
+  const admissionNo = enr?.student?.admission_number || 'DPGA/2021/1042';
+  const todayRecords = await repository.getAttendanceByDate(auth.tenantId, '2026-11-22');
+  const enrAtt = enr ? todayRecords.find((r) => r.enrollment_id === enr.id) : undefined;
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -13,13 +24,19 @@ export default function StudentAttendancePage() {
             My Attendance & Gate Biometric Record
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Personal RFID turnstile punches, CBSE Rule 13 compliance clearance, and monthly attendance heatmap.
+            Personal RFID turnstile punches, CBSE Rule 13 compliance clearance, and monthly attendance heatmap for{' '}
+            <span className="font-semibold text-slate-800">{studentName}</span> ({classLabel}).
           </p>
         </div>
       </div>
 
       {/* Main Interactive Student Attendance Suite */}
-      <StudentAttendanceView />
+      <StudentAttendanceView
+        studentName={studentName}
+        classLabel={classLabel}
+        admissionNo={admissionNo}
+        latestRollCallStatus={enrAtt?.status || 'present'}
+      />
     </div>
   );
 }

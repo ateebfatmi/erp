@@ -26,7 +26,7 @@ export default function StudentCareerPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-lg">
+        <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-lg overflow-x-auto whitespace-nowrap scrollbar-none">
           <button
             onClick={() => setActiveView('guidance')}
             className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 ${

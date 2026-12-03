@@ -1,9 +1,17 @@
 import React from 'react';
 import { Library } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { StudentLibraryManager } from '@/components/modules/library/student-library-manager';
 
-export default function StudentLibraryPage() {
+export default async function StudentLibraryPage() {
+  const auth = await getVerifiedAuthContext();
+  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const enr = enrollments[0];
+  const studentName = enr?.student?.full_name || 'Aarav Mehta';
+  const admissionNo = enr?.student?.admission_number || 'DPGA/2021/1042';
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -14,7 +22,8 @@ export default function StudentLibraryPage() {
             Digital Library & Reading Shelf
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Track your borrowed books, manage 7-day renewals, and browse rack shelf locations across the central school catalog.
+            Track your borrowed books, manage 7-day renewals, and browse rack shelf locations for{' '}
+            <span className="font-semibold text-slate-800">{studentName}</span> ({admissionNo}).
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -25,7 +34,7 @@ export default function StudentLibraryPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <StudentLibraryManager />
+      <StudentLibraryManager studentName={studentName} admissionNo={admissionNo} />
     </div>
   );
 }

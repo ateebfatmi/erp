@@ -28,10 +28,23 @@ import {
 
 interface Props {
   role?: 'teacher' | 'student' | 'admin' | 'parent';
+  studentName?: string;
+  gradeSection?: string;
+  admissionNo?: string;
 }
 
-export function HolisticProgressManager({ role = 'teacher' }: Props) {
-  const [hpc, setHpc] = useState<HolisticProgressCard>(INITIAL_HPC_RECORDS[0]);
+export function HolisticProgressManager({
+  role = 'teacher',
+  studentName,
+  gradeSection,
+  admissionNo,
+}: Props) {
+  const [hpc, setHpc] = useState<HolisticProgressCard>(() => ({
+    ...INITIAL_HPC_RECORDS[0],
+    studentName: studentName || INITIAL_HPC_RECORDS[0].studentName,
+    gradeSection: gradeSection || INITIAL_HPC_RECORDS[0].gradeSection,
+    admissionNumber: admissionNo || INITIAL_HPC_RECORDS[0].admissionNumber,
+  }));
   const [activeTab, setActiveTab] = useState<'card' | 'teacher' | 'student' | 'parent'>('card');
   const [feedback, setFeedback] = useState<string | null>(null);
 
