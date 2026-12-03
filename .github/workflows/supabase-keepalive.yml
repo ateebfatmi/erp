@@ -1,0 +1,56 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Run every 3 days at 03:17 UTC to keep the free-tier Supabase project active
+    - cron: '17 3 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    name: Ping Supabase PostgreSQL
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST & App Health
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          APP_HEALTH_URL: ${{ secrets.APP_HEALTH_URL }}
+        run: |
+          set -euo pipefail
+
+          pinged=false
+
+          if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_KEY:-}" ]; then
+            endpoint="${SUPABASE_URL%/}/rest/v1/tenants?select=id&limit=1"
+            http_code=$(curl -sS -o /dev/null -w "%{http_code}" \
+              -H "apikey: ${SUPABASE_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_KEY}" \
+              -H "Prefer: count=exact" \
+              "${endpoint}")
+
+            echo "Supabase REST keep-alive status: HTTP ${http_code}"
+            if [ "${http_code}" -lt 200 ] || [ "${http_code}" -ge 300 ]; then
+              echo "::error::Supabase keep-alive query failed with HTTP ${http_code}"
+              exit 1
+            fi
+            pinged=true
+          fi
+
+          if [ -n "${APP_HEALTH_URL:-}" ]; then
+            app_code=$(curl -sS -o /dev/null -w "%{http_code}" "${APP_HEALTH_URL}")
+            echo "App /api/health status: HTTP ${app_code}"
+            if [ "${app_code}" -lt 200 ] || [ "${app_code}" -ge 300 ]; then
+              echo "::error::App health check failed with HTTP ${app_code}"
+              exit 1
+            fi
+            pinged=true
+          fi
+
+          if [ "${pinged}" != "true" ]; then
+            echo "::error::Missing keep-alive secrets. Add SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_ANON_KEY), or APP_HEALTH_URL in GitHub Repository Secrets."
+            exit 1
+          fi
