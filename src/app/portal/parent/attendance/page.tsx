@@ -38,6 +38,7 @@ export default async function ParentAttendancePage({
 
       {/* Main Interactive Parent Leave & Attendance Suite */}
       <ParentLeaveManager
+        key={child?.id || 'enr-aarav'}
         studentName={childName}
         gradeSection={classLabel}
         rollNo={String(child?.roll_number || '14')}

@@ -36,6 +36,7 @@ export default async function ParentPtmPage({
       </div>
 
       <PtmScheduler
+        key={child?.id || 'enr-aarav'}
         role="parent"
         studentId={child?.id || 'enr-aarav'}
         studentName={childName}

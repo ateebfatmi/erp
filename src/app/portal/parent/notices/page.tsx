@@ -42,7 +42,11 @@ export default async function ParentNoticesPage({
       </div>
 
       {/* Noticeboard dynamically scoped to ward grade */}
-      <NoticeboardManager role="parent" studentGrade={numericGrade} />
+      <NoticeboardManager
+        key={child?.id || 'enr-aarav'}
+        role="parent"
+        studentGrade={numericGrade}
+      />
     </div>
   );
 }

@@ -45,6 +45,7 @@ export default async function ParentLeavePage({
 
       {/* Main Interactive Suite */}
       <ParentLeaveManager
+        key={child?.id || 'enr-aarav'}
         studentName={childName}
         gradeSection={classLabel}
         rollNo={String(child?.roll_number || '14')}

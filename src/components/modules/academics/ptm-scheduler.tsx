@@ -56,9 +56,12 @@ export function PtmScheduler({
   studentRollNo = '14',
   classLabel = 'Class 10-A',
 }: Props) {
+  const surname = studentName.split(' ').slice(1).join(' ') || 'Mehta';
   const [slots, setSlots] = useState<PtmSlot[]>(BASE_SLOTS);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
-  const [parentName, setParentName] = useState('Sanjay Mehta');
+  const [parentName, setParentName] = useState(
+    studentName === 'Aarav Mehta' ? 'Sanjay Mehta' : `Shri / Smt. ${surname}`
+  );
   const [agenda, setAgenda] = useState('Discussion on Academic Progress & Term Preparation');
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -300,7 +303,7 @@ export function PtmScheduler({
                 Reserve Window: {slots.find((s) => s.slotId === selectedSlotId)?.timeRange}
               </CardTitle>
               <CardDescription className="text-xs text-indigo-700">
-                Consultation with Ms. Priya Sen (Room 204) &bull; Student: Aarav Mehta (Roll 14)
+                Consultation with Ms. Priya Sen ({classLabel}) &bull; Student: {studentName} (Roll {studentRollNo})
               </CardDescription>
             </div>
             <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setSelectedSlotId(null)}>

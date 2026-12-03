@@ -60,8 +60,10 @@ export function AdmitCardManager({
                 onClick={() =>
                   setCard((prev) => ({
                     ...prev,
-                    isFeeCleared: true,
+                    noDuesCleared: true,
+                    isAttendanceQualified: true,
                     attendancePercentage: Math.max(prev.attendancePercentage, 75),
+                    status: 'GENERATED_VERIFIED',
                   }))
                 }
                 className="gap-1.5 border-amber-300 text-amber-800 hover:bg-amber-50 cursor-pointer text-xs font-semibold"
@@ -243,7 +245,7 @@ export function AdmitCardManager({
             {/* Candidate Signature */}
             <div className="space-y-1">
               <div className="h-10 border-b border-slate-400 flex items-end justify-center pb-1">
-                <span className="font-serif italic text-xs text-slate-700">Aarav Mehta</span>
+                <span className="font-serif italic text-xs text-slate-700">{card.candidateName}</span>
               </div>
               <span className="text-[10px] font-bold text-slate-700 uppercase block">
                 Signature of Candidate
@@ -253,7 +255,7 @@ export function AdmitCardManager({
             {/* Parent Signature */}
             <div className="space-y-1">
               <div className="h-10 border-b border-slate-400 flex items-end justify-center pb-1">
-                <span className="font-serif italic text-xs text-slate-700">Rajesh Mehta</span>
+                <span className="font-serif italic text-xs text-slate-700">{card.fatherName}</span>
               </div>
               <span className="text-[10px] font-bold text-slate-700 uppercase block">
                 Signature of Parent / Guardian

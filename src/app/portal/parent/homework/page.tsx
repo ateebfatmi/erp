@@ -33,7 +33,11 @@ export default async function ParentHomeworkPage({
           selectedChildId={child?.id || ''}
         />
       </div>
-      <ParentHomeworkTracker childName={childName} className={classLabel} />
+      <ParentHomeworkTracker
+        key={child?.id || 'enr-aarav'}
+        childName={childName}
+        className={classLabel}
+      />
     </div>
   );
 }

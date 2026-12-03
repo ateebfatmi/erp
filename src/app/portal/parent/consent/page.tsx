@@ -43,7 +43,11 @@ export default async function ParentConsentPage({
       </div>
 
       {/* Main Interactive Suite */}
-      <ParentConsentManager role="parent" studentId={child?.student?.id || 'stu-01'} />
+      <ParentConsentManager
+        key={child?.id || 'enr-aarav'}
+        role="parent"
+        studentId={child?.student?.id || 'stu-01'}
+      />
     </div>
   );
 }

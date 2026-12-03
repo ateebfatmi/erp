@@ -38,6 +38,7 @@ export default async function ParentReportsPage({
 
       {/* Main Interactive Holistic Progress Card */}
       <CbseReportCardView
+        key={child?.id || 'enr-aarav'}
         role="parent"
         enrollmentId={child?.id}
         studentName={childName}

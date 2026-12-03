@@ -316,7 +316,7 @@ export function CbseReportCardView({
           <div className="flex-1 space-y-1">
             <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Class Teacher&apos;s Remarks</p>
             <p className="text-xs text-slate-800 italic">
-              &ldquo;Aarav has shown commendable intellectual discipline throughout the session. His critical reasoning in Mathematics and exemplary performance in laboratory science distinguish his academic profile.&rdquo;
+              &ldquo;{studentName.split(' ')[0]} has shown commendable intellectual discipline throughout the session. Strong analytical reasoning in Mathematics and laboratory science distinguishes this academic profile.&rdquo;
             </p>
             <p className="text-[11px] text-slate-500 font-semibold pt-1">— Ms. Priya Sen (M.Sc., B.Ed.)</p>
           </div>

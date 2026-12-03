@@ -15,6 +15,9 @@ export default async function ParentAdmitCardPage({
   const { child, childrenOptions, childName, compactClassLabel, classLabel } =
     await resolveParentChildContext(auth.tenantId, resolved.childId);
 
+  const surname = childName.split(' ').slice(1).join(' ') || 'Mehta';
+  const isDefaultChild = (child?.id || 'enr-aarav') === 'enr-aarav';
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-5 py-3 rounded-xl border border-slate-200 shadow-xs no-print">
@@ -27,13 +30,17 @@ export default async function ParentAdmitCardPage({
         />
       </div>
       <AdmitCardManager
+        key={child?.id || 'enr-aarav'}
         role="parent"
         cardData={{
           ...INITIAL_ADMIT_CARD,
           candidateName: childName.toUpperCase(),
+          fatherName: isDefaultChild ? 'Rajesh Mehta' : `Shri ${surname}`,
+          motherName: isDefaultChild ? 'Sunita Mehta' : `Smt. ${surname}`,
           gradeClass: compactClassLabel,
           rollNumber: String(child?.roll_number || INITIAL_ADMIT_CARD.rollNumber),
           gender: child?.student?.gender === 'female' ? 'FEMALE' : 'MALE',
+          cwsnConcessions: isDefaultChild ? INITIAL_ADMIT_CARD.cwsnConcessions : undefined,
         }}
       />
     </div>

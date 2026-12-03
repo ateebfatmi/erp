@@ -31,6 +31,7 @@ export default async function ParentSchoolStorePage({
         />
       </div>
       <SchoolStoreManager
+        key={child?.id || 'enr-aarav'}
         viewMode="parent"
         currentStudent={{
           admissionNo: admissionNumber,
