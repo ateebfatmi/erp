@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { UserPlus, Search, Download, CheckCircle2, CreditCard, FileCheck, Award, FileSpreadsheet, X } from 'lucide-react';
+import { UserPlus, Search, Download, CheckCircle2, CreditCard, FileCheck, Award, FileSpreadsheet, X, GraduationCap, Users } from 'lucide-react';
 import { createStudentAction } from '@/modules/students/actions';
 import { formatDate } from '@/lib/utils';
 import { BulkImportModal } from '@/components/modules/students/bulk-import-modal';
@@ -87,6 +87,11 @@ export default async function StudentsPage({
                       <Download className="h-3.5 w-3.5" /> Template
                     </Button>
                   </a>
+                  <a href="/api/reports/export?report=student-roster&format=xlsx" download>
+                    <Button variant="outline" size="sm" className="gap-1.5 text-xs text-emerald-700 border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50 cursor-pointer">
+                      <Download className="h-3.5 w-3.5" /> Roster XLSX
+                    </Button>
+                  </a>
                 </div>
               </div>
             </CardHeader>
@@ -138,10 +143,15 @@ export default async function StudentsPage({
                           <Badge variant="success">Active</Badge>
                         </td>
                         <td className="py-3 px-3 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
                             <a href={`/api/documents/id-card/${enr.id}`} target="_blank" rel="noopener noreferrer">
                               <Button variant="outline" size="sm" className="h-7 px-2 text-[11px] gap-1 text-slate-700 hover:text-blue-600 hover:border-blue-300">
                                 <CreditCard className="h-3 w-3 text-blue-600" /> ID Card
+                              </Button>
+                            </a>
+                            <a href={`/api/documents/report-card/${enr.id}`} target="_blank" rel="noopener noreferrer">
+                              <Button variant="outline" size="sm" className="h-7 px-2 text-[11px] gap-1 text-slate-700 hover:text-indigo-600 hover:border-indigo-300">
+                                <GraduationCap className="h-3 w-3 text-indigo-600" /> Report Card
                               </Button>
                             </a>
                             <a href={`/api/documents/transfer-certificate/${enr.id}`} target="_blank" rel="noopener noreferrer">
@@ -151,9 +161,14 @@ export default async function StudentsPage({
                             </a>
                             <a href={`/api/documents/certificate/${enr.id}`} target="_blank" rel="noopener noreferrer">
                               <Button variant="outline" size="sm" className="h-7 px-2 text-[11px] gap-1 text-slate-700 hover:text-purple-600 hover:border-purple-300">
-                                <Award className="h-3 w-3 text-purple-600" /> Certificate
+                                <Award className="h-3 w-3 text-purple-600" /> Cert
                               </Button>
                             </a>
+                            <Link href={`/portal/parent?childId=${encodeURIComponent(enr.id)}`}>
+                              <Button variant="outline" size="sm" className="h-7 px-2 text-[11px] gap-1 text-slate-700 hover:text-emerald-700 hover:border-emerald-300">
+                                <Users className="h-3 w-3 text-emerald-600" /> Parent View
+                              </Button>
+                            </Link>
                           </div>
                         </td>
                       </tr>

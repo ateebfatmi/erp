@@ -44,6 +44,13 @@ const STANDARD_REPORTS: Array<{
     formats: ['Excel', 'PDF'],
     description: 'Currently loaned volumes, accession register, and overdue book penalty audit.',
   },
+  {
+    id: 'student-roster',
+    title: 'Institutional Student SIS Roster & Register',
+    domain: 'Student Information System',
+    formats: ['Excel', 'PDF'],
+    description: 'Complete enrollment directory with Admission Numbers, Class-Section mapping, DOB, blood group, and campus.',
+  },
 ];
 
 export default async function ReportsPage() {

@@ -12,7 +12,8 @@ export type StandardReportId =
   | 'fee-collection'
   | 'attendance-summary'
   | 'payroll-summary'
-  | 'library-circulation';
+  | 'library-circulation'
+  | 'student-roster';
 
 export type ReportFormat = 'xlsx' | 'pdf';
 
@@ -109,6 +110,27 @@ export function buildReportDataset(
       title: 'Faculty Payroll Summary & Statutory Deductions',
       subtitle: `${source.schoolName} — Monthly EPF, TDS & Net Disbursement Register`,
       headers: ['Emp Code', 'Faculty Name', 'Designation', 'Department', 'Basic (INR)', 'HRA (INR)', 'EPF 12%', 'TDS 5%', 'Net Pay (INR)'],
+      rows,
+    };
+  }
+
+  if (reportId === 'student-roster') {
+    const rows = source.enrollments.map((enr) => [
+      enr.student?.admission_number || enr.id,
+      enr.student?.full_name || 'Student',
+      `${enr.class_name || 'Class'} - ${enr.section_name || 'A'}`,
+      enr.roll_number || '-',
+      (enr.student?.gender || 'N/A').toUpperCase(),
+      enr.student?.dob || 'N/A',
+      enr.student?.blood_group || 'N/A',
+      enr.campus_name || 'Main Campus',
+      enr.status.toUpperCase(),
+    ]);
+    return {
+      id: reportId,
+      title: 'Institutional Student SIS Roster & Enrollment Register',
+      subtitle: `${source.schoolName} — Active Student Directory (${source.enrollments.length} Enrolled)`,
+      headers: ['Admission No', 'Student Name', 'Class & Sec', 'Roll #', 'Gender', 'DOB', 'Blood Group', 'Campus', 'Status'],
       rows,
     };
   }

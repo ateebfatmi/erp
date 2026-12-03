@@ -40,6 +40,11 @@ describe('Standard Institutional Reports Exporter', () => {
     const libReport = buildReportDataset('library-circulation', SAMPLE_SOURCE);
     expect(libReport.headers).toContain('ISBN');
     expect(libReport.rows.length).toBe(MOCK_LIBRARY_BOOKS.length);
+
+    const rosterReport = buildReportDataset('student-roster', SAMPLE_SOURCE);
+    expect(rosterReport.headers).toContain('Admission No');
+    expect(rosterReport.headers).toContain('Blood Group');
+    expect(rosterReport.rows.length).toBe(MOCK_ENROLLMENTS.length);
   });
 
   it('generates valid non-empty Excel (.xlsx) workbook buffer', async () => {

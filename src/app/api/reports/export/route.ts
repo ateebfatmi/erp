@@ -15,6 +15,7 @@ const VALID_REPORTS: readonly StandardReportId[] = [
   'attendance-summary',
   'payroll-summary',
   'library-circulation',
+  'student-roster',
 ];
 
 export async function GET(request: NextRequest) {
