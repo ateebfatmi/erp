@@ -39,7 +39,16 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const lead = APPLICANTS[id] || APPLICANTS['lead-01'];
+  const search = req.nextUrl.searchParams;
+  const preset = APPLICANTS[id];
+  const parsedFee = Number(search.get('totalFee'));
+  const lead: ApplicantRecord = preset || {
+    name: search.get('studentName') || APPLICANTS['lead-01'].name,
+    targetClass: search.get('targetClass') || APPLICANTS['lead-01'].targetClass,
+    parentName: search.get('parentName') || APPLICANTS['lead-01'].parentName,
+    parentAddress: 'Registered Guardian Address, New Delhi',
+    totalFee: Number.isFinite(parsedFee) && parsedFee > 35000 ? parsedFee : APPLICANTS['lead-01'].totalFee,
+  };
 
   const pdfBytes = await generateAdmissionOfferLetterPdf({
     schoolName: MOCK_TENANT.name,

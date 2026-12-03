@@ -299,7 +299,11 @@ export function AdmissionsPipelineBoard() {
                         </Badge>
                       </td>
                       <td className="py-3 px-3">
-                        <a href={`/api/documents/admission-letter/${lead.id}`} target="_blank" rel="noopener noreferrer">
+                        <a
+                          href={`/api/documents/admission-letter/${encodeURIComponent(lead.id)}?studentName=${encodeURIComponent(lead.studentName)}&parentName=${encodeURIComponent(lead.parentName)}&targetClass=${encodeURIComponent(lead.targetClass)}&totalFee=${encodeURIComponent(String(lead.admissionFee))}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
                           <Button variant="outline" size="sm" className="h-7 px-2 text-[11px] gap-1 text-slate-700 hover:text-blue-600 hover:border-blue-300 cursor-pointer">
                             <Download className="h-3 w-3 text-blue-600" /> Offer Letter PDF
                           </Button>
