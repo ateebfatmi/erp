@@ -11,10 +11,8 @@ export default async function ParentTimetablePage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
-    auth.tenantId,
-    resolved.childId
-  );
+  const { child, childrenOptions, childName, classLabel, compactClassLabel } =
+    await resolveParentChildContext(auth.tenantId, resolved.childId);
 
   return (
     <div className="space-y-4">
@@ -27,7 +25,7 @@ export default async function ParentTimetablePage({
           selectedChildId={child?.id || ''}
         />
       </div>
-      <StudentTimetableView />
+      <StudentTimetableView key={child?.id || 'enr-aarav'} classLabel={compactClassLabel} />
     </div>
   );
 }

@@ -1,9 +1,16 @@
 import React from 'react';
 import { Sparkles, Award } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { BaglessDaysManager } from '@/components/modules/academics/bagless-days-manager';
 
-export default function StudentBaglessDaysPage() {
+export default async function StudentBaglessDaysPage() {
+  const auth = await getVerifiedAuthContext();
+  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const enr = enrollments[0];
+  const classBadge = `${enr?.class_name || 'Class 10'}-${enr?.section_name || 'A'}`;
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -20,7 +27,7 @@ export default function StudentBaglessDaysPage() {
         <div className="flex items-center gap-2">
           <Badge className="bg-amber-100 text-amber-800 border-amber-200 flex items-center gap-1">
             <Award className="h-3.5 w-3.5" />
-            Class 6-A Vocational Track
+            {classBadge} Vocational Track
           </Badge>
         </div>
       </div>

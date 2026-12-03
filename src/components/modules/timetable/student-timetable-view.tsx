@@ -98,7 +98,11 @@ const BAG_PACKING_GUIDE: Record<string, string[]> = {
   Saturday: ['Olympiad Practice Book', 'Map Work Workbook', 'Debate Notes & Reference Sheets'],
 };
 
-export function StudentTimetableView() {
+export function StudentTimetableView({
+  classLabel = 'Class 10-A',
+}: {
+  classLabel?: string;
+}) {
   const [selectedDay, setSelectedDay] = useState('Monday');
   const daySlots = SCHEDULE_DATA[selectedDay] || SCHEDULE_DATA.Monday;
   const bagItems = BAG_PACKING_GUIDE[selectedDay] || [];
@@ -110,7 +114,7 @@ export function StudentTimetableView() {
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Calendar className="h-5 w-5 text-indigo-600" />
-            Class 10-A Weekly Routine & Bell Schedule
+            {classLabel} Weekly Routine & Bell Schedule
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Academic Session 2024-25 &bull; Standard 8-period timetable with laboratory rotations.
