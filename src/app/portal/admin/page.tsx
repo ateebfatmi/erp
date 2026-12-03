@@ -192,7 +192,14 @@ export default async function AdminDashboardPage() {
                     {analytics.recentTransactions.map((tx) => (
                       <tr key={tx.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="py-3 px-3 font-mono font-medium text-blue-600">
-                          {tx.receipt_number}
+                          <a
+                            href={`/api/documents/fee-receipt/${tx.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:underline"
+                          >
+                            {tx.receipt_number}
+                          </a>
                         </td>
                         <td className="py-3 px-3 font-semibold text-slate-900">
                           {tx.student_name}

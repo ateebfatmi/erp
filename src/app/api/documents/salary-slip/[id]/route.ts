@@ -4,16 +4,26 @@ import { calculateSalaryBreakdown, amountInWords } from '@/modules/payroll/calcu
 import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
 
+const PAYSLIP_PERIOD_OVERRIDES: Record<string, { monthName: string; basicSalary: number }> = {
+  'pay-2024-10': { monthName: 'October 2024', basicSalary: 54000 },
+  'pay-2024-09': { monthName: 'September 2024', basicSalary: 54000 },
+  'pay-2024-08': { monthName: 'August 2024', basicSalary: 54000 },
+  'pay-2024-07': { monthName: 'July 2024', basicSalary: 52000 },
+};
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const periodOverride = PAYSLIP_PERIOD_OVERRIDES[id];
   const employees = await repository.getEmployees(MOCK_TENANT.id);
   const emp = employees.find((e) => e.id === id || e.employee_code === id) || employees[0];
 
-  const breakdown = calculateSalaryBreakdown(emp?.basic_salary || 65000);
-  const monthName = 'November 2026';
+  const breakdown = calculateSalaryBreakdown(
+    periodOverride?.basicSalary ?? emp?.basic_salary ?? 65000
+  );
+  const monthName = periodOverride?.monthName || 'November 2026';
 
   const pdfBytes = await generateSalarySlipPdf({
     schoolName: MOCK_TENANT.name,

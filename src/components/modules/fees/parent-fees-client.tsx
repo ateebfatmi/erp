@@ -176,34 +176,40 @@ export function ParentFeesClient({
               </CardHeader>
               <CardContent className="p-0">
                 <div className="divide-y divide-slate-100 text-xs">
-                  {childTransactions.map((tx) => (
-                    <div key={tx.id} className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
-                      <div>
-                        <span className="font-mono font-bold text-blue-600 block">
-                          Receipt: {tx.receipt_number}
-                        </span>
-                        <span className="text-slate-500">
-                          Paid on {formatDate(tx.recorded_at)} via {tx.payment_method.toUpperCase()}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
-                        <span className="font-bold text-slate-900 text-sm">
-                          {formatCurrency(tx.total_amount)}
-                        </span>
-                        <TriplicateReceiptTriggerButton
-                          tx={tx}
-                          className={child?.class_name || 'Class 10'}
-                          sectionName={child?.section_name || 'A'}
-                          compact={false}
-                        />
-                        <a href={`/api/documents/fee-receipt/${tx.id}`} target="_blank" rel="noreferrer">
-                          <Button size="sm" variant="outline" className="text-xs gap-1 text-blue-600 cursor-pointer">
-                            <Download className="h-3 w-3" /> PDF Receipt
-                          </Button>
-                        </a>
-                      </div>
+                  {childTransactions.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-slate-500">
+                      No settled fee payment receipts recorded yet for this ward.
                     </div>
-                  ))}
+                  ) : (
+                    childTransactions.map((tx) => (
+                      <div key={tx.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition-colors">
+                        <div>
+                          <span className="font-mono font-bold text-blue-600 block">
+                            Receipt: {tx.receipt_number}
+                          </span>
+                          <span className="text-slate-500">
+                            Paid on {formatDate(tx.recorded_at)} via {tx.payment_method.toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 sm:gap-3 flex-wrap sm:justify-end">
+                          <span className="font-bold text-slate-900 text-sm">
+                            {formatCurrency(tx.total_amount)}
+                          </span>
+                          <TriplicateReceiptTriggerButton
+                            tx={tx}
+                            className={child?.class_name || 'Class 10'}
+                            sectionName={child?.section_name || 'A'}
+                            compact={false}
+                          />
+                          <a href={`/api/documents/fee-receipt/${tx.id}`} target="_blank" rel="noreferrer">
+                            <Button size="sm" variant="outline" className="text-xs gap-1 text-blue-600 cursor-pointer">
+                              <Download className="h-3 w-3" /> PDF Receipt
+                            </Button>
+                          </a>
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -255,9 +261,10 @@ export function ParentFeesClient({
         </div>
       ) : (
         <ParentTaxCertificateManager
+          key={child?.id || 'enr-aarav'}
           studentName={child?.student?.full_name || 'Aarav Mehta'}
           admissionNumber={child?.student?.admission_number || 'ADM-2024-001'}
-          gradeClass="Class 10A"
+          gradeClass={`${child?.class_name || 'Class 10'}${child?.section_name || 'A'}`}
         />
       )}
     </div>
