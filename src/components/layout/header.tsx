@@ -96,6 +96,9 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
   const handleRoleChange = (newRole: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('role', newRole);
+    if (newRole !== 'parent') {
+      params.delete('childId');
+    }
 
     let targetRoute = '/portal/admin';
     if (newRole === 'teacher') targetRoute = '/portal/teacher';
@@ -126,11 +129,11 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
     <>
       <header className="h-16 border-b border-slate-200 bg-white px-4 sm:px-6 flex items-center justify-between gap-3 sm:gap-4 sticky top-0 z-30 shadow-[0_1px_2px_rgba(0,0,0,0.02)] no-print">
         {/* Mobile Hamburger & Command Palette Trigger */}
-        <div className="flex items-center gap-2 flex-1 max-w-md">
+        <div className="flex items-center gap-2 flex-1 min-w-0 max-w-md">
           <button
             type="button"
             onClick={onToggleMobileSidebar}
-            className="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
             aria-label="Toggle navigation menu"
           >
             <Menu className="h-5 w-5" />
@@ -139,7 +142,7 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="flex-1 relative text-left pl-9 pr-10 sm:pr-14 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-400 hover:bg-white hover:border-blue-400 hover:text-slate-600 transition-all shadow-2xs cursor-pointer"
+            className="flex-1 min-w-0 relative text-left pl-9 pr-3 sm:pr-14 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-400 hover:bg-white hover:border-blue-400 hover:text-slate-600 transition-all shadow-2xs cursor-pointer"
           >
             <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <span className="truncate block">Search desks, students, fees, SMS...</span>

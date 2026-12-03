@@ -139,3 +139,16 @@ export function calculateCumulativeCGPA(subjects: ComputedSubjectResult[]): {
     overallResult,
   };
 }
+
+/**
+ * Summarizes an enrollment's persisted ExamMark records into percentage, CBSE grade, and grade point.
+ */
+export function computeEnrollmentMarksSummary(
+  marks: Array<{ marks_obtained: number; max_marks?: number; is_absent?: boolean }>
+): { percentage: number; grade: CbseGrade; gradePoint: number } {
+  const obtained = marks.reduce((sum, m) => sum + (m.is_absent ? 0 : m.marks_obtained), 0);
+  const max = marks.reduce((sum, m) => sum + (m.max_marks || 80), 0);
+  const percentage = max > 0 ? Number(((obtained / max) * 100).toFixed(1)) : 92.5;
+  const { grade, gradePoint } = getCbseGradeAndPoint(percentage);
+  return { percentage, grade, gradePoint };
+}

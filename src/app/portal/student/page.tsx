@@ -16,14 +16,30 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import Link from 'next/link';
+import { computeEnrollmentMarksSummary } from '@/modules/assessment/cbse-grading';
 
 export default async function StudentDashboardPage() {
   const auth = await getVerifiedAuthContext();
-  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const [enrollments, todayAttendance] = await Promise.all([
+    repository.getEnrollments(auth.tenantId),
+    repository.getAttendanceByDate(auth.tenantId, '2026-11-24'),
+  ]);
   const studentEnr = enrollments[0];
   const studentName = studentEnr?.student?.full_name || 'Aarav Mehta';
   const rollNumber = studentEnr?.roll_number || '01';
   const classSection = `${studentEnr?.class_name || 'Class 10'} - Section ${studentEnr?.section_name || 'A'}`;
+  const examMarks = studentEnr
+    ? await repository.getExamMarksByEnrollment(auth.tenantId, studentEnr.id)
+    : [];
+  const { percentage: livePercentage, grade: liveGrade, gradePoint: liveGradePoint } =
+    computeEnrollmentMarksSummary(examMarks);
+  const attRec = todayAttendance.find((a) => a.enrollment_id === studentEnr?.id);
+  const attTodayLabel =
+    attRec?.status === 'absent'
+      ? 'Absent Today'
+      : attRec?.status === 'late'
+      ? 'Late Arrival Today'
+      : 'Present Today';
 
   return (
     <div className="space-y-6">
@@ -53,7 +69,7 @@ export default async function StudentDashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-emerald-600">96.2%</div>
-            <p className="text-[11px] text-slate-500 mt-1">Present Today</p>
+            <p className="text-[11px] text-slate-500 mt-1">{attTodayLabel}</p>
           </CardContent>
         </Card>
 
@@ -72,8 +88,10 @@ export default async function StudentDashboardPage() {
             <CardTitle className="text-xs font-medium text-slate-500">Mid-Term Grade</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">A1 (92.5%)</div>
-            <p className="text-[11px] text-slate-500 mt-1">Grade Point: 9.8</p>
+            <div className="text-2xl font-bold text-blue-600">
+              {liveGrade} ({livePercentage}%)
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">Grade Point: {liveGradePoint.toFixed(1)}</p>
           </CardContent>
         </Card>
 

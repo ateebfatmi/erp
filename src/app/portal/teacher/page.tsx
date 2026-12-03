@@ -16,21 +16,35 @@ import {
   Briefcase,
 } from 'lucide-react';
 import Link from 'next/link';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 
-export default function TeacherDashboardPage() {
+export default async function TeacherDashboardPage() {
+  const auth = await getVerifiedAuthContext();
+  const [employees, enrollments] = await Promise.all([
+    repository.getEmployees(auth.tenantId),
+    repository.getEnrollments(auth.tenantId),
+  ]);
+  const faculty = employees.find((e) => e.id === 'emp-002') || employees[0];
+  const class10ACount = enrollments.filter(
+    (e) => e.class_name === 'Class 10' && e.section_name === 'A'
+  ).length;
+
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">
               Teacher Faculty Desk
             </h1>
-            <Badge variant="default">Mrs. Sunita Deshmukh (PGT Mathematics)</Badge>
+            <Badge variant="default">
+              {faculty?.full_name || 'Mrs. Sunita Deshmukh'} ({faculty?.department_name || 'Mathematics'})
+            </Badge>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Assigned Class Teacher: Class 10 - Section A &bull; Department of Mathematics
+            {faculty?.designation_name || 'PGT Mathematics & Class 10A Teacher'} &bull; {enrollments.length} Active SIS Students ({class10ACount} in 10-A)
           </p>
         </div>
         <div className="flex items-center gap-2">

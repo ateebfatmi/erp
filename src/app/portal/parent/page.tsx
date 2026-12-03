@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { formatCurrency } from '@/lib/utils';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { resolveParentChildContext, withChildId } from '@/lib/portal/parent-context';
+import { computeEnrollmentMarksSummary } from '@/modules/assessment/cbse-grading';
 
 export default async function ParentDashboardPage({
   searchParams,
@@ -21,9 +22,23 @@ export default async function ParentDashboardPage({
     auth.tenantId,
     resolved.childId
   );
-  const feeAllocations = child ? await repository.getFeeAllocations(auth.tenantId, child.id) : [];
+  const [feeAllocations, examMarks, todayAttendance] = await Promise.all([
+    child ? repository.getFeeAllocations(auth.tenantId, child.id) : Promise.resolve([]),
+    child ? repository.getExamMarksByEnrollment(auth.tenantId, child.id) : Promise.resolve([]),
+    repository.getAttendanceByDate(auth.tenantId, '2026-11-24'),
+  ]);
   const unpaidDues = feeAllocations.filter((a) => a.status === 'unpaid' || a.status === 'partially_paid');
   const totalDue = unpaidDues.reduce((acc, a) => acc + (a.due_amount - a.discount_amount - a.paid_amount), 0);
+
+  const wardAttRecord = todayAttendance.find((a) => a.enrollment_id === child?.id);
+  const attStatusLabel =
+    wardAttRecord?.status === 'absent'
+      ? 'Absent'
+      : wardAttRecord?.status === 'late'
+      ? 'Late Arrival'
+      : 'Present';
+
+  const { percentage: livePercentage, grade: liveGrade } = computeEnrollmentMarksSummary(examMarks);
 
   return (
     <div className="space-y-6">
@@ -58,11 +73,21 @@ export default async function ParentDashboardPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-emerald-600 flex items-center gap-2">
-              <CalendarCheck className="h-6 w-6" /> Present
+            <div
+              className={`text-2xl font-bold flex items-center gap-2 ${
+                attStatusLabel === 'Absent'
+                  ? 'text-rose-600'
+                  : attStatusLabel === 'Late Arrival'
+                  ? 'text-amber-600'
+                  : 'text-emerald-600'
+              }`}
+            >
+              <CalendarCheck className="h-6 w-6" /> {attStatusLabel}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              Marked at 08:05 AM &bull; 96.2% Annual Attendance
+              {wardAttRecord?.remarks
+                ? `${wardAttRecord.remarks} • Logged 24 Nov 2026`
+                : 'Marked at 08:05 AM • 96.2% Annual Attendance'}
             </p>
           </CardContent>
         </Card>
@@ -79,7 +104,7 @@ export default async function ParentDashboardPage({
               {formatCurrency(totalDue)}
             </div>
             <p className="text-[11px] text-amber-600 font-medium mt-1">
-              Quarter 4 Tuition Due: 15 Jan 2027
+              {totalDue > 0 ? 'Quarter 4 Tuition Due: 15 Jan 2027' : 'All Term Dues Settled'}
             </p>
           </CardContent>
         </Card>
@@ -93,10 +118,10 @@ export default async function ParentDashboardPage({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-blue-600 flex items-center gap-2">
-              <BookOpen className="h-6 w-6" /> Grade A1 (92.5%)
+              <BookOpen className="h-6 w-6" /> Grade {liveGrade} ({livePercentage}%)
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              Rank #3 in {child?.class_name || 'Class 10'} {child?.section_name || 'A'}
+              {child?.class_name || 'Class 10'} {child?.section_name || 'A'} &bull; Roll #{child?.roll_number || '1'}
             </p>
           </CardContent>
         </Card>

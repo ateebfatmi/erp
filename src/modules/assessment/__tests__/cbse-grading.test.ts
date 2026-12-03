@@ -3,6 +3,7 @@ import {
   getCbseGradeAndPoint,
   computeSubjectScore,
   calculateCumulativeCGPA,
+  computeEnrollmentMarksSummary,
   StudentSubjectScore,
 } from '../cbse-grading';
 
@@ -112,5 +113,24 @@ describe('VidyaOS CBSE 9-Point Grading Engine', () => {
     });
 
     expect(borderline.status).toBe('COMPARTMENT');
+  });
+
+  it('computes live enrollment percentage, CBSE grade and point from persisted marks', () => {
+    const summary = computeEnrollmentMarksSummary([
+      { marks_obtained: 76, max_marks: 80 },
+      { marks_obtained: 75, max_marks: 80 },
+      { marks_obtained: 74, max_marks: 80 },
+    ]);
+    expect(summary.percentage).toBe(93.8);
+    expect(summary.grade).toBe('A1');
+    expect(summary.gradePoint).toBe(10.0);
+
+    const lowerSummary = computeEnrollmentMarksSummary([
+      { marks_obtained: 58, max_marks: 80 },
+      { marks_obtained: 61, max_marks: 80 },
+      { marks_obtained: 64, max_marks: 80 },
+    ]);
+    expect(lowerSummary.percentage).toBe(76.3);
+    expect(lowerSummary.grade).toBe('B1');
   });
 });
