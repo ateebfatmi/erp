@@ -5,6 +5,7 @@ import {
   resolveParentChildContext,
   withChildId,
 } from '@/lib/portal/parent-context';
+import { resolvePortalRoleFromPath } from '@/lib/portal/role';
 
 // 1. Certificate Issuance & Request Logic
 interface CertificateRequestPayload {
@@ -163,6 +164,14 @@ describe('Student & Parent Deep Linkage and Demo Suite', () => {
       const targetedCtx = await resolveParentChildContext(MOCK_TENANT.id, secondChild.id);
       expect(targetedCtx.child?.id).toBe(secondChild.id);
       expect(targetedCtx.childName).toBe(secondChild.student?.full_name);
+    });
+
+    it('resolves sidebar and header portal role directly from active pathname', () => {
+      expect(resolvePortalRoleFromPath('/portal/parent/fees', 'school_admin')).toBe('parent');
+      expect(resolvePortalRoleFromPath('/portal/teacher/marks', 'school_admin')).toBe('teacher');
+      expect(resolvePortalRoleFromPath('/portal/student/store', 'school_admin')).toBe('student');
+      expect(resolvePortalRoleFromPath('/platform/tenants', 'school_admin')).toBe('platform_super_admin');
+      expect(resolvePortalRoleFromPath('/portal/admin/fees', 'school_admin')).toBe('school_admin');
     });
   });
 });

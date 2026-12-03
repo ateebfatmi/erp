@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   Search,
@@ -16,6 +16,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { CommandPalette } from './command-palette';
+import { resolvePortalRoleFromPath } from '@/lib/portal/role';
 
 interface HeaderProps {
   currentRole: string;
@@ -74,10 +75,24 @@ const INITIAL_NOTIFICATIONS: CampusNotification[] = [
 
 export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<CampusNotification[]>(INITIAL_NOTIFICATIONS);
+
+  const effectiveRole = resolvePortalRoleFromPath(pathname, currentRole);
+
+  const displayName =
+    effectiveRole === 'teacher'
+      ? 'Mrs. Sunita Deshmukh'
+      : effectiveRole === 'parent'
+      ? 'Parent Guardian Desk'
+      : effectiveRole === 'student'
+      ? 'Student Workspace'
+      : effectiveRole === 'platform_super_admin'
+      ? 'Platform Super Admin'
+      : userName;
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -168,7 +183,7 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
             <ShieldCheck className="h-3.5 w-3.5 text-blue-600 shrink-0" />
             <span className="font-medium text-[11px] text-blue-700 hidden md:inline">Role:</span>
             <select
-              value={currentRole}
+              value={effectiveRole}
               onChange={(e) => handleRoleChange(e.target.value)}
               className="bg-transparent font-bold text-blue-900 text-xs cursor-pointer focus:outline-none"
             >
@@ -252,14 +267,14 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
           {/* User Identity Profile */}
           <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
             <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-700 text-white flex items-center justify-center font-bold text-xs shadow-xs ring-2 ring-indigo-50">
-              {userName ? userName.slice(0, 2).toUpperCase() : 'AD'}
+              {displayName ? displayName.slice(0, 2).toUpperCase() : 'AD'}
             </div>
             <div className="hidden lg:flex flex-col text-left">
               <span className="text-xs font-bold text-slate-900 leading-tight">
-                {userName}
+                {displayName}
               </span>
               <span className="text-[10px] font-medium text-slate-500 capitalize">
-                {currentRole.replace(/_/g, ' ')}
+                {effectiveRole.replace(/_/g, ' ')}
               </span>
             </div>
           </div>

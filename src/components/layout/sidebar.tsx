@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { resolvePortalRoleFromPath } from '@/lib/portal/role';
 import {
   GraduationCap,
   LayoutDashboard,
@@ -472,7 +473,7 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
         { label: 'Certificates & Bonafide', href: '/portal/student/certificates', icon: Award },
         { label: 'Exam Results', href: '/portal/student/results', icon: BookOpen },
         { label: 'Exam Admit Card', href: '/portal/student/admit-card', icon: FileText },
-        { label: 'Bookstore & Uniform Kits', href: '/portal/parent/store', icon: ShoppingBag },
+        { label: 'Bookstore & Uniform Kits', href: '/portal/student/store', icon: ShoppingBag },
         { label: '360° Holistic Card (HPC)', href: '/portal/student/hpc', icon: Sparkles },
         { label: 'Stream & Career Pathways', href: '/portal/student/career', icon: Compass },
         { label: 'Alumni Mentorship', href: '/portal/student/alumni', icon: GraduationCap },
@@ -499,14 +500,19 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
     }));
   };
 
+  const effectiveRole = useMemo(
+    () => resolvePortalRoleFromPath(pathname, currentRole),
+    [pathname, currentRole]
+  );
+
   // Filtered links for non-admin roles
   const filteredOtherItems = useMemo(() => {
-    const items = otherRoleSections[currentRole] || [];
+    const items = otherRoleSections[effectiveRole] || [];
     if (!searchQuery.trim()) return items;
     return items.filter((item) =>
       item.label.toLowerCase().includes(searchQuery.toLowerCase())
     );
-  }, [currentRole, otherRoleSections, searchQuery]);
+  }, [effectiveRole, otherRoleSections, searchQuery]);
 
   // Filtered sections for admin role
   const filteredAdminSections = useMemo(() => {
@@ -528,7 +534,7 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
       .filter((section) => section.items.length > 0);
   }, [adminSections, searchQuery]);
 
-  const isAdmin = currentRole === 'school_admin' || !currentRole;
+  const isAdmin = effectiveRole === 'school_admin';
 
   return (
     <aside className="w-72 h-full border-r border-slate-200 bg-white flex flex-col shrink-0 select-none shadow-[1px_0_4px_rgba(0,0,0,0.02)] z-20">
@@ -729,15 +735,20 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
           // Role Desks for Teachers, Parents, Students, Platform Admins
           <div className="space-y-0.5">
             <div className="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-              {currentRole.replace(/_/g, ' ')} Desks
+              {effectiveRole.replace(/_/g, ' ')} Desks
             </div>
             {filteredOtherItems.map((item) => {
               const Icon = item.icon;
               const isActive =
                 pathname === item.href ||
-                (item.href !== '/portal/admin' && pathname.startsWith(item.href));
+                (item.href !== '/portal/admin' &&
+                  item.href !== '/portal/teacher' &&
+                  item.href !== '/portal/parent' &&
+                  item.href !== '/portal/student' &&
+                  item.href !== '/platform' &&
+                  pathname.startsWith(item.href));
               const linkHref =
-                currentRole === 'parent' && activeChildId && item.href.startsWith('/portal/parent')
+                effectiveRole === 'parent' && activeChildId && item.href.startsWith('/portal/parent')
                   ? `${item.href}?childId=${encodeURIComponent(activeChildId)}`
                   : item.href;
 
@@ -776,11 +787,11 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
         <div className="flex items-center justify-between gap-3 bg-white p-2 rounded-xl border border-slate-200 shadow-2xs">
           <div className="flex items-center gap-2.5 truncate">
             <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-slate-800 to-slate-950 flex items-center justify-center text-white font-bold text-xs uppercase shrink-0 shadow-xs">
-              {currentRole ? currentRole.charAt(0) : 'A'}
+              {effectiveRole ? effectiveRole.charAt(0) : 'A'}
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-bold text-slate-900 text-xs truncate capitalize leading-tight">
-                {currentRole ? currentRole.replace(/_/g, ' ') : 'Administrator'}
+                {effectiveRole ? effectiveRole.replace(/_/g, ' ') : 'Administrator'}
               </span>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
