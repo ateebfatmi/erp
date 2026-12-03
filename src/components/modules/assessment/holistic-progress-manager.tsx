@@ -43,7 +43,7 @@ export function HolisticProgressManager({
     ...INITIAL_HPC_RECORDS[0],
     studentName: studentName || INITIAL_HPC_RECORDS[0].studentName,
     gradeSection: gradeSection || INITIAL_HPC_RECORDS[0].gradeSection,
-    admissionNumber: admissionNo || INITIAL_HPC_RECORDS[0].admissionNumber,
+    admissionNo: admissionNo || INITIAL_HPC_RECORDS[0].admissionNo,
   }));
   const [activeTab, setActiveTab] = useState<'card' | 'teacher' | 'student' | 'parent'>('card');
   const [feedback, setFeedback] = useState<string | null>(null);
