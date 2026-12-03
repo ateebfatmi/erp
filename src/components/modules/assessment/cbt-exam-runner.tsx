@@ -204,7 +204,7 @@ export function CbtExamRunner() {
                 Question Palette
               </span>
 
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                 {exam.questions.map((q, idx) => {
                   const isAnswered = answers[q.id] !== undefined;
                   const isCurrent = idx === currentQIndex;

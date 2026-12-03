@@ -50,6 +50,7 @@ export default async function TimetablePage() {
         initialSlots={slots}
         teachers={teacherNames}
         subjects={subjects}
+        tenantId={auth.tenantId}
       />
     </div>
   );

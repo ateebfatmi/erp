@@ -28,10 +28,12 @@ export function TimetableBuilder({
   initialSlots,
   teachers,
   subjects,
+  tenantId = 'tenant-dpga-delhi',
 }: {
   initialSlots: TimetableSlot[];
   teachers: string[];
   subjects: string[];
+  tenantId?: string;
 }) {
   const [viewMode, setViewMode] = useState<'day' | 'matrix'>('matrix');
   const [selectedDay, setSelectedDay] = useState<(typeof DAYS)[number]>('monday');
@@ -70,7 +72,7 @@ export function TimetableBuilder({
 
     const newSlot: TimetableSlot = {
       id: `slot-${Date.now()}`,
-      tenant_id: '22222222-2222-2222-2222-222222222222',
+      tenant_id: tenantId,
       academic_session_id: 'session-2025-2026',
       section_id: 'sec-10-a',
       period_number: periodNumber,
