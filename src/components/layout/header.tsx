@@ -219,7 +219,7 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
                   onClick={() => setNotifOpen(false)}
                   aria-hidden="true"
                 />
-                <div className="absolute right-0 top-11 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                <div className="absolute right-0 top-11 w-[min(calc(100vw-2rem),24rem)] bg-white rounded-2xl border border-slate-200 shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                   <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
                     <div>
                       <h4 className="text-xs font-bold text-slate-900">Campus Activity &amp; Alerts</h4>

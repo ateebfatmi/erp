@@ -13,6 +13,8 @@ import {
   Send,
   ShieldAlert,
   Search,
+  Download,
+  Printer,
 } from 'lucide-react';
 import {
   GrievanceTicket,
@@ -150,12 +152,60 @@ export function GrievanceManager({
     toast.success(`Ticket ${selectedTicket.ticketNo} marked RESOLVED with audit closure.`);
   };
 
+  const handleExportCsv = () => {
+    const csvCell = (val: string) => `"${val.replace(/"/g, '""')}"`;
+    const headers = [
+      'Ticket No',
+      'Student',
+      'Parent',
+      'Category',
+      'Priority',
+      'Status',
+      'Assigned Officer',
+      'Created At',
+      'SLA Deadline',
+      'Subject',
+    ];
+    const rows = filteredTickets.map((t) =>
+      [
+        t.ticketNo,
+        t.studentName,
+        t.parentName,
+        t.category,
+        t.priority,
+        t.status,
+        t.assignedOfficer,
+        t.createdAt,
+        t.slaDeadline,
+        t.subject,
+      ]
+        .map(csvCell)
+        .join(',')
+    );
+    const blob = new Blob([[headers.join(','), ...rows].join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `grievance-sla-register-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${filteredTickets.length} grievance ticket(s) to CSV.`);
+  };
+
+  const handlePrintTicket = () => {
+    if (!selectedTicket) return;
+    toast.info(`Preparing SLA dossier print view for ${selectedTicket.ticketNo}...`);
+    window.print();
+  };
+
   return (
     <div className="space-y-6">
 
       {/* Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button
             variant={activeTab === 'tickets' ? 'default' : 'outline'}
             size="sm"
@@ -179,9 +229,31 @@ export function GrievanceManager({
           )}
         </div>
 
-        <Badge variant="outline" className="text-xs">
-          CBSE Mandatory 48-Hour SLA Protocol
-        </Badge>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            className="text-xs h-8 flex items-center gap-1.5"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export CSV
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handlePrintTicket}
+            className="text-xs h-8 flex items-center gap-1.5"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            Print Dossier
+          </Button>
+          <Badge variant="outline" className="text-xs">
+            CBSE Mandatory 48-Hour SLA Protocol
+          </Badge>
+        </div>
       </div>
 
       {/* TAB 1: TICKETS LIST & CONVERSATION PANE */}
@@ -333,7 +405,7 @@ export function GrievanceManager({
                 {/* Reply Composer */}
                 {selectedTicket.status !== 'RESOLVED' && (
                   <form onSubmit={handleSendReply} className="space-y-2 pt-2 border-t border-slate-100">
-                    <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
                       <Input
                         placeholder="Type response or inquiry update..."
                         value={replyText}
@@ -350,7 +422,7 @@ export function GrievanceManager({
                 {/* Admin Actions */}
                 {role === 'admin' && selectedTicket.status !== 'RESOLVED' && (
                   <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-3 pt-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-slate-800">Administrative Redressal Actions</span>
                       <Button
                         variant="outline"
@@ -363,7 +435,7 @@ export function GrievanceManager({
                       </Button>
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
                       <Input
                         placeholder="Official resolution summary for parent..."
                         value={resolutionText}
