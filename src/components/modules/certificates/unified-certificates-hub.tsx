@@ -443,7 +443,7 @@ export function UnifiedCertificatesHub({ initialTab = 'issued' }: UnifiedCertifi
       {/* Modal: Issue Certificate */}
       {isIssueModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200 animate-in fade-in zoom-in-95">
+          <Card className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white shadow-xl border-slate-200 animate-in fade-in zoom-in-95">
             <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between">
               <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Award className="h-4 w-4 text-indigo-600" />
@@ -536,7 +536,7 @@ export function UnifiedCertificatesHub({ initialTab = 'issued' }: UnifiedCertifi
       {/* Modal: Print / Preview Certificate */}
       {previewCert && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <Card className="w-full max-w-lg bg-white shadow-2xl border-slate-300">
+          <Card className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white shadow-2xl border-slate-300">
             <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between bg-slate-50/50">
               <CardTitle className="text-xs font-bold text-slate-900 flex items-center gap-2">
                 <Printer className="h-4 w-4 text-indigo-600" />

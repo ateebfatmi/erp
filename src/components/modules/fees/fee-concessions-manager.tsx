@@ -451,7 +451,7 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
       {/* Sanction Slip Modal */}
       {selectedAppForSlip && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-2xl max-w-lg w-full p-6 shadow-2xl relative text-foreground">
+          <div className="bg-card border border-border rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative text-foreground">
             <div className="text-center pb-4 border-b border-border space-y-1">
               <div className="w-12 h-12 bg-emerald-500/10 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-2 border border-emerald-500/30">
                 <Percent className="w-6 h-6" />
@@ -547,7 +547,7 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
       {/* Grant Concession Modal */}
       {isApplyModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-2xl max-w-lg w-full p-6 shadow-2xl relative text-foreground">
+          <div className="bg-card border border-border rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative text-foreground">
             <h3 className="font-bold text-base text-foreground mb-1">
               Grant Institutional Fee Concession / Scholarship
             </h3>
@@ -667,7 +667,7 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
       {/* Reject Concession Modal */}
       {rejectTarget && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl relative text-foreground">
+          <div className="bg-card border border-border rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative text-foreground">
             <h3 className="font-bold text-base text-foreground mb-1">
               Reject Fee Concession Request
             </h3>

@@ -436,7 +436,7 @@ export function NoDuesManager() {
 
       {isNewModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
             <h2 className="text-sm font-bold text-slate-900 mb-1">Initiate Student No-Dues Clearance</h2>
             <p className="text-xs text-slate-500 mb-4">
               Creates mandatory Library, Fee Accounts, Labs, and Sports sign-off checks before TC issuance.
