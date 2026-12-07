@@ -108,13 +108,17 @@ const INITIAL_WARD_HOMEWORK: WardHomework[] = [
 interface ParentHomeworkTrackerProps {
   childName?: string;
   className?: string;
+  initialAssignments?: WardHomework[];
 }
 
 export function ParentHomeworkTracker({
   childName = 'Aarav Mehta',
   className = 'Class 10 - Section A',
+  initialAssignments,
 }: ParentHomeworkTrackerProps) {
-  const [homeworkList, setHomeworkList] = useState<WardHomework[]>(INITIAL_WARD_HOMEWORK);
+  const [homeworkList, setHomeworkList] = useState<WardHomework[]>(
+    () => (initialAssignments && initialAssignments.length > 0 ? initialAssignments : INITIAL_WARD_HOMEWORK)
+  );
   const [filter, setFilter] = useState<'all' | 'pending' | 'submitted' | 'evaluated'>('all');
   const [signedToday, setSignedToday] = useState(false);
   const [signTimestamp, setSignTimestamp] = useState<string | null>(null);

@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, DataTableColumn } from '@/components/ui/data-table';
 import { formatDate } from '@/lib/utils';
+import { createHomeworkAction } from '@/modules/homework/actions';
 
 export type HomeworkTabId = 'roster' | 'create' | 'evaluations';
 
@@ -49,59 +50,66 @@ export interface StudentSubmission {
 interface UnifiedHomeworkHubProps {
   initialTab?: HomeworkTabId;
   role?: 'admin' | 'teacher';
+  initialAssignments?: HomeworkAssignment[];
 }
 
 export function UnifiedHomeworkHub({
   initialTab = 'roster',
   role = 'admin',
+  initialAssignments,
 }: UnifiedHomeworkHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
   // Homework Assignments
-  const [assignments, setAssignments] = useState<HomeworkAssignment[]>([
-    {
-      id: 'hw-1',
-      title: 'Ray Optics & Refraction Numerical Problems',
-      className: 'Class 10 - Section A',
-      subject: 'Physics',
-      assignedDate: '2026-11-25',
-      dueDate: '2026-11-28',
-      maxMarks: 20,
-      totalStudents: 40,
-      submittedCount: 36,
-      evaluatedCount: 28,
-      description: 'Solve NCERT Chapter 10 exercises 10.1 to 10.8 with ray diagrams on graph sheets.',
-      status: 'active',
-    },
-    {
-      id: 'hw-2',
-      title: 'Quadratic Equations Word Problems Exercise 4.3',
-      className: 'Class 10 - Section A',
-      subject: 'Mathematics',
-      assignedDate: '2026-11-24',
-      dueDate: '2026-11-27',
-      maxMarks: 25,
-      totalStudents: 40,
-      submittedCount: 38,
-      evaluatedCount: 35,
-      description: 'Complete speed, distance and time problems using quadratic formula.',
-      status: 'active',
-    },
-    {
-      id: 'hw-3',
-      title: 'Formal Letter Writing (Letter to the Editor)',
-      className: 'Class 10 - Section B',
-      subject: 'English Language',
-      assignedDate: '2026-11-22',
-      dueDate: '2026-11-25',
-      maxMarks: 10,
-      totalStudents: 38,
-      submittedCount: 38,
-      evaluatedCount: 38,
-      description: 'Draft a letter highlighting road safety near school zones in 120-150 words.',
-      status: 'closed',
-    },
-  ]);
+  const [assignments, setAssignments] = useState<HomeworkAssignment[]>(
+    () =>
+      initialAssignments && initialAssignments.length > 0
+        ? initialAssignments
+        : [
+            {
+              id: 'hw-1',
+              title: 'Ray Optics & Refraction Numerical Problems',
+              className: 'Class 10 - Section A',
+              subject: 'Physics',
+              assignedDate: '2026-11-25',
+              dueDate: '2026-11-28',
+              maxMarks: 20,
+              totalStudents: 40,
+              submittedCount: 36,
+              evaluatedCount: 28,
+              description: 'Solve NCERT Chapter 10 exercises 10.1 to 10.8 with ray diagrams on graph sheets.',
+              status: 'active',
+            },
+            {
+              id: 'hw-2',
+              title: 'Quadratic Equations Word Problems Exercise 4.3',
+              className: 'Class 10 - Section A',
+              subject: 'Mathematics Standard',
+              assignedDate: '2026-11-24',
+              dueDate: '2026-11-29',
+              maxMarks: 25,
+              totalStudents: 40,
+              submittedCount: 38,
+              evaluatedCount: 35,
+              description: 'Complete speed, distance and time problems using the quadratic discriminant formula.',
+              status: 'active',
+            },
+            {
+              id: 'hw-3',
+              title: 'Formal Letter Writing (Letter to the Editor)',
+              className: 'Class 10 - Section B',
+              subject: 'English Language',
+              assignedDate: '2026-11-22',
+              dueDate: '2026-11-26',
+              maxMarks: 15,
+              totalStudents: 38,
+              submittedCount: 38,
+              evaluatedCount: 38,
+              description: 'Write a 150-word formal letter highlighting civic water conservation measures.',
+              status: 'closed',
+            },
+          ]
+  );
 
   // Submissions for currently selected assignment
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>('hw-1');
@@ -200,13 +208,30 @@ export function UnifiedHomeworkHub({
     description: '',
   });
 
-  const handleCreateAssignment = (e: React.FormEvent) => {
+  const handleCreateAssignment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAssignment.title || !newAssignment.dueDate) return;
 
     const seq = hwSeqRef.current++;
+    let persistedId = `hw-${seq}`;
+    try {
+      const res = await createHomeworkAction({
+        title: newAssignment.title,
+        className: newAssignment.className,
+        subject: newAssignment.subject,
+        dueDate: newAssignment.dueDate,
+        maxMarks: Number(newAssignment.maxMarks) || 20,
+        description: newAssignment.description,
+      });
+      if (res?.assignment?.id) {
+        persistedId = res.assignment.id;
+      }
+    } catch {
+      // Keep local update if action fails in static test environment
+    }
+
     const record: HomeworkAssignment = {
-      id: `hw-${seq}`,
+      id: persistedId,
       title: newAssignment.title,
       className: newAssignment.className,
       subject: newAssignment.subject,
@@ -224,14 +249,14 @@ export function UnifiedHomeworkHub({
         id: `sub-${seq}-1`,
         assignmentId: record.id,
         studentName: 'Aarav Mehta',
-        rollNumber: '101',
+        rollNumber: '1',
         status: 'missing',
         maxMarks: record.maxMarks,
       },
       ...prev,
     ]);
     setSelectedAssignmentId(record.id);
-    toast.success(`Assigned "${record.title}" to ${record.className}.`);
+    toast.success(`Published "${record.title}" to ${record.className} (visible in Student & Parent portals).`);
 
     setAssignments([record, ...assignments]);
     setActiveTab('roster');

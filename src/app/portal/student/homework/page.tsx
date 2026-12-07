@@ -8,9 +8,36 @@ import { StudentAssignmentManager } from '@/components/modules/academics/student
 
 export default async function StudentHomeworkPage() {
   const auth = await getVerifiedAuthContext();
-  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const [enrollments, hwRecords] = await Promise.all([
+    repository.getEnrollments(auth.tenantId),
+    repository.getHomeworkAssignments(auth.tenantId),
+  ]);
   const enr = enrollments[0];
+  const enrollmentId = enr?.id || 'enr-aarav';
   const classBadge = enr ? `${enr.class_name || 'Class 10'}-${enr.section_name || 'A'}` : 'Class 10-A';
+
+  const mappedAssignments = hwRecords.map((r) => {
+    const sub = r.submissions_by_enrollment[enrollmentId];
+    return {
+      id: r.id,
+      subject: r.subject,
+      code: r.subject_code,
+      title: r.title,
+      teacherName: r.teacher_name,
+      dueDate: r.due_date,
+      maxMarks: r.max_marks,
+      instructions: r.description,
+      status: (sub?.status === 'evaluated'
+        ? 'EVALUATED'
+        : sub?.status === 'submitted'
+        ? 'SUBMITTED'
+        : 'PENDING') as 'PENDING' | 'SUBMITTED' | 'EVALUATED',
+      submissionDate: sub?.submitted_at,
+      marksAwarded: sub?.marks_obtained,
+      teacherFeedback: sub?.feedback,
+      submissionNotes: sub?.notes,
+    };
+  });
 
   return (
     <div className="space-y-6">
@@ -25,7 +52,7 @@ export default async function StudentHomeworkPage() {
             Submit coursework solutions, access teacher instructions and evaluated feedback, and practice timed Computer-Based Tests (CBT).
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Badge className="bg-blue-100 text-blue-800 border-blue-200">
             {classBadge} &bull; {enr?.student?.full_name || 'Student Portal'}
           </Badge>
@@ -41,7 +68,10 @@ export default async function StudentHomeworkPage() {
           <FileText className="h-4 w-4 text-blue-600" />
           Active Subject Assignments & Lab Coursework
         </h2>
-        <StudentAssignmentManager />
+        <StudentAssignmentManager
+          enrollmentId={enrollmentId}
+          initialAssignments={mappedAssignments}
+        />
       </div>
 
       {/* Online CBT Test Section */}

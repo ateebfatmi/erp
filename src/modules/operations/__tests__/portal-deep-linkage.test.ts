@@ -220,5 +220,36 @@ describe('Student & Parent Deep Linkage and Demo Suite', () => {
       const dayRecords = await repository.getAttendanceByDate(MOCK_TENANT.id, '2026-12-07');
       expect(dayRecords.find((r) => r.enrollment_id === 'enr-rohan')?.status).toBe('present');
     });
+
+    it('persists created homework assignments and student submissions across portals', async () => {
+      const created = await repository.createHomeworkAssignment(MOCK_TENANT.id, {
+        title: 'Quadratic Equations Practice Set',
+        className: 'Class 10-A',
+        subject: 'Mathematics',
+        dueDate: '2026-12-12',
+        maxMarks: 25,
+        description: 'Solve Exercise 4.2 problems 1 to 10 in notebook.',
+        teacherName: 'Priya Nair',
+      });
+
+      expect(created.title).toBe('Quadratic Equations Practice Set');
+      expect(created.submitted_count).toBe(0);
+      expect(created.submissions_by_enrollment).toEqual({});
+
+      const submitted = await repository.submitStudentHomework(MOCK_TENANT.id, {
+        homeworkId: created.id,
+        enrollmentId: 'enr-rohan',
+        notes: 'Uploaded worked solutions PDF',
+      });
+
+      expect(submitted?.submitted_count).toBe(1);
+      expect(submitted?.submissions_by_enrollment['enr-rohan']?.status).toBe('submitted');
+      expect(submitted?.submissions_by_enrollment['enr-rohan']?.notes).toBe('Uploaded worked solutions PDF');
+
+      const allHomework = await repository.getHomeworkAssignments(MOCK_TENANT.id);
+      const reloaded = allHomework.find((item) => item.id === created.id);
+      expect(reloaded?.submissions_by_enrollment['enr-rohan']?.status).toBe('submitted');
+      expect(reloaded?.teacher_name).toBe('Priya Nair');
+    });
   });
 });

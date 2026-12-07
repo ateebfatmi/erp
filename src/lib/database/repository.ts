@@ -36,6 +36,34 @@ import {
 } from './types';
 import { createAdminSupabase } from './supabase';
 
+export interface PortalHomeworkRecord {
+  id: string;
+  tenant_id: string;
+  title: string;
+  class_name: string;
+  subject: string;
+  subject_code: string;
+  teacher_name: string;
+  assigned_date: string;
+  due_date: string;
+  max_marks: number;
+  description: string;
+  status: 'active' | 'closed';
+  total_students: number;
+  submitted_count: number;
+  evaluated_count: number;
+  submissions_by_enrollment: Record<
+    string,
+    {
+      status: 'pending' | 'submitted' | 'evaluated';
+      submitted_at?: string;
+      notes?: string;
+      marks_obtained?: number;
+      feedback?: string;
+    }
+  >;
+}
+
 // Operational repository with live Supabase client & intelligent fallback
 class ErpRepository {
   private tenants: Tenant[] = [MOCK_TENANT];
@@ -54,6 +82,75 @@ class ErpRepository {
   private timetableSlots: TimetableSlot[] = [...MOCK_TIMETABLE_SLOTS];
   private transportRoutes: TransportRoute[] = [...MOCK_TRANSPORT_ROUTES];
   private libraryBooks: LibraryBook[] = [...MOCK_LIBRARY_BOOKS];
+  private homeworkAssignments: PortalHomeworkRecord[] = [
+    {
+      id: 'hw-1',
+      tenant_id: 'tenant-dpga-delhi',
+      title: 'Ray Optics & Refraction Numerical Problems',
+      class_name: 'Class 10 - Section A',
+      subject: 'Physics',
+      subject_code: '086',
+      teacher_name: 'Dr. Rajeshwar Sharma',
+      assigned_date: '2026-11-25',
+      due_date: '2026-11-28',
+      max_marks: 20,
+      description: 'Solve NCERT Chapter 10 exercises 10.1 to 10.8 with ray diagrams on graph sheets.',
+      status: 'active',
+      total_students: 40,
+      submitted_count: 36,
+      evaluated_count: 28,
+      submissions_by_enrollment: {
+        'enr-aarav': {
+          status: 'submitted',
+          submitted_at: '2026-11-25 18:40',
+          notes: 'Uploaded 4-page scanned PDF with compass-drawn diagrams.',
+        },
+      },
+    },
+    {
+      id: 'hw-2',
+      tenant_id: 'tenant-dpga-delhi',
+      title: 'Quadratic Equations Word Problems Exercise 4.3',
+      class_name: 'Class 10 - Section A',
+      subject: 'Mathematics Standard',
+      subject_code: '041',
+      teacher_name: 'Mrs. Sunita Deshmukh (PGT Math)',
+      assigned_date: '2026-11-24',
+      due_date: '2026-11-29',
+      max_marks: 25,
+      description: 'Complete speed, distance and time problems using the quadratic discriminant formula.',
+      status: 'active',
+      total_students: 40,
+      submitted_count: 38,
+      evaluated_count: 35,
+      submissions_by_enrollment: {},
+    },
+    {
+      id: 'hw-3',
+      tenant_id: 'tenant-dpga-delhi',
+      title: 'Formal Letter Writing (Letter to the Editor)',
+      class_name: 'Class 10 - Section B',
+      subject: 'English Language',
+      subject_code: '184',
+      teacher_name: 'Ms. Priya Menon',
+      assigned_date: '2026-11-22',
+      due_date: '2026-11-26',
+      max_marks: 15,
+      description: 'Write a 150-word formal letter highlighting civic water conservation measures.',
+      status: 'closed',
+      total_students: 38,
+      submitted_count: 38,
+      evaluated_count: 38,
+      submissions_by_enrollment: {
+        'enr-diya': {
+          status: 'evaluated',
+          submitted_at: '2026-11-24 19:15',
+          marks_obtained: 14,
+          feedback: 'Outstanding vocabulary, clean layout, and persuasive arguments.',
+        },
+      },
+    },
+  ];
 
   private getSupabase() {
     try {
@@ -591,6 +688,71 @@ class ErpRepository {
     if (!book) return null;
     book.available_copies = Math.max(0, Math.min(book.total_copies, book.available_copies + delta));
     return book;
+  }
+
+  // 9b. Homework & Assignments
+  async getHomeworkAssignments(tenantId: string): Promise<PortalHomeworkRecord[]> {
+    return this.homeworkAssignments.filter((h) => h.tenant_id === tenantId);
+  }
+
+  async createHomeworkAssignment(
+    tenantId: string,
+    payload: {
+      title: string;
+      className: string;
+      subject: string;
+      dueDate: string;
+      maxMarks: number;
+      description: string;
+      teacherName?: string;
+    }
+  ): Promise<PortalHomeworkRecord> {
+    const codePrefix = payload.subject.slice(0, 3).toUpperCase();
+    const created: PortalHomeworkRecord = {
+      id: `hw-${Date.now()}`,
+      tenant_id: tenantId,
+      title: payload.title,
+      class_name: payload.className,
+      subject: payload.subject,
+      subject_code: codePrefix,
+      teacher_name: payload.teacherName || 'Mrs. Sunita Deshmukh (PGT Math)',
+      assigned_date: new Date().toISOString().slice(0, 10),
+      due_date: payload.dueDate,
+      max_marks: payload.maxMarks || 20,
+      description: payload.description || 'Complete textbook practice problems cleanly.',
+      status: 'active',
+      total_students: 40,
+      submitted_count: 0,
+      evaluated_count: 0,
+      submissions_by_enrollment: {},
+    };
+    this.homeworkAssignments.unshift(created);
+    return created;
+  }
+
+  async submitStudentHomework(
+    tenantId: string,
+    payload: {
+      homeworkId: string;
+      enrollmentId: string;
+      notes?: string;
+    }
+  ): Promise<PortalHomeworkRecord | null> {
+    const hw = this.homeworkAssignments.find(
+      (h) => h.tenant_id === tenantId && h.id === payload.homeworkId
+    );
+    if (!hw) return null;
+
+    const alreadySubmitted = hw.submissions_by_enrollment[payload.enrollmentId]?.status;
+    hw.submissions_by_enrollment[payload.enrollmentId] = {
+      status: 'submitted',
+      submitted_at: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      notes: payload.notes || 'Work submitted via Student Portal',
+    };
+    if (!alreadySubmitted || alreadySubmitted === 'pending') {
+      hw.submitted_count = Math.min(hw.total_students, hw.submitted_count + 1);
+    }
+    return hw;
   }
 
   // 10. Dashboard Analytics

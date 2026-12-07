@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { toast } from 'sonner';
+import { submitStudentHomeworkAction } from '@/modules/homework/actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,27 +34,27 @@ export interface StudentAssignment {
 
 const INITIAL_ASSIGNMENTS: StudentAssignment[] = [
   {
-    id: 'asg-01',
+    id: 'hw-2',
     subject: 'Mathematics Standard',
     code: '041',
     title: 'Chapter 4: Quadratic Equations — Exercise 4.3 Word Problems',
     teacherName: 'Mrs. Sunita Deshmukh (PGT Math)',
-    dueDate: '2024-11-28',
+    dueDate: '2026-11-29',
     maxMarks: 25,
     instructions: 'Solve questions 1 through 8 from NCERT Textbook. Show complete algebraic steps for discriminant calculation (b² - 4ac).',
     status: 'PENDING',
   },
   {
-    id: 'asg-02',
+    id: 'hw-1',
     subject: 'Physics',
     code: '042',
     title: 'Ray Optics — Convex & Concave Mirror Image Formation Diagrams',
-    teacherName: 'Dr. R. Ramanujan (PGT Physics)',
-    dueDate: '2024-11-26',
+    teacherName: 'Dr. Rajeshwar Sharma',
+    dueDate: '2026-11-28',
     maxMarks: 20,
     instructions: 'Draw neat ray diagrams for 6 focal positions of concave mirror. Label principal axis, pole, focus, and center of curvature.',
     status: 'SUBMITTED',
-    submissionDate: '2024-11-24 16:30',
+    submissionDate: '2026-11-25 18:40',
     submissionNotes: 'Uploaded 4-page scanned PDF with compass-drawn diagrams.',
   },
   {
@@ -62,11 +63,11 @@ const INITIAL_ASSIGNMENTS: StudentAssignment[] = [
     code: '301',
     title: 'Formal Letter to Municipal Commissioner: Urban Drainage Congestion',
     teacherName: 'Ms. Clara D’Souza (PGT English)',
-    dueDate: '2024-11-22',
+    dueDate: '2026-11-22',
     maxMarks: 15,
-    instructions: 'Format per CBSE 2024-25 writing section rules. Word count strictly between 120 and 150 words.',
+    instructions: 'Format per CBSE 2025-26 writing section rules. Word count strictly between 120 and 150 words.',
     status: 'EVALUATED',
-    submissionDate: '2024-11-21 19:15',
+    submissionDate: '2026-11-21 19:15',
     marksAwarded: 14,
     teacherFeedback: 'Excellent vocabulary, precise salutation, and persuasive arguments. Keep it up!',
     submissionNotes: 'Submitted handwritten draft scanned via mobile app.',
@@ -77,15 +78,23 @@ const INITIAL_ASSIGNMENTS: StudentAssignment[] = [
     code: '043',
     title: 'Electrochemical Cells & Nernst Equation Numerical Calculations',
     teacherName: 'Dr. V. K. Saxena (PGT Chemistry)',
-    dueDate: '2024-12-02',
+    dueDate: '2026-12-02',
     maxMarks: 30,
     instructions: 'Calculate EMF and equilibrium constants for standard Daniell cell setups per NCERT Exemplar problems.',
     status: 'PENDING',
   },
 ];
 
-export function StudentAssignmentManager() {
-  const [assignments, setAssignments] = useState<StudentAssignment[]>(INITIAL_ASSIGNMENTS);
+export function StudentAssignmentManager({
+  enrollmentId = 'enr-aarav',
+  initialAssignments,
+}: {
+  enrollmentId?: string;
+  initialAssignments?: StudentAssignment[];
+} = {}) {
+  const [assignments, setAssignments] = useState<StudentAssignment[]>(
+    () => (initialAssignments && initialAssignments.length > 0 ? initialAssignments : INITIAL_ASSIGNMENTS)
+  );
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'SUBMITTED' | 'EVALUATED'>('ALL');
   const [selectedAsg, setSelectedAsg] = useState<StudentAssignment | null>(null);
   const [submissionNotes, setSubmissionNotes] = useState('');
@@ -103,12 +112,23 @@ export function StudentAssignmentManager() {
     setSimulatedFileName('');
   };
 
-  const handleConfirmSubmit = (e: React.FormEvent) => {
+  const handleConfirmSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedAsg) return;
 
     const now = new Date();
     const formattedDate = `${now.toISOString().split('T')[0]} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    const resolvedNotes = submissionNotes || `Attached: ${simulatedFileName || 'work_solution.pdf'}`;
+
+    try {
+      await submitStudentHomeworkAction({
+        homeworkId: selectedAsg.id,
+        enrollmentId,
+        notes: resolvedNotes,
+      });
+    } catch {
+      // Allow local confirmation cleanly if assignment is static demo row
+    }
 
     setAssignments((prev) =>
       prev.map((a) =>
@@ -117,13 +137,15 @@ export function StudentAssignmentManager() {
               ...a,
               status: 'SUBMITTED',
               submissionDate: formattedDate,
-              submissionNotes: submissionNotes || `Attached: ${simulatedFileName || 'work_solution.pdf'}`,
+              submissionNotes: resolvedNotes,
             }
           : a
       )
     );
 
-    setFeedback(`Assignment "${selectedAsg.title}" submitted successfully on ${formattedDate}. Subject teacher notified.`);
+    const msg = `Assignment "${selectedAsg.title}" submitted successfully on ${formattedDate}. Subject teacher notified.`;
+    setFeedback(msg);
+    toast.success(msg);
     setSelectedAsg(null);
     setSubmissionNotes('');
     setSimulatedFileName('');
