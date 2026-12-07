@@ -24,7 +24,13 @@ export async function markClassAttendanceAction(payload: {
     }))
   );
 
+  revalidatePath('/portal/admin');
   revalidatePath('/portal/admin/attendance');
+  revalidatePath('/portal/teacher');
   revalidatePath('/portal/teacher/attendance');
+  revalidatePath('/portal/parent');
+  revalidatePath('/portal/parent/attendance');
+  revalidatePath('/portal/student');
+  revalidatePath('/portal/student/attendance');
   return { success: true, count: result.recordedCount };
 }

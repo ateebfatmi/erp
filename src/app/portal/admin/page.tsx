@@ -160,7 +160,7 @@ export default async function AdminDashboardPage() {
         {/* Left Column (2 spans): Recent Fee Transactions */}
         <div className="lg:col-span-2">
           <Card className="h-full">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-sm font-semibold">
                   Recent Fee Transactions

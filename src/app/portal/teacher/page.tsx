@@ -22,13 +22,22 @@ import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 
 export default async function TeacherDashboardPage() {
   const auth = await getVerifiedAuthContext();
-  const [faculty, enrollments] = await Promise.all([
+  const [faculty, enrollments, latestAttDate] = await Promise.all([
     resolveActiveFaculty(auth.tenantId),
     repository.getEnrollments(auth.tenantId),
+    repository.getLatestAttendanceDate(auth.tenantId),
   ]);
-  const class10ACount = enrollments.filter(
+  const class10AStudents = enrollments.filter(
     (e) => e.class_name === 'Class 10' && e.section_name === 'A'
-  ).length;
+  );
+  const class10ACount = class10AStudents.length;
+  const class10AAtt = await repository.getAttendanceByDate(auth.tenantId, latestAttDate, 'sec-10-a');
+  const class10APresent = class10AStudents.filter((stu) => {
+    const rec = class10AAtt.find((a) => a.enrollment_id === stu.id);
+    return !rec || rec.status === 'present' || rec.status === 'late';
+  }).length;
+  const class10APresentPct =
+    class10ACount > 0 ? ((class10APresent / class10ACount) * 100).toFixed(1) : '100.0';
 
   return (
     <div className="space-y-6">
@@ -78,8 +87,10 @@ export default async function TeacherDashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">38 Students</div>
-            <p className="text-[11px] text-emerald-600 font-medium mt-1">94.7% Present Today</p>
+            <div className="text-2xl font-bold text-blue-600">{class10ACount} Students</div>
+            <p className="text-[11px] text-emerald-600 font-medium mt-1">
+              {class10APresentPct}% Present ({latestAttDate})
+            </p>
           </CardContent>
         </Card>
 
