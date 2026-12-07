@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function StudentAcademicCalendarPage() {
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <div className="max-w-7xl mx-auto">
       <AcademicCalendarManager viewMode="student" />
     </div>
   );

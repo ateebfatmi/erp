@@ -20,7 +20,7 @@ export default async function ParentSchoolStorePage({
     await resolveParentChildContext(auth.tenantId, resolved.childId);
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-4">
+    <div className="max-w-7xl mx-auto space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-5 py-3 rounded-xl border border-slate-200 shadow-xs">
         <p className="text-xs text-slate-600">
           Ordering kits for <span className="font-bold text-slate-900">{childName}</span> ({compactClassLabel} &bull; {admissionNumber})

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function AdminFeeConcessionsPage() {
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <div className="max-w-7xl mx-auto">
       <FeeConcessionsManager viewMode="admin" />
     </div>
   );
