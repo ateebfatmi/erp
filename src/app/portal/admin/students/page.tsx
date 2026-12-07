@@ -26,6 +26,7 @@ export default async function StudentsPage({
     search: resolvedParams.search,
     classId: resolvedParams.classId,
   });
+  const transferCertificates = await repository.getTransferCertificates(auth.tenantId);
 
   const directoryContent = (
     <div className="space-y-6">
@@ -325,6 +326,7 @@ export default async function StudentsPage({
     <UnifiedStudentsHub
       initialTab="directory"
       directoryContent={directoryContent}
+      initialTransferCertificates={transferCertificates}
     />
   );
 }

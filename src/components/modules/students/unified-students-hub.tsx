@@ -15,6 +15,7 @@ import {
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 import { Badge } from '@/components/ui/badge';
 import { TcRegistryManager } from '@/components/modules/students/tc-registry-manager';
+import type { TransferCertificateRecord } from '@/modules/students/transfer-certificate';
 import { NoDuesManager } from '@/components/modules/students/no-dues-manager';
 import { DisciplineManager } from '@/components/modules/students/discipline-manager';
 import { CwsnIepManager } from '@/components/modules/academics/cwsn-iep-manager';
@@ -31,11 +32,13 @@ export type StudentTabId =
 interface UnifiedStudentsHubProps {
   initialTab?: StudentTabId;
   directoryContent?: React.ReactNode;
+  initialTransferCertificates?: TransferCertificateRecord[];
 }
 
 export function UnifiedStudentsHub({
   initialTab = 'directory',
   directoryContent,
+  initialTransferCertificates,
 }: UnifiedStudentsHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
@@ -138,7 +141,7 @@ export function UnifiedStudentsHub({
             </div>
             <Badge className="bg-blue-600 text-white text-[10px]">Verified Portal</Badge>
           </div>
-          <TcRegistryManager viewMode="admin" />
+          <TcRegistryManager viewMode="admin" initialRegistry={initialTransferCertificates} />
         </div>
       )}
 

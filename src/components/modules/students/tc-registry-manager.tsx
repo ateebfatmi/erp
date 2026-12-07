@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -10,6 +10,10 @@ import {
   issueTransferCertificate,
   buildTransferCertificatePdfUrl,
 } from '@/modules/students/transfer-certificate';
+import {
+  issueTransferCertificateAction,
+  revokeTransferCertificateAction,
+} from '@/modules/students/actions';
 import {
   Award,
   FileText,
@@ -30,6 +34,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface TcRegistryManagerProps {
   viewMode?: 'admin' | 'parent';
+  initialRegistry?: TransferCertificateRecord[];
 }
 
 const REASON_LABELS: Record<TcReasonForLeaving, string> = {
@@ -40,8 +45,12 @@ const REASON_LABELS: Record<TcReasonForLeaving, string> = {
   PERSONAL_REASON: 'Personal / Domestic Grounds',
 };
 
-export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps) {
-  const [registry, setRegistry] = useState<TransferCertificateRecord[]>(INITIAL_TC_REGISTRY);
+export function TcRegistryManager({
+  viewMode = 'admin',
+  initialRegistry = INITIAL_TC_REGISTRY,
+}: TcRegistryManagerProps) {
+  const [registry, setRegistry] = useState<TransferCertificateRecord[]>(initialRegistry);
+  const [isPending, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTcForView, setSelectedTcForView] = useState<TransferCertificateRecord | null>(null);
   const [revokeTargetId, setRevokeTargetId] = useState<string | null>(null);
@@ -77,34 +86,46 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
 
   const handleIssueSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const subjectArray = subjects.split(',').map((s) => s.trim()).filter(Boolean);
-      const newTc = issueTransferCertificate({
-        admissionNumber: admNo,
-        studentName,
-        motherName,
-        fatherName,
-        dateOfBirth: dob,
-        dateOfFirstAdmission: dateOfFirstAdm,
-        lastClassStudied: lastClass,
-        schoolBoardExamResult: examResult,
-        subjectsStudied: subjectArray,
-        qualifiedForPromotion: true,
-        promotionClass,
-        totalWorkingDays: Number(workingDays),
-        daysPresent: Number(presentDays),
-        duesCleared,
-        monthUpToWhichDuesPaid: monthDues,
-        reasonForLeaving: reason,
-      });
+    const subjectArray = subjects.split(',').map((s) => s.trim()).filter(Boolean);
+    const input = {
+      admissionNumber: admNo,
+      studentName,
+      motherName,
+      fatherName,
+      dateOfBirth: dob,
+      dateOfFirstAdmission: dateOfFirstAdm,
+      lastClassStudied: lastClass,
+      schoolBoardExamResult: examResult,
+      subjectsStudied: subjectArray,
+      qualifiedForPromotion: true,
+      promotionClass,
+      totalWorkingDays: Number(workingDays),
+      daysPresent: Number(presentDays),
+      duesCleared,
+      monthUpToWhichDuesPaid: monthDues,
+      reasonForLeaving: reason,
+    };
 
-      setRegistry([newTc, ...registry]);
-      setIsIssueModalOpen(false);
-      setSelectedTcForView(newTc);
-      toast.success(`Official Transfer Certificate ${newTc.tcNumber} issued successfully with digital seal.`);
+    try {
+      issueTransferCertificate(input);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Error issuing Transfer Certificate');
+      return;
     }
+
+    startTransition(async () => {
+      const res = await issueTransferCertificateAction(input);
+      if (!res.success || !res.certificate) {
+        toast.error(res.error || 'Error issuing Transfer Certificate');
+        return;
+      }
+      setRegistry((prev) => [res.certificate!, ...prev]);
+      setIsIssueModalOpen(false);
+      setSelectedTcForView(res.certificate);
+      toast.success(
+        `Official Transfer Certificate ${res.certificate.tcNumber} issued and synced to public verification registry.`
+      );
+    });
   };
 
   const handleRevokeTc = (id: string) => {
@@ -113,14 +134,23 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
 
   const handleConfirmRevokeTc = () => {
     if (!revokeTargetId) return;
-    setRegistry((prev) =>
-      prev.map((tc) => (tc.id === revokeTargetId ? { ...tc, status: 'REVOKED' } : tc))
-    );
-    if (selectedTcForView?.id === revokeTargetId) {
-      setSelectedTcForView((prev) => (prev ? { ...prev, status: 'REVOKED' } : null));
-    }
-    setRevokeTargetId(null);
-    toast.success('Transfer Certificate revoked and marked invalid on public registry.');
+    const targetId = revokeTargetId;
+    startTransition(async () => {
+      const res = await revokeTransferCertificateAction(targetId);
+      if (!res.success) {
+        toast.error(res.error || 'Unable to revoke Transfer Certificate');
+        setRevokeTargetId(null);
+        return;
+      }
+      setRegistry((prev) =>
+        prev.map((tc) => (tc.id === targetId ? { ...tc, status: 'REVOKED' } : tc))
+      );
+      if (selectedTcForView?.id === targetId) {
+        setSelectedTcForView((prev) => (prev ? { ...prev, status: 'REVOKED' } : null));
+      }
+      setRevokeTargetId(null);
+      toast.success('Transfer Certificate revoked and marked invalid on public registry.');
+    });
   };
 
   return (
@@ -650,9 +680,10 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold"
+                  disabled={isPending}
+                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-xs font-semibold cursor-pointer"
                 >
-                  Issue Transfer Certificate
+                  {isPending ? 'Issuing Certificate...' : 'Issue Transfer Certificate'}
                 </button>
               </div>
             </form>

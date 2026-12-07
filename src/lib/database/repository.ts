@@ -35,6 +35,10 @@ import {
   LibraryBook,
 } from './types';
 import { createAdminSupabase } from './supabase';
+import {
+  INITIAL_TC_REGISTRY,
+  TransferCertificateRecord,
+} from '@/modules/students/transfer-certificate';
 
 export interface PortalHomeworkRecord {
   id: string;
@@ -82,6 +86,8 @@ class ErpRepository {
   private timetableSlots: TimetableSlot[] = [...MOCK_TIMETABLE_SLOTS];
   private transportRoutes: TransportRoute[] = [...MOCK_TRANSPORT_ROUTES];
   private libraryBooks: LibraryBook[] = [...MOCK_LIBRARY_BOOKS];
+  private transferCertificates: Array<{ tenantId: string; record: TransferCertificateRecord }> =
+    INITIAL_TC_REGISTRY.map((record) => ({ tenantId: MOCK_TENANT.id, record }));
   private homeworkAssignments: PortalHomeworkRecord[] = [
     {
       id: 'hw-1',
@@ -753,6 +759,40 @@ class ErpRepository {
       hw.submitted_count = Math.min(hw.total_students, hw.submitted_count + 1);
     }
     return hw;
+  }
+
+  // 9c. Transfer Certificates
+  async getTransferCertificates(tenantId: string): Promise<TransferCertificateRecord[]> {
+    return this.transferCertificates
+      .filter((entry) => entry.tenantId === tenantId)
+      .map((entry) => entry.record);
+  }
+
+  async saveTransferCertificate(
+    tenantId: string,
+    record: TransferCertificateRecord
+  ): Promise<TransferCertificateRecord> {
+    this.transferCertificates.unshift({ tenantId, record });
+    return record;
+  }
+
+  async revokeTransferCertificate(
+    tenantId: string,
+    id: string
+  ): Promise<TransferCertificateRecord | null> {
+    const idx = this.transferCertificates.findIndex(
+      (entry) => entry.tenantId === tenantId && entry.record.id === id
+    );
+    if (idx < 0) return null;
+    const updated: TransferCertificateRecord = {
+      ...this.transferCertificates[idx].record,
+      status: 'REVOKED',
+    };
+    this.transferCertificates[idx] = {
+      tenantId,
+      record: updated,
+    };
+    return updated;
   }
 
   // 10. Dashboard Analytics

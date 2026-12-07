@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { generateTransferCertificatePdf } from '@/modules/documents/pdf-generator';
 import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
-import { INITIAL_TC_REGISTRY } from '@/modules/students/transfer-certificate';
 import { resolveEnrollmentByIdentifier } from '@/lib/portal/enrollment-lookup';
 
 function deterministicTcSerial(seed: string): string {
@@ -22,7 +21,8 @@ export async function GET(
   const { decodedId, match: enr } = await resolveEnrollmentByIdentifier(MOCK_TENANT.id, id);
 
   const tcNorm = decodedId.trim().toLowerCase();
-  const tcReg = INITIAL_TC_REGISTRY.find(
+  const tcRegistry = await repository.getTransferCertificates(MOCK_TENANT.id);
+  const tcReg = tcRegistry.find(
     (rec) =>
       rec.id === decodedId ||
       rec.tcNumber.toLowerCase() === tcNorm ||

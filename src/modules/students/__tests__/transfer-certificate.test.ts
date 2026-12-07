@@ -7,6 +7,8 @@ import {
   INITIAL_TC_REGISTRY,
   TransferCertificateRecord,
 } from '../transfer-certificate';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('CBSE Statutory School Transfer Certificate (TC) Engine', () => {
   it('converts date strings into formal English words as per statutory CBSE formats', () => {
@@ -134,5 +136,38 @@ describe('CBSE Statutory School Transfer Certificate (TC) Engine', () => {
     expect(sp.get('studentName')).toBe('Diya Sharma');
     expect(sp.get('admissionNumber')).toBe('DPGA/2021/1089');
     expect(sp.get('tcNumber')).toBe('TC/2026/1089');
+  });
+
+  it('persists newly issued and revoked Transfer Certificates via repository for /verify/tc lookup', async () => {
+    const newTc = issueTransferCertificate({
+      admissionNumber: 'DPGA/2021/1199',
+      studentName: 'Kabir Sengupta',
+      motherName: 'Mrs. Ananya Sengupta',
+      fatherName: 'Mr. Deep Sengupta',
+      dateOfBirth: '2011-06-18',
+      dateOfFirstAdmission: '06-Apr-2022 in Class 5',
+      lastClassStudied: 'Class 8 (Eighth)',
+      schoolBoardExamResult: 'Annual Examination Passed',
+      subjectsStudied: ['English', 'Mathematics', 'Science'],
+      qualifiedForPromotion: true,
+      promotionClass: 'Class 9 (Ninth)',
+      totalWorkingDays: 218,
+      daysPresent: 204,
+      duesCleared: true,
+      monthUpToWhichDuesPaid: 'March 2026',
+      reasonForLeaving: 'PARENT_JOB_TRANSFER',
+    });
+
+    await repository.saveTransferCertificate(MOCK_TENANT.id, newTc);
+    const liveRegistry = await repository.getTransferCertificates(MOCK_TENANT.id);
+    const verifyValid = verifyTransferCertificate(liveRegistry, { tcNumber: newTc.tcNumber });
+    expect(verifyValid.isValid).toBe(true);
+    expect(verifyValid.certificate?.studentName).toBe('Kabir Sengupta');
+
+    await repository.revokeTransferCertificate(MOCK_TENANT.id, newTc.id);
+    const refreshedRegistry = await repository.getTransferCertificates(MOCK_TENANT.id);
+    const verifyRevoked = verifyTransferCertificate(refreshedRegistry, { tcNumber: newTc.tcNumber });
+    expect(verifyRevoked.isValid).toBe(false);
+    expect(verifyRevoked.reason).toContain('REVOKED');
   });
 });

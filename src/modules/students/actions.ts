@@ -4,6 +4,7 @@ import { repository } from '@/lib/database/repository';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { assertAuthorized } from '@/lib/permissions/evaluator';
 import { revalidatePath } from 'next/cache';
+import { issueTransferCertificate, TransferCertificateRecord } from './transfer-certificate';
 
 export async function createStudentAction(formData: FormData) {
   const auth = await getVerifiedAuthContext();
@@ -47,4 +48,50 @@ export async function getStudentsAction(filters?: { classId?: string; sectionId?
   await assertAuthorized(auth, 'students:view');
   const students = await repository.getEnrollments(auth.tenantId, filters);
   return { success: true, data: students };
+}
+
+export async function issueTransferCertificateAction(
+  input: Parameters<typeof issueTransferCertificate>[0]
+): Promise<{ success: boolean; certificate?: TransferCertificateRecord; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'certificates:generate');
+
+    const newTc = issueTransferCertificate(input);
+    const saved = await repository.saveTransferCertificate(auth.tenantId, newTc);
+
+    revalidatePath('/portal/admin/students');
+    revalidatePath('/verify/tc');
+    revalidatePath('/portal/parent/certificates');
+    return { success: true, certificate: saved };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to issue Transfer Certificate.',
+    };
+  }
+}
+
+export async function revokeTransferCertificateAction(
+  id: string
+): Promise<{ success: boolean; certificate?: TransferCertificateRecord; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'certificates:generate');
+
+    const updated = await repository.revokeTransferCertificate(auth.tenantId, id);
+    if (!updated) {
+      return { success: false, error: 'Transfer Certificate record not found.' };
+    }
+
+    revalidatePath('/portal/admin/students');
+    revalidatePath('/verify/tc');
+    revalidatePath('/portal/parent/certificates');
+    return { success: true, certificate: updated };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to revoke Transfer Certificate.',
+    };
+  }
 }
