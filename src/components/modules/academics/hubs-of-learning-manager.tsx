@@ -44,7 +44,7 @@ export function HubsOfLearningManager() {
   const [reqPurpose, setReqPurpose] = useState('Hands-on micro-controller sensor experiments.');
 
   // New Observation Form State
-  const [newObsTeacher, setNewObsTeacher] = useState('Dr. Rajesh Sharma');
+  const [newObsTeacher, setNewObsTeacher] = useState('Dr. Rajeshwar Sharma');
   const [newHostTeacher, setNewHostTeacher] = useState('Smt. Preeti Grover (DAV Public School)');
   const [newSubject, setNewSubject] = useState('Physics / Science');
   const [newGrade, setNewGrade] = useState('Class 10');

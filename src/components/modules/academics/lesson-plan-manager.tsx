@@ -177,7 +177,7 @@ export function LessonPlanManager({ role = 'teacher' }: Props) {
   // Review plan action (for HOD / Admin)
   const handleReviewAction = (decision: 'approved' | 'revision_requested') => {
     if (!selectedPlan) return;
-    const reviewer = role === 'admin' ? 'Dr. Rajesh Sharma (HOD Academics)' : 'Coordinator';
+    const reviewer = role === 'admin' ? 'Dr. Rajeshwar Sharma (HOD Academics)' : 'Coordinator';
     const updated = reviewLessonPlan(selectedPlan, decision, reviewer, reviewRemarks || 'Reviewed & verified.');
 
     setPlans((prev) => prev.map((p) => (p.id === selectedPlan.id ? updated : p)));
