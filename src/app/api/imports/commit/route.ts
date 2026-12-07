@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { repository } from '@/lib/database/repository';
 import {
@@ -56,8 +57,8 @@ export async function POST(request: NextRequest) {
           admissionNumber: item.admission_number,
           dob: item.dob,
           gender: item.gender,
-          classId: matchedClass?.id || 'cls-10',
-          sectionId: matchedSection?.id || 'sec-10a',
+          classId: matchedClass?.id || 'class-10',
+          sectionId: matchedSection?.id || 'sec-10-a',
           campusId: defaultCampusId,
         });
         existingAdmNos.add(item.admission_number.toLowerCase());
@@ -98,6 +99,11 @@ export async function POST(request: NextRequest) {
         committedCount++;
       }
     }
+
+    revalidatePath('/portal/admin');
+    revalidatePath('/portal/admin/students');
+    revalidatePath('/portal/admin/staff');
+    revalidatePath('/portal/admin/fees');
 
     return NextResponse.json({
       success: true,

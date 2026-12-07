@@ -69,7 +69,7 @@ export function BulkImportModal({ classId, sectionId, campusId }: { classId: str
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
       <Card className="max-w-2xl w-full max-h-[85vh] flex flex-col bg-white shadow-xl border-slate-200">
-        <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between">
+        <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between gap-2">
           <div>
             <CardTitle className="text-base font-bold flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5 text-blue-600" />
@@ -89,7 +89,7 @@ export function BulkImportModal({ classId, sectionId, campusId }: { classId: str
 
         <CardContent className="p-4 flex-1 overflow-y-auto space-y-4">
           {/* Step 1: Download Template */}
-          <div className="p-3 bg-blue-50 border border-blue-100 rounded-lg flex items-center justify-between text-xs">
+          <div className="p-3 bg-blue-50 border border-blue-100 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-blue-900 font-medium">
               Need the official CBSE student import template?
             </span>

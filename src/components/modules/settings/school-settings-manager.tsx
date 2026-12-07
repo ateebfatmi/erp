@@ -74,7 +74,7 @@ export function SchoolSettingsManager() {
       )}
 
       {/* Settings Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto">
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto scrollbar-none">
         <button
           onClick={() => setActiveTab('IDENTITY')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
@@ -127,7 +127,7 @@ export function SchoolSettingsManager() {
       {/* TAB 1: IDENTITY */}
       {activeTab === 'IDENTITY' && (
         <Card className="border-slate-200 shadow-xs">
-          <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-semibold text-slate-900">
                 Institutional Profile & Statutory Affiliation
@@ -301,7 +301,7 @@ export function SchoolSettingsManager() {
       {/* TAB 3: CAMPUSES */}
       {activeTab === 'CAMPUSES' && (
         <Card className="border-slate-200 shadow-xs">
-          <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-semibold text-slate-900">
                 Registered Physical Campuses & Branches

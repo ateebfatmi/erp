@@ -497,7 +497,7 @@ export function UnifiedAcademicSetupHub({ initialTab = 'classes' }: UnifiedAcade
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {houses.map((house) => (
             <Card key={house.id} className="border-slate-200 shadow-xs">
-              <CardHeader className="pb-2 flex flex-row items-center justify-between">
+              <CardHeader className="pb-2 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <span
                     className="h-3.5 w-3.5 rounded-full ring-2 ring-slate-100"
