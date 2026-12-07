@@ -2,16 +2,55 @@ import { NextRequest, NextResponse } from 'next/server';
 import { generateFeeReceiptPdf } from '@/modules/documents/pdf-generator';
 import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
+import { resolveEnrollmentByIdentifier } from '@/lib/portal/enrollment-lookup';
 
 export async function GET(
-  req: NextRequest,
+  _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const transactions = await repository.getFeeTransactions(MOCK_TENANT.id);
-  const tx = transactions.find((t) => t.id === id || t.receipt_number === id) || transactions[0];
-  const enrollments = await repository.getEnrollments(MOCK_TENANT.id);
-  const enr = enrollments.find((e) => e.id === tx?.enrollment_id) || enrollments[0];
+  let decodedId = id;
+  try {
+    decodedId = decodeURIComponent(id);
+  } catch {
+    // Keep raw id
+  }
+
+  const [transactions, { match: fallbackEnr, enrollments }] = await Promise.all([
+    repository.getFeeTransactions(MOCK_TENANT.id),
+    resolveEnrollmentByIdentifier(MOCK_TENANT.id, decodedId),
+  ]);
+
+  const tx =
+    transactions.find(
+      (t) =>
+        t.id === decodedId ||
+        t.receipt_number.toLowerCase() === decodedId.toLowerCase() ||
+        t.enrollment_id === decodedId
+    ) || transactions[0];
+
+  const enr =
+    (tx ? enrollments.find((e) => e.id === tx.enrollment_id) : undefined) || fallbackEnr;
+
+  const totalAmount = tx?.total_amount || 19500;
+  const feeAllocations = enr
+    ? await repository.getFeeAllocations(MOCK_TENANT.id, enr.id)
+    : [];
+
+  const settledAllocations = feeAllocations.filter((a) => a.paid_amount > 0);
+  const receiptItems =
+    settledAllocations.length > 0 && settledAllocations.length <= 4
+      ? settledAllocations.map((a) => ({
+          title: a.title,
+          amount: Math.min(totalAmount, a.paid_amount),
+        }))
+      : [
+          { title: 'Academic Tuition Fee', amount: Math.round(totalAmount * 0.75) },
+          {
+            title: 'Science Lab & Smart Class Facility Charge',
+            amount: totalAmount - Math.round(totalAmount * 0.75),
+          },
+        ];
 
   const pdfBytes = await generateFeeReceiptPdf({
     schoolName: MOCK_TENANT.name,
@@ -28,11 +67,8 @@ export async function GET(
     rollNumber: enr?.roll_number || 1,
     paymentMethod: tx?.payment_method || 'UPI',
     referenceNumber: tx?.reference_number || tx?.razorpay_payment_id || 'UPI/LIVE/29481920',
-    items: [
-      { title: 'Academic Tuition Fee', amount: tx?.total_amount ? tx.total_amount * 0.75 : 14625 },
-      { title: 'Science Lab & Smart Class Facility Charge', amount: tx?.total_amount ? tx.total_amount * 0.25 : 4875 },
-    ],
-    totalAmount: tx?.total_amount || 19500,
+    items: receiptItems,
+    totalAmount,
   });
 
   return new NextResponse(Buffer.from(pdfBytes), {

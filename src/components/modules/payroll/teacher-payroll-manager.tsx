@@ -80,7 +80,17 @@ const HISTORICAL_PAYSLIPS: PayslipHistoryItem[] = [
   },
 ];
 
-export function TeacherPayrollManager() {
+interface TeacherPayrollManagerProps {
+  employeeName?: string;
+  designation?: string;
+  employeeCode?: string;
+}
+
+export function TeacherPayrollManager({
+  employeeName = 'Mrs. Sunita Deshmukh',
+  designation = 'PGT Mathematics (Senior Wing)',
+  employeeCode = 'DPGA/EMP/2021/048',
+}: TeacherPayrollManagerProps = {}) {
   const [activeTab, setActiveTab] = useState<'current' | 'history' | 'form16'>('current');
   const [selectedMonth, setSelectedMonth] = useState<string>('October 2024');
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -292,15 +302,15 @@ export function TeacherPayrollManager() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs">
                 <div>
                   <span className="text-slate-500 block text-[11px]">Employee Name</span>
-                  <span className="font-bold text-slate-900">Smt. Ananya Sen</span>
+                  <span className="font-bold text-slate-900">{employeeName}</span>
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[11px]">Designation & Dept</span>
-                  <span className="font-bold text-slate-900">PGT Mathematics</span>
+                  <span className="font-bold text-slate-900">{designation}</span>
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[11px]">Employee Code</span>
-                  <span className="font-bold font-mono text-slate-900">DPGA/EMP/2021/048</span>
+                  <span className="font-bold font-mono text-slate-900">{employeeCode}</span>
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[11px]">PAN Number</span>

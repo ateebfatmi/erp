@@ -36,7 +36,7 @@ export function UnifiedTransportHub({ initialTab = 'telematics' }: UnifiedTransp
             AIS-140 GPS telematics, Supreme Court safety compliance, bus route manifests, vehicle fitness renewals, and statutory fuel trip sheets.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 flex items-center gap-1 text-xs">
             <ShieldCheck className="h-3 w-3" />
             Supreme Court Guidelines

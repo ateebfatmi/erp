@@ -1,9 +1,18 @@
 import React from 'react';
 import { BookOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { TeacherDiaryManager } from '@/components/modules/academics/teacher-diary-manager';
 
-export default function TeacherDiaryPage() {
+export default async function TeacherDiaryPage() {
+  const auth = await getVerifiedAuthContext();
+  const employees = await repository.getEmployees(auth.tenantId);
+  const faculty = employees[0];
+  const facultyBadge = faculty
+    ? `${faculty.full_name} (${faculty.designation_name})`
+    : 'Mrs. Sunita Deshmukh (PGT Mathematics)';
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -11,18 +20,18 @@ export default function TeacherDiaryPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <BookOpen className="h-5 w-5 text-blue-600" />
-            Weekly Classroom Teaching Diary & Logbook
+            Weekly Classroom Teaching Diary &amp; Logbook
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Log period-by-period curriculum coverage, smart classroom aids, homework assignments, and individual student remediation notes.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge className="bg-blue-100 text-blue-800 border-blue-200">
             CBSE Statutory Diary
           </Badge>
           <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">
-            Smt. Ananya Sen (PGT Math)
+            {facultyBadge}
           </Badge>
         </div>
       </div>

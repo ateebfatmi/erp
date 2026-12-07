@@ -36,7 +36,7 @@ export default async function LibraryPage() {
 
       {/* Books Catalog Table */}
       <Card>
-        <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between">
+        <CardHeader className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <CardTitle className="text-sm font-semibold">
               Master Accession Catalog & Shelf Locations
