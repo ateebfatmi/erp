@@ -245,7 +245,7 @@ export function ParentTaxCertificateManager({
           </div>
 
           {/* Quarterly Breakup Table */}
-          <div className="border border-slate-300 rounded-md overflow-hidden">
+          <div className="border border-slate-300 rounded-md overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-300">
                 <tr>

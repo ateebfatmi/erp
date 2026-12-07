@@ -137,7 +137,7 @@ export function BulkImportModal({ classId, sectionId, campusId }: { classId: str
                 <Badge variant="success">Validation Passed</Badge>
               </div>
 
-              <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-lg">
+              <div className="max-h-40 overflow-auto border border-slate-200 rounded-lg">
                 <table className="w-full text-[11px] text-left">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 sticky top-0">
                     <tr>

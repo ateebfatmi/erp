@@ -557,7 +557,7 @@ export function SahodayaManager() {
                           </h4>
                         </div>
 
-                        <div className="border border-slate-200 rounded-lg overflow-hidden">
+                        <div className="border border-slate-200 rounded-lg overflow-x-auto">
                           <table className="w-full text-left text-xs">
                             <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
                               <tr>

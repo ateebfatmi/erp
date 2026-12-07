@@ -189,7 +189,7 @@ export function AdmitCardManager({
           )}
 
           {/* Subject Schedule Timetable */}
-          <div className="border border-slate-300 rounded-md overflow-hidden">
+          <div className="border border-slate-300 rounded-md overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-slate-100 text-slate-800 font-bold border-b border-slate-300">
                 <tr>

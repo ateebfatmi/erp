@@ -59,7 +59,7 @@ export function TeacherCpdManager({
   const [theme, setTheme] = useState<CpdTheme>('NEP_2020_HOLISTIC_ASSESSMENT');
   const [hours, setHours] = useState(5);
   const [certNo, setCertNo] = useState('');
-  const [completionDate, setCompletionDate] = useState(new Date().toISOString().split('T')[0]);
+  const [completionDate, setCompletionDate] = useState('2026-12-08');
 
   const [notification, setNotification] = useState<string | null>(null);
 
