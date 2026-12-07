@@ -977,7 +977,7 @@ export function CareerCounselingManager({ role = 'admin' }: CareerCounselingMana
       {/* Modal / Dialog: Log Mock Score */}
       {showAddMockModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <Target className="h-4 w-4 text-indigo-600" />
@@ -1100,7 +1100,7 @@ export function CareerCounselingManager({ role = 'admin' }: CareerCounselingMana
       {/* Modal / Dialog: Add University Application */}
       {showAddAppModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <School className="h-4 w-4 text-indigo-600" />
@@ -1197,7 +1197,7 @@ export function CareerCounselingManager({ role = 'admin' }: CareerCounselingMana
       {/* Modal / Dialog: Schedule Counseling Session */}
       {showAddSessionModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-indigo-600" />

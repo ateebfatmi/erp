@@ -20,7 +20,7 @@ import {
   validateSubjectCombination,
 } from '@/modules/academics/stream-selection';
 
-const MOCK_SCORES: StudentAcademicScores = {
+const DEFAULT_SCORES: StudentAcademicScores = {
   math: 88,
   science: 84,
   english: 90,
@@ -28,13 +28,22 @@ const MOCK_SCORES: StudentAcademicScores = {
   aggregatePercent: 86.0,
 };
 
-export function StudentStreamSelector() {
+interface StudentStreamSelectorProps {
+  studentName?: string;
+  scores?: StudentAcademicScores;
+}
+
+export function StudentStreamSelector({
+  studentName = 'Aarav Mehta',
+  scores,
+}: StudentStreamSelectorProps) {
+  const activeScores = scores ?? DEFAULT_SCORES;
   const [selectedStream, setSelectedStream] = useState<StreamDiscipline>('SCIENCE_PCM');
   const [selectedElectives, setSelectedElectives] = useState<string[]>(['Computer Science (Python)']);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const activeBasket = INITIAL_STREAM_BASKETS.find((b) => b.stream === selectedStream)!;
-  const eligibility = evaluateStreamEligibility(MOCK_SCORES, selectedStream);
+  const eligibility = evaluateStreamEligibility(activeScores, selectedStream);
   const electiveValidation = validateSubjectCombination(selectedStream, selectedElectives);
 
   const toggleElective = (elective: string) => {
@@ -105,7 +114,7 @@ export function StudentStreamSelector() {
                 NEP 2020 Holistic Senior Secondary Matrix
               </div>
               <h2 className="text-xl font-bold tracking-tight">
-                Class 10 Board Assessment & Eligibility Benchmark
+                {studentName}&apos;s Class 10 Assessment &amp; Eligibility Benchmark
               </h2>
               <p className="text-xs text-slate-300 mt-1 max-w-xl">
                 VidyaOS auto-evaluates your term marks against institutional CBSE cutoffs across STEM, Commerce, and Humanities subject baskets.
@@ -116,19 +125,19 @@ export function StudentStreamSelector() {
               <div className="bg-slate-800/80 px-4 py-2.5 rounded-xl border border-slate-700">
                 <span className="text-[10px] text-slate-400 block font-medium">Class 10 Aggregate</span>
                 <span className="text-xl font-bold font-mono text-emerald-400">
-                  {MOCK_SCORES.aggregatePercent}%
+                  {activeScores.aggregatePercent}%
                 </span>
               </div>
               <div className="bg-slate-800/80 px-3.5 py-2.5 rounded-xl border border-slate-700 text-xs font-mono">
                 <span className="text-[10px] text-slate-400 block font-sans">Math / Science</span>
                 <span className="font-bold text-white">
-                  {MOCK_SCORES.math}% / {MOCK_SCORES.science}%
+                  {activeScores.math}% / {activeScores.science}%
                 </span>
               </div>
               <div className="bg-slate-800/80 px-3.5 py-2.5 rounded-xl border border-slate-700 text-xs font-mono">
                 <span className="text-[10px] text-slate-400 block font-sans">Eng / SocSci</span>
                 <span className="font-bold text-white">
-                  {MOCK_SCORES.english}% / {MOCK_SCORES.socialScience}%
+                  {activeScores.english}% / {activeScores.socialScience}%
                 </span>
               </div>
             </div>
@@ -147,7 +156,7 @@ export function StudentStreamSelector() {
 
           <div className="space-y-3">
             {INITIAL_STREAM_BASKETS.map((basket) => {
-              const check = evaluateStreamEligibility(MOCK_SCORES, basket.stream);
+              const check = evaluateStreamEligibility(activeScores, basket.stream);
               const isSelected = basket.stream === selectedStream;
 
               return (
