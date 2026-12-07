@@ -1,9 +1,13 @@
 import React from 'react';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { ParentConsentManager } from '@/components/modules/communication/parent-consent-manager';
 
-export default function AdminConsentPage() {
+export default async function AdminConsentPage() {
+  const auth = await getVerifiedAuthContext();
+  const records = await repository.getConsentRecords(auth.tenantId);
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -26,7 +30,7 @@ export default function AdminConsentPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <ParentConsentManager role="admin" />
+      <ParentConsentManager role="admin" initialRecords={records} />
     </div>
   );
 }

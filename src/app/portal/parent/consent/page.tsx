@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveParentChildContext } from '@/lib/portal/parent-context';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { ParentConsentManager } from '@/components/modules/communication/parent-consent-manager';
@@ -13,8 +14,10 @@ export default async function ParentConsentPage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const { child, childrenOptions, childName, compactClassLabel } =
-    await resolveParentChildContext(auth.tenantId, resolved.childId);
+  const [{ child, childrenOptions, childName, compactClassLabel }, records] = await Promise.all([
+    resolveParentChildContext(auth.tenantId, resolved.childId),
+    repository.getConsentRecords(auth.tenantId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -47,6 +50,11 @@ export default async function ParentConsentPage({
         key={child?.id || 'enr-aarav'}
         role="parent"
         studentId={child?.student?.id || 'stu-01'}
+        studentName={childName}
+        admissionNo={child?.student?.admission_number || 'DPGA/2021/1042'}
+        classSection={compactClassLabel}
+        rollNo={String(child?.roll_number || '14')}
+        initialRecords={records}
       />
     </div>
   );

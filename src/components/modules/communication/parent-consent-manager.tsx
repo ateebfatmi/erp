@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,22 +23,38 @@ import {
   StudentConsentRecord,
   INITIAL_CONSENT_CAMPAIGNS,
   INITIAL_STUDENT_CONSENTS,
-  recordParentalConsent,
   calculateConsentManifestSummary,
   getAuthorizedPassengerManifest,
 } from '@/modules/communication/consent';
+import { recordParentalConsentAction } from '@/modules/communication/actions';
 
 interface Props {
   role?: 'parent' | 'admin';
   studentId?: string;
+  studentName?: string;
+  admissionNo?: string;
+  classSection?: string;
+  rollNo?: string;
+  initialRecords?: StudentConsentRecord[];
 }
 
-export function ParentConsentManager({ role = 'parent', studentId = 'stu-01' }: Props) {
+export function ParentConsentManager({
+  role = 'parent',
+  studentId = 'stu-01',
+  studentName = 'Aarav Mehta',
+  admissionNo = 'DPGA/2021/1042',
+  classSection = 'Class 10-A',
+  rollNo = '14',
+  initialRecords,
+}: Props) {
   const [campaigns] = useState<ConsentCampaign[]>(INITIAL_CONSENT_CAMPAIGNS);
-  const [records, setRecords] = useState<StudentConsentRecord[]>(INITIAL_STUDENT_CONSENTS);
+  const [records, setRecords] = useState<StudentConsentRecord[]>(
+    initialRecords && initialRecords.length > 0 ? initialRecords : INITIAL_STUDENT_CONSENTS
+  );
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>(campaigns[0].id);
   const [activeTab, setActiveTab] = useState<'campaigns' | 'manifest'>('campaigns');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   // Parent Consent Modal/Drawer State
   const [actingCampaign, setActingCampaign] = useState<ConsentCampaign | null>(null);
@@ -59,24 +76,36 @@ export function ParentConsentManager({ role = 'parent', studentId = 'stu-01' }: 
     e.preventDefault();
     if (!actingCampaign) return;
 
-    const updated = recordParentalConsent(
-      records,
-      actingCampaign.id,
-      studentId,
-      decisionType,
-      parentName,
-      emergencyPhone,
-      medicalNotes
-    );
+    const targetCampaign = actingCampaign;
+    startTransition(async () => {
+      const res = await recordParentalConsentAction({
+        campaignId: targetCampaign.id,
+        studentId,
+        studentName,
+        admissionNo,
+        classSection,
+        rollNo,
+        decision: decisionType,
+        parentName,
+        emergencyPhone,
+        notes: medicalNotes,
+      });
 
-    setRecords(updated);
-    setFeedback(
-      decisionType === 'GRANTED'
-        ? `Digital consent granted for "${actingCampaign.title}"! Student seat reserved on excursion bus.`
-        : `Decline recorded for "${actingCampaign.title}". Child will remain on campus in supervised study hall.`
-    );
-    setActingCampaign(null);
-    setTimeout(() => setFeedback(null), 5000);
+      if (!res.success || !res.records) {
+        toast.error(res.error || 'Unable to save parental consent decision.');
+        return;
+      }
+
+      setRecords(res.records);
+      const msg =
+        decisionType === 'GRANTED'
+          ? `Digital consent granted for "${targetCampaign.title}"! Student seat reserved on excursion bus.`
+          : `Decline recorded for "${targetCampaign.title}". Child will remain on campus in supervised study hall.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setActingCampaign(null);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (
@@ -507,13 +536,16 @@ export function ParentConsentManager({ role = 'parent', studentId = 'stu-01' }: 
                   </Button>
                   <Button
                     type="submit"
-                    className={`text-xs font-medium text-white ${
+                    disabled={isPending}
+                    className={`text-xs font-medium text-white disabled:opacity-60 cursor-pointer ${
                       decisionType === 'GRANTED'
                         ? 'bg-emerald-600 hover:bg-emerald-700'
                         : 'bg-rose-600 hover:bg-rose-700'
                     }`}
                   >
-                    {decisionType === 'GRANTED'
+                    {isPending
+                      ? 'Saving...'
+                      : decisionType === 'GRANTED'
                       ? 'Sign & Grant Digital Consent'
                       : 'Confirm Decline'}
                   </Button>

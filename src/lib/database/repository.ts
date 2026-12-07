@@ -59,6 +59,11 @@ import {
   bookPtmSlot,
   cancelPtmSlot,
 } from '@/modules/academics/ptm';
+import {
+  INITIAL_STUDENT_CONSENTS,
+  recordParentalConsent,
+  type StudentConsentRecord,
+} from '@/modules/communication/consent';
 
 export interface PortalHomeworkRecord {
   id: string;
@@ -351,6 +356,7 @@ class ErpRepository {
   private grievanceTickets: Array<{ tenantId: string; record: GrievanceTicket }> =
     INITIAL_GRIEVANCE_TICKETS.map((record) => ({ tenantId: MOCK_TENANT.id, record }));
   private ptmSlotsByTenant = new Map<string, PtmSlot[]>();
+  private consentRecordsByTenant = new Map<string, StudentConsentRecord[]>();
 
   private ensurePtmSlots(tenantId: string): PtmSlot[] {
     let list = this.ptmSlotsByTenant.get(tenantId);
@@ -1394,11 +1400,135 @@ class ErpRepository {
     return updated.map((slot) => ({ ...slot }));
   }
 
+  // 9j. Parental Excursion & Medical Consent
+  async getConsentRecords(tenantId: string): Promise<StudentConsentRecord[]> {
+    let list = this.consentRecordsByTenant.get(tenantId);
+    if (!list) {
+      list = structuredClone(INITIAL_STUDENT_CONSENTS);
+      this.consentRecordsByTenant.set(tenantId, list);
+    }
+    return list.map((rec) => ({ ...rec }));
+  }
+
+  async saveConsentDecision(
+    tenantId: string,
+    payload: {
+      campaignId: string;
+      studentId: string;
+      studentName?: string;
+      admissionNo?: string;
+      classSection?: string;
+      rollNo?: string;
+      decision: 'GRANTED' | 'DECLINED';
+      parentName: string;
+      emergencyPhone: string;
+      notes?: string;
+    }
+  ): Promise<StudentConsentRecord[]> {
+    const current = await this.getConsentRecords(tenantId);
+    const exists = current.some(
+      (r) => r.campaignId === payload.campaignId && r.studentId === payload.studentId
+    );
+
+    const updated = exists
+      ? recordParentalConsent(
+          current,
+          payload.campaignId,
+          payload.studentId,
+          payload.decision,
+          payload.parentName,
+          payload.emergencyPhone,
+          payload.notes
+        )
+      : [
+          ...current,
+          {
+            id: `con-${Date.now()}`,
+            campaignId: payload.campaignId,
+            studentId: payload.studentId,
+            studentName: payload.studentName || 'Student',
+            admissionNo: payload.admissionNo || 'DPGA/2021/1042',
+            classSection: payload.classSection || 'Class 10-A',
+            rollNo: payload.rollNo || '14',
+            status: payload.decision,
+            parentName: payload.parentName,
+            emergencyPhone: payload.emergencyPhone,
+            decidedAt: new Date().toISOString(),
+            specialMedicalNotes: payload.notes,
+          },
+        ];
+
+    this.consentRecordsByTenant.set(tenantId, updated);
+    return updated.map((rec) => ({ ...rec }));
+  }
+
   async releasePtmSlot(tenantId: string, slotId: string): Promise<PtmSlot[]> {
     const current = this.ensurePtmSlots(tenantId);
     const updated = cancelPtmSlot(current, slotId);
     this.ptmSlotsByTenant.set(tenantId, updated);
     return updated.map((slot) => ({ ...slot }));
+  }
+
+  // 9j. Parental Excursion & Medical Consent
+  async getConsentRecords(tenantId: string): Promise<StudentConsentRecord[]> {
+    let list = this.consentRecordsByTenant.get(tenantId);
+    if (!list) {
+      list = structuredClone(INITIAL_STUDENT_CONSENTS);
+      this.consentRecordsByTenant.set(tenantId, list);
+    }
+    return list.map((rec) => ({ ...rec }));
+  }
+
+  async saveConsentDecision(
+    tenantId: string,
+    payload: {
+      campaignId: string;
+      studentId: string;
+      studentName?: string;
+      admissionNo?: string;
+      classSection?: string;
+      rollNo?: string;
+      decision: 'GRANTED' | 'DECLINED';
+      parentName: string;
+      emergencyPhone: string;
+      notes?: string;
+    }
+  ): Promise<StudentConsentRecord[]> {
+    const current = await this.getConsentRecords(tenantId);
+    const exists = current.some(
+      (r) => r.campaignId === payload.campaignId && r.studentId === payload.studentId
+    );
+
+    const updated = exists
+      ? recordParentalConsent(
+          current,
+          payload.campaignId,
+          payload.studentId,
+          payload.decision,
+          payload.parentName,
+          payload.emergencyPhone,
+          payload.notes
+        )
+      : [
+          ...current,
+          {
+            id: `con-${Date.now()}`,
+            campaignId: payload.campaignId,
+            studentId: payload.studentId,
+            studentName: payload.studentName || 'Student',
+            admissionNo: payload.admissionNo || 'DPGA/2021/1042',
+            classSection: payload.classSection || 'Class 10-A',
+            rollNo: payload.rollNo || '14',
+            status: payload.decision,
+            parentName: payload.parentName,
+            emergencyPhone: payload.emergencyPhone,
+            decidedAt: new Date().toISOString(),
+            specialMedicalNotes: payload.notes,
+          },
+        ];
+
+    this.consentRecordsByTenant.set(tenantId, updated);
+    return updated.map((rec) => ({ ...rec }));
   }
 
   // 10. Dashboard Analytics

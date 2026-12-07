@@ -5,6 +5,8 @@ import {
   getAuthorizedPassengerManifest,
   INITIAL_STUDENT_CONSENTS,
 } from '../consent';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('Parental Digital Consent & Field Trip Authorization Engine', () => {
   it('records parent digital consent decision with emergency contact and medical declarations', () => {
@@ -60,5 +62,23 @@ describe('Parental Digital Consent & Field Trip Authorization Engine', () => {
     expect(manifest).toHaveLength(2);
     expect(manifest.map((s) => s.studentName)).toEqual(['Aarav Mehta', 'Diya Sharma']);
     expect(manifest.every((s) => s.status === 'GRANTED')).toBe(true);
+  });
+
+  it('persists new and updated parental consent decisions across Parent and Admin manifests', async () => {
+    const updated = await repository.saveConsentDecision(MOCK_TENANT.id, {
+      campaignId: 'cmp-02',
+      studentId: 'std-rohan',
+      studentName: 'Rohan Mehra',
+      admissionNo: 'DPGA/2021/1045',
+      classSection: 'Class 10-A',
+      rollNo: '02',
+      decision: 'GRANTED',
+      parentName: 'Mr. Rajesh Mehra',
+      emergencyPhone: '+91 98111 22334',
+      notes: 'No food allergies',
+    });
+
+    const manifest = getAuthorizedPassengerManifest(updated, 'cmp-02');
+    expect(manifest.some((r) => r.studentId === 'std-rohan' && r.status === 'GRANTED')).toBe(true);
   });
 });

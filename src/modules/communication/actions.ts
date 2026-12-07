@@ -10,6 +10,7 @@ import type {
   GrievancePriority,
   GrievanceTicket,
 } from './grievance';
+import type { StudentConsentRecord } from './consent';
 
 export async function publishNoticeAction(payload: {
   title: string;
@@ -221,6 +222,42 @@ export async function resolveGrievanceTicketAction(payload: {
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to resolve ticket.',
+    };
+  }
+}
+
+export async function recordParentalConsentAction(payload: {
+  campaignId: string;
+  studentId: string;
+  studentName?: string;
+  admissionNo?: string;
+  classSection?: string;
+  rollNo?: string;
+  decision: 'GRANTED' | 'DECLINED';
+  parentName: string;
+  emergencyPhone: string;
+  notes?: string;
+}): Promise<{ success: boolean; records?: StudentConsentRecord[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    if (!payload.parentName.trim() || !payload.emergencyPhone.trim()) {
+      return { success: false, error: 'Guardian name and emergency phone number are required.' };
+    }
+
+    const records = await repository.saveConsentDecision(auth.tenantId, {
+      ...payload,
+      parentName: payload.parentName.trim(),
+      emergencyPhone: payload.emergencyPhone.trim(),
+      notes: payload.notes?.trim(),
+    });
+
+    revalidatePath('/portal/admin/consent');
+    revalidatePath('/portal/parent/consent');
+    return { success: true, records };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to save parental consent decision.',
     };
   }
 }
