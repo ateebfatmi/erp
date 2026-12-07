@@ -19,6 +19,8 @@ import {
   LeaveRequest,
   processLeaveDecision,
 } from '@/modules/attendance/leave';
+import { markClassAttendanceAction } from '@/modules/attendance/actions';
+import type { StudentAttendance, StudentEnrollment } from '@/lib/database/types';
 
 interface StudentRosterItem {
   id: string;
@@ -26,6 +28,22 @@ interface StudentRosterItem {
   rollNo: string;
   status: 'PRESENT' | 'ABSENT' | 'ON_LEAVE' | 'LATE';
   timeIn?: string;
+}
+
+type RosterStatus = StudentRosterItem['status'];
+
+function fromRepoStatus(status?: StudentAttendance['status']): RosterStatus {
+  if (status === 'absent') return 'ABSENT';
+  if (status === 'late') return 'LATE';
+  if (status === 'excused' || status === 'half_day') return 'ON_LEAVE';
+  return 'PRESENT';
+}
+
+function toRepoStatus(status: RosterStatus): 'present' | 'absent' | 'late' | 'excused' {
+  if (status === 'ABSENT') return 'absent';
+  if (status === 'LATE') return 'late';
+  if (status === 'ON_LEAVE') return 'excused';
+  return 'present';
 }
 
 const INITIAL_ROSTER: StudentRosterItem[] = [
@@ -74,8 +92,37 @@ const INITIAL_TEACHER_INBOX: LeaveRequest[] = [
   },
 ];
 
-export function TeacherAttendanceManager() {
-  const [roster, setRoster] = useState<StudentRosterItem[]>(INITIAL_ROSTER);
+interface TeacherAttendanceManagerProps {
+  initialEnrollments?: StudentEnrollment[];
+  initialAttendance?: StudentAttendance[];
+  attendanceDate?: string;
+  sectionLabel?: string;
+}
+
+export function TeacherAttendanceManager({
+  initialEnrollments,
+  initialAttendance = [],
+  attendanceDate = '2026-11-24',
+  sectionLabel = 'Grade 10-A',
+}: TeacherAttendanceManagerProps = {}) {
+  const [roster, setRoster] = useState<StudentRosterItem[]>(() => {
+    if (!initialEnrollments || initialEnrollments.length === 0) {
+      return INITIAL_ROSTER;
+    }
+    const statusByEnr = new Map(initialAttendance.map((a) => [a.enrollment_id, a.status]));
+    return initialEnrollments.map((enr) => {
+      const mapped = fromRepoStatus(statusByEnr.get(enr.id));
+      return {
+        id: enr.id,
+        name: enr.student?.full_name || 'Student',
+        rollNo: String(enr.roll_number || '01').padStart(2, '0'),
+        status: mapped,
+        timeIn: mapped === 'PRESENT' ? '07:48 AM' : mapped === 'LATE' ? '08:12 AM' : undefined,
+      };
+    });
+  });
+  const [selectedDate, setSelectedDate] = useState(attendanceDate);
+  const [saving, setSaving] = useState(false);
   const [inbox, setInbox] = useState<LeaveRequest[]>(INITIAL_TEACHER_INBOX);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -140,11 +187,33 @@ export function TeacherAttendanceManager() {
     toast.success('Exported daily attendance muster roll to CSV');
   };
 
-  const handlePublishRollCall = () => {
-    const msg = `Daily Muster Roll finalized! ${presentCount} Present, ${absentCount} Absent, ${onLeaveCount} on Leave. Automated attendance SMS sent to absent parents.`;
-    setFeedback(msg);
-    toast.success('Daily Muster Roll finalized & parent alerts dispatched');
-    setTimeout(() => setFeedback(null), 6000);
+  const handlePublishRollCall = async () => {
+    setSaving(true);
+    try {
+      const repoRecords = roster
+        .filter((r) => !r.id.startsWith('std-'))
+        .map((r) => ({
+          enrollmentId: r.id,
+          status: toRepoStatus(r.status),
+        }));
+
+      if (repoRecords.length > 0) {
+        await markClassAttendanceAction({
+          attendanceDate: selectedDate,
+          records: repoRecords,
+        });
+      }
+
+      const msg = `Daily Muster Roll saved for ${selectedDate}! ${presentCount} Present, ${absentCount} Absent, ${onLeaveCount} on Leave.${
+        absentCount > 0 ? ' Parent absence alerts queued.' : ''
+      }`;
+      setFeedback(msg);
+      toast.success('Daily Muster Roll saved & parent alerts dispatched');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save attendance muster');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -169,7 +238,7 @@ export function TeacherAttendanceManager() {
             </div>
             <div>
               <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Class Section</p>
-              <p className="text-lg font-bold text-slate-900">Grade 10-A</p>
+              <p className="text-lg font-bold text-slate-900">{sectionLabel}</p>
               <p className="text-[10px] text-slate-500">{roster.length} Enrolled Students</p>
             </div>
           </CardContent>
@@ -277,13 +346,20 @@ export function TeacherAttendanceManager() {
 
       {/* SECTION 2: DAILY MUSTER ROLL */}
       <Card className="border-slate-200 shadow-xs">
-        <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+        <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <CardTitle className="text-sm font-semibold text-slate-900">
               Daily Class Attendance Muster Roll
             </CardTitle>
-            <CardDescription className="text-xs text-slate-500">
-              Date: {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
+            <CardDescription className="text-xs text-slate-500 flex flex-wrap items-center gap-2 mt-1">
+              <span>Roll Date:</span>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                aria-label="Muster attendance date"
+                className="px-2 py-0.5 border border-slate-200 rounded text-xs font-mono text-slate-800 bg-white"
+              />
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -307,11 +383,12 @@ export function TeacherAttendanceManager() {
             </Button>
             <Button
               size="sm"
+              disabled={saving}
               onClick={handlePublishRollCall}
               className="text-xs h-8 bg-slate-900 hover:bg-slate-800 text-white flex items-center gap-1.5"
             >
               <Send className="h-3.5 w-3.5" />
-              Finalize & Dispatch SMS
+              {saving ? 'Saving...' : 'Finalize & Save Muster'}
             </Button>
           </div>
         </CardHeader>

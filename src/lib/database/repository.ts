@@ -330,6 +330,14 @@ class ErpRepository {
   }
 
   // 5. Attendance
+  async getLatestAttendanceDate(tenantId: string): Promise<string> {
+    const dates = this.attendance
+      .filter((a) => a.tenant_id === tenantId)
+      .map((a) => a.attendance_date)
+      .sort((a, b) => b.localeCompare(a));
+    return dates[0] || '2026-11-24';
+  }
+
   async getAttendanceByDate(
     tenantId: string,
     attendanceDate: string,
@@ -474,11 +482,13 @@ class ErpRepository {
     const totalEmployees = this.employees.filter((emp) => emp.tenant_id === tenantId).length;
     const totalCampuses = this.campuses.filter((c) => c.tenant_id === tenantId).length;
 
-    const todayStr = '2026-11-24';
+    const todayStr = await this.getLatestAttendanceDate(tenantId);
     const todayAttendance = this.attendance.filter(
       (a) => a.tenant_id === tenantId && a.attendance_date === todayStr
     );
-    const presentCount = todayAttendance.filter((a) => a.status === 'present').length;
+    const presentCount = todayAttendance.filter(
+      (a) => a.status === 'present' || a.status === 'late'
+    ).length;
     const attendanceRate = todayAttendance.length > 0 
       ? Math.round((presentCount / todayAttendance.length) * 100) 
       : 95;

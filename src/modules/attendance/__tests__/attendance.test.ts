@@ -39,4 +39,13 @@ describe('Attendance Engine & Register Checks', () => {
     const duplicates = updatedRecords.filter((r) => r.enrollment_id === 'enr-aarav');
     expect(duplicates.length).toBe(1);
   });
+
+  it('tracks the latest recorded attendance date for dashboard and portal summaries', async () => {
+    const latest = await repository.getLatestAttendanceDate(tenantId);
+    expect(latest).toBe(testDate);
+
+    const analytics = await repository.getDashboardAnalytics(tenantId);
+    expect(analytics.todayAttendanceRate).toBeGreaterThanOrEqual(0);
+    expect(analytics.todayAttendanceRate).toBeLessThanOrEqual(100);
+  });
 });

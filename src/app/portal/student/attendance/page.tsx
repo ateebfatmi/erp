@@ -11,7 +11,8 @@ export default async function StudentAttendancePage() {
   const studentName = enr?.student?.full_name || 'Aarav Mehta';
   const classLabel = enr ? `${enr.class_name || 'Class 10'}-${enr.section_name || 'A'}` : 'Class 10-A';
   const admissionNo = enr?.student?.admission_number || 'DPGA/2021/1042';
-  const todayRecords = await repository.getAttendanceByDate(auth.tenantId, '2026-11-22');
+  const latestDate = await repository.getLatestAttendanceDate(auth.tenantId);
+  const todayRecords = await repository.getAttendanceByDate(auth.tenantId, latestDate);
   const enrAtt = enr ? todayRecords.find((r) => r.enrollment_id === enr.id) : undefined;
 
   return (
