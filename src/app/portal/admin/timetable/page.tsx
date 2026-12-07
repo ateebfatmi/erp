@@ -7,8 +7,20 @@ import { TimetableBuilder } from '@/components/modules/timetable/timetable-build
 
 export default async function TimetablePage() {
   const auth = await getVerifiedAuthContext();
-  const slots = await repository.getTimetableSlots(auth.tenantId, 'sec-10-a');
-  const employees = await repository.getEmployees(auth.tenantId);
+  const [slots, employees, classes, sections] = await Promise.all([
+    repository.getTimetableSlots(auth.tenantId),
+    repository.getEmployees(auth.tenantId),
+    repository.getClasses(auth.tenantId),
+    repository.getSections(auth.tenantId),
+  ]);
+
+  const sectionOptions = sections.map((sec) => {
+    const cls = classes.find((c) => c.id === sec.class_id);
+    return {
+      id: sec.id,
+      label: `${cls?.name || 'Class'} - Section ${sec.name}`,
+    };
+  });
 
   const teacherNames = employees.map((e) => e.full_name);
   const subjects = [
@@ -35,12 +47,12 @@ export default async function TimetablePage() {
             Zero-conflict scheduling across teacher availability, room capacity, and bell periods.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant="success" className="gap-1">
             <CheckCircle2 className="h-3.5 w-3.5" /> Conflict Detection Active
           </Badge>
           <Badge variant="default">
-            Class 10 - Section A
+            {sectionOptions.length} Active Sections
           </Badge>
         </div>
       </div>
@@ -50,6 +62,7 @@ export default async function TimetablePage() {
         initialSlots={slots}
         teachers={teacherNames}
         subjects={subjects}
+        sections={sectionOptions}
         tenantId={auth.tenantId}
       />
     </div>

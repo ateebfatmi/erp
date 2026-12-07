@@ -71,7 +71,7 @@ export default async function StudentsPage({
                     </Link>
                   )}
                 </form>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <BulkImportModal
                     classId={classes[0]?.id || 'class-10'}
                     sectionId={sections[0]?.id || 'sec-10-a'}

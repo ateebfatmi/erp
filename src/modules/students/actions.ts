@@ -31,7 +31,14 @@ export async function createStudentAction(formData: FormData) {
     campusId,
   });
 
+  revalidatePath('/portal/admin');
   revalidatePath('/portal/admin/students');
+  revalidatePath('/portal/admin/fees');
+  revalidatePath('/portal/admin/attendance');
+  revalidatePath('/portal/admin/documents');
+  revalidatePath('/portal/teacher');
+  revalidatePath('/portal/teacher/attendance');
+  revalidatePath('/portal/teacher/marks');
   return { success: true, data: enrollment };
 }
 

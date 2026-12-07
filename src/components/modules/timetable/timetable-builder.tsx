@@ -25,17 +25,29 @@ import {
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
 const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
+interface SectionOption {
+  id: string;
+  label: string;
+}
+
 export function TimetableBuilder({
   initialSlots,
   teachers,
   subjects,
+  sections = [
+    { id: 'sec-10-a', label: 'Class 10 - Section A' },
+    { id: 'sec-10-b', label: 'Class 10 - Section B' },
+    { id: 'sec-9-a', label: 'Class 9 - Section A' },
+  ],
   tenantId = 'tenant-dpga-delhi',
 }: {
   initialSlots: TimetableSlot[];
   teachers: string[];
   subjects: string[];
+  sections?: SectionOption[];
   tenantId?: string;
 }) {
+  const [selectedSectionId, setSelectedSectionId] = useState(sections[0]?.id || 'sec-10-a');
   const [viewMode, setViewMode] = useState<'day' | 'matrix'>('matrix');
   const [selectedDay, setSelectedDay] = useState<(typeof DAYS)[number]>('monday');
   const [slots, setSlots] = useState<TimetableSlot[]>(initialSlots);
@@ -48,9 +60,13 @@ export function TimetableBuilder({
   const [teacherName, setTeacherName] = useState(teachers[0] || 'Mrs. Sunita Deshmukh');
   const [roomNumber, setRoomNumber] = useState('Room 302');
 
-  // Realtime conflict check
+  const activeSectionLabel =
+    sections.find((s) => s.id === selectedSectionId)?.label || 'Class 10 - Section A';
+  const sectionSlots = slots.filter((s) => s.section_id === selectedSectionId);
+
+  // Realtime conflict check across all sections
   const conflict = checkTimetableConflict(slots, {
-    sectionId: 'sec-10-a',
+    sectionId: selectedSectionId,
     dayOfWeek: selectedDay,
     periodNumber,
     teacherName,
@@ -60,7 +76,7 @@ export function TimetableBuilder({
   const handleOpenCellModal = (day: (typeof DAYS)[number], period: number) => {
     setSelectedDay(day);
     setPeriodNumber(period);
-    const existing = slots.find((s) => s.day_of_week === day && s.period_number === period);
+    const existing = sectionSlots.find((s) => s.day_of_week === day && s.period_number === period);
     if (existing) {
       setSubjectName(existing.subject_name);
       setTeacherName(existing.teacher_name);
@@ -75,7 +91,7 @@ export function TimetableBuilder({
     setSaving(true);
     try {
       const res = await saveTimetableSlotAction({
-        sectionId: 'sec-10-a',
+        sectionId: selectedSectionId,
         dayOfWeek: selectedDay,
         periodNumber,
         subjectName,
@@ -87,7 +103,7 @@ export function TimetableBuilder({
         id: `slot-${Date.now()}`,
         tenant_id: tenantId,
         academic_session_id: 'session-2025-2026',
-        section_id: 'sec-10-a',
+        section_id: selectedSectionId,
         period_number: periodNumber,
         period_name: `Period ${periodNumber}`,
         start_time: `${String(7 + periodNumber).padStart(2, '0')}:00`,
@@ -99,11 +115,20 @@ export function TimetableBuilder({
       };
 
       setSlots((prev) => [
-        ...prev.filter((s) => !(s.day_of_week === selectedDay && s.period_number === periodNumber)),
+        ...prev.filter(
+          (s) =>
+            !(
+              s.section_id === selectedSectionId &&
+              s.day_of_week === selectedDay &&
+              s.period_number === periodNumber
+            )
+        ),
         persistedSlot,
       ]);
       setIsModalOpen(false);
-      toast.success(`Saved ${subjectName} (${selectedDay.toUpperCase()} Period ${periodNumber})`);
+      toast.success(
+        `Saved ${subjectName} for ${activeSectionLabel} (${selectedDay.toUpperCase()} Period ${periodNumber})`
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Unable to save timetable slot.');
     } finally {
@@ -111,7 +136,7 @@ export function TimetableBuilder({
     }
   };
 
-  const currentDaySlots = slots
+  const currentDaySlots = sectionSlots
     .filter((s) => s.day_of_week === selectedDay)
     .sort((a, b) => a.period_number - b.period_number);
 
@@ -120,6 +145,18 @@ export function TimetableBuilder({
       {/* Controls & Day Selector */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs no-print">
         <div className="flex items-center gap-2 flex-wrap">
+          <select
+            aria-label="Select Timetable Section"
+            value={selectedSectionId}
+            onChange={(e) => setSelectedSectionId(e.target.value)}
+            className="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800"
+          >
+            {sections.map((sec) => (
+              <option key={sec.id} value={sec.id}>
+                {sec.label}
+              </option>
+            ))}
+          </select>
           <div className="flex items-center border border-slate-200 rounded-lg p-0.5 bg-slate-50 text-xs">
             <button
               type="button"
@@ -191,10 +228,10 @@ export function TimetableBuilder({
           <CardHeader className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
               <LayoutGrid className="h-4 w-4 text-blue-600" />
-              Master Weekly Timetable Matrix &mdash; Class 10 (Section A)
+              Master Weekly Timetable Matrix &mdash; {activeSectionLabel}
             </CardTitle>
             <Badge variant="outline" className="text-xs">
-              {slots.length} Total Slots Configured
+              {sectionSlots.length} Section Slots ({slots.length} Campus Total)
             </Badge>
           </CardHeader>
           <CardContent className="p-0 overflow-x-auto">
@@ -221,7 +258,7 @@ export function TimetableBuilder({
                       {day}
                     </td>
                     {PERIODS.map((p) => {
-                      const slot = slots.find((s) => s.day_of_week === day && s.period_number === p);
+                      const slot = sectionSlots.find((s) => s.day_of_week === day && s.period_number === p);
                       return (
                         <td key={p} className="p-1.5 border-r border-slate-100 align-top">
                           {slot ? (
@@ -321,7 +358,7 @@ export function TimetableBuilder({
               <div>
                 <CardTitle className="text-base font-bold">Allocate Period Slot</CardTitle>
                 <p className="text-xs text-slate-500 capitalize">
-                  {selectedDay} &bull; Class 10A
+                  {selectedDay} &bull; {activeSectionLabel}
                 </p>
               </div>
               <button
