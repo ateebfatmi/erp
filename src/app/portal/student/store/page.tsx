@@ -10,7 +10,10 @@ export const metadata: Metadata = {
 
 export default async function StudentStorePage() {
   const auth = await getVerifiedAuthContext();
-  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const [enrollments, storeState] = await Promise.all([
+    repository.getEnrollments(auth.tenantId),
+    repository.getStoreState(auth.tenantId),
+  ]);
   const enr = enrollments[0];
 
   const studentName = enr?.student?.full_name || 'Aarav Mehta';
@@ -25,12 +28,14 @@ export default async function StudentStorePage() {
         </p>
       </div>
       <SchoolStoreManager
-        viewMode="parent"
+        viewMode="student"
         currentStudent={{
           admissionNo,
           studentName,
           gradeClass,
         }}
+        initialCatalog={storeState.catalog}
+        initialOrders={storeState.orders}
       />
     </div>
   );

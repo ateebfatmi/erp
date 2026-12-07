@@ -2,12 +2,16 @@ import React from 'react';
 import { Boxes, PackageCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { StockRequisitionManager } from '@/components/modules/inventory/stock-requisition-manager';
 
 export default async function TeacherRequisitionPage() {
   const auth = await getVerifiedAuthContext();
-  const faculty = await resolveActiveFaculty(auth.tenantId);
+  const [faculty, requisitions] = await Promise.all([
+    resolveActiveFaculty(auth.tenantId),
+    repository.getRequisitions(auth.tenantId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -35,6 +39,7 @@ export default async function TeacherRequisitionPage() {
         role="teacher"
         userDepartment="SCIENCE_LAB"
         userName={faculty?.full_name || 'Mrs. Sunita Deshmukh'}
+        initialRequisitions={requisitions}
       />
     </div>
   );

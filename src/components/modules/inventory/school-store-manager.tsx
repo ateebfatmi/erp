@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import {
   StoreItem,
@@ -8,9 +8,12 @@ import {
   UniformSize,
   INITIAL_STORE_CATALOG,
   INITIAL_STORE_ORDERS,
-  createStoreReservation,
-  markOrderCollected,
 } from '@/modules/inventory/school-store';
+import {
+  createStoreReservationAction,
+  markStoreOrderCollectedAction,
+  adjustStoreStockAction,
+} from '@/modules/inventory/actions';
 import {
   BookOpen,
   Shirt,
@@ -36,18 +39,27 @@ interface SchoolStoreManagerProps {
     studentName: string;
     gradeClass: string;
   };
+  initialCatalog?: StoreItem[];
+  initialOrders?: StoreOrder[];
 }
 
 export function SchoolStoreManager({
   viewMode = 'admin',
   currentStudent = {
-    admissionNo: 'ADM-2024-001',
-    studentName: 'Aarav Mehta',
+    admissionNo: 'DPGA/2021/1042',
+    studentName: 'Aarav Sharma',
     gradeClass: 'Class 10A',
   },
+  initialCatalog,
+  initialOrders,
 }: SchoolStoreManagerProps) {
-  const [catalog, setCatalog] = useState<StoreItem[]>(INITIAL_STORE_CATALOG);
-  const [orders, setOrders] = useState<StoreOrder[]>(INITIAL_STORE_ORDERS);
+  const [catalog, setCatalog] = useState<StoreItem[]>(
+    initialCatalog && initialCatalog.length > 0 ? initialCatalog : INITIAL_STORE_CATALOG
+  );
+  const [orders, setOrders] = useState<StoreOrder[]>(
+    initialOrders && initialOrders.length > 0 ? initialOrders : INITIAL_STORE_ORDERS
+  );
+  const [, startTransition] = useTransition();
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   
@@ -120,51 +132,63 @@ export function SchoolStoreManager({
   const handleConfirmReservation = () => {
     if (cartEntries.length === 0) return;
 
-    try {
-      const requestedItems = cartEntries.map(([itemId, data]) => ({
-        itemId,
-        quantity: data.quantity,
-        selectedSize: data.selectedSize,
-      }));
+    const requestedItems = cartEntries.map(([itemId, data]) => ({
+      itemId,
+      quantity: data.quantity,
+      selectedSize: data.selectedSize,
+    }));
 
-      const result = createStoreReservation({
+    startTransition(async () => {
+      const res = await createStoreReservationAction({
         admissionNo: currentStudent.admissionNo,
         studentName: currentStudent.studentName,
         gradeClass: currentStudent.gradeClass,
         requestedItems,
-        catalog,
-        paymentStatus: 'PAID',
-        pickupSlot: 'Counter B (Ground Floor - Main Atrium) • Ready for Collection',
       });
 
-      setCatalog(result.updatedCatalog);
-      setOrders([result.order, ...orders]);
+      if (!res.success || !res.order || !res.catalog || !res.orders) {
+        toast.error(res.error || 'Error creating reservation');
+        return;
+      }
+
+      setCatalog(res.catalog);
+      setOrders(res.orders);
       setCart({});
-      setShowOrderSuccessModal(result.order);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Error creating reservation');
-    }
+      setShowOrderSuccessModal(res.order);
+      toast.success(`Pickup reservation ${res.order.id} confirmed!`);
+    });
   };
 
   const handleMarkCollected = (orderId: string) => {
-    const updated = markOrderCollected(orders, orderId);
-    setOrders(updated);
-    if (selectedOrderForSlip?.id === orderId) {
-      setSelectedOrderForSlip((prev) => prev ? { ...prev, fulfillmentStatus: 'COLLECTED' } : null);
-    }
+    startTransition(async () => {
+      const res = await markStoreOrderCollectedAction(orderId);
+      if (!res.success || !res.orders) {
+        toast.error(res.error || 'Unable to update order status');
+        return;
+      }
+      setOrders(res.orders);
+      if (selectedOrderForSlip?.id === orderId) {
+        setSelectedOrderForSlip((prev) =>
+          prev ? { ...prev, fulfillmentStatus: 'COLLECTED' } : null
+        );
+      }
+      toast.success(`Order ${orderId} marked as collected.`);
+    });
   };
 
   const handleUpdateStock = (itemId: string) => {
     const delta = quickStockDelta[itemId] || 0;
     if (delta === 0) return;
-    setCatalog((prev) =>
-      prev.map((item) =>
-        item.id === itemId
-          ? { ...item, availableStock: Math.max(0, item.availableStock + delta) }
-          : item
-      )
-    );
-    setQuickStockDelta((prev) => ({ ...prev, [itemId]: 0 }));
+    startTransition(async () => {
+      const res = await adjustStoreStockAction({ itemId, delta });
+      if (!res.success || !res.catalog) {
+        toast.error(res.error || 'Unable to update store stock');
+        return;
+      }
+      setCatalog(res.catalog);
+      setQuickStockDelta((prev) => ({ ...prev, [itemId]: 0 }));
+      toast.success('Store inventory updated.');
+    });
   };
 
   // Metrics

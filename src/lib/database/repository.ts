@@ -64,6 +64,24 @@ import {
   recordParentalConsent,
   type StudentConsentRecord,
 } from '@/modules/communication/consent';
+import {
+  INITIAL_REQUISITIONS,
+  createRequisition,
+  updateRequisitionStatus,
+  type DepartmentType,
+  type IndentRequisition,
+  type RequisitionPriority,
+  type RequisitionStatus,
+} from '@/modules/inventory/requisition';
+import {
+  INITIAL_STORE_CATALOG,
+  INITIAL_STORE_ORDERS,
+  createStoreReservation,
+  markOrderCollected,
+  type StoreItem,
+  type StoreOrder,
+  type UniformSize,
+} from '@/modules/inventory/school-store';
 
 export interface PortalHomeworkRecord {
   id: string;
@@ -357,6 +375,9 @@ class ErpRepository {
     INITIAL_GRIEVANCE_TICKETS.map((record) => ({ tenantId: MOCK_TENANT.id, record }));
   private ptmSlotsByTenant = new Map<string, PtmSlot[]>();
   private consentRecordsByTenant = new Map<string, StudentConsentRecord[]>();
+  private requisitionsByTenant = new Map<string, IndentRequisition[]>();
+  private storeCatalogByTenant = new Map<string, StoreItem[]>();
+  private storeOrdersByTenant = new Map<string, StoreOrder[]>();
 
   private ensurePtmSlots(tenantId: string): PtmSlot[] {
     let list = this.ptmSlotsByTenant.get(tenantId);
@@ -1400,68 +1421,6 @@ class ErpRepository {
     return updated.map((slot) => ({ ...slot }));
   }
 
-  // 9j. Parental Excursion & Medical Consent
-  async getConsentRecords(tenantId: string): Promise<StudentConsentRecord[]> {
-    let list = this.consentRecordsByTenant.get(tenantId);
-    if (!list) {
-      list = structuredClone(INITIAL_STUDENT_CONSENTS);
-      this.consentRecordsByTenant.set(tenantId, list);
-    }
-    return list.map((rec) => ({ ...rec }));
-  }
-
-  async saveConsentDecision(
-    tenantId: string,
-    payload: {
-      campaignId: string;
-      studentId: string;
-      studentName?: string;
-      admissionNo?: string;
-      classSection?: string;
-      rollNo?: string;
-      decision: 'GRANTED' | 'DECLINED';
-      parentName: string;
-      emergencyPhone: string;
-      notes?: string;
-    }
-  ): Promise<StudentConsentRecord[]> {
-    const current = await this.getConsentRecords(tenantId);
-    const exists = current.some(
-      (r) => r.campaignId === payload.campaignId && r.studentId === payload.studentId
-    );
-
-    const updated = exists
-      ? recordParentalConsent(
-          current,
-          payload.campaignId,
-          payload.studentId,
-          payload.decision,
-          payload.parentName,
-          payload.emergencyPhone,
-          payload.notes
-        )
-      : [
-          ...current,
-          {
-            id: `con-${Date.now()}`,
-            campaignId: payload.campaignId,
-            studentId: payload.studentId,
-            studentName: payload.studentName || 'Student',
-            admissionNo: payload.admissionNo || 'DPGA/2021/1042',
-            classSection: payload.classSection || 'Class 10-A',
-            rollNo: payload.rollNo || '14',
-            status: payload.decision,
-            parentName: payload.parentName,
-            emergencyPhone: payload.emergencyPhone,
-            decidedAt: new Date().toISOString(),
-            specialMedicalNotes: payload.notes,
-          },
-        ];
-
-    this.consentRecordsByTenant.set(tenantId, updated);
-    return updated.map((rec) => ({ ...rec }));
-  }
-
   async releasePtmSlot(tenantId: string, slotId: string): Promise<PtmSlot[]> {
     const current = this.ensurePtmSlots(tenantId);
     const updated = cancelPtmSlot(current, slotId);
@@ -1529,6 +1488,130 @@ class ErpRepository {
 
     this.consentRecordsByTenant.set(tenantId, updated);
     return updated.map((rec) => ({ ...rec }));
+  }
+
+  // 9k. Departmental Stock Requisitions
+  async getRequisitions(tenantId: string): Promise<IndentRequisition[]> {
+    let list = this.requisitionsByTenant.get(tenantId);
+    if (!list) {
+      list = structuredClone(INITIAL_REQUISITIONS);
+      this.requisitionsByTenant.set(tenantId, list);
+    }
+    return list.map((r) => ({ ...r }));
+  }
+
+  async submitRequisition(
+    tenantId: string,
+    payload: {
+      department: DepartmentType;
+      requesterName: string;
+      requesterEmployeeCode: string;
+      itemName: string;
+      quantityRequested: number;
+      unit: string;
+      priority: RequisitionPriority;
+      justificationPurpose: string;
+    }
+  ): Promise<{ requisition: IndentRequisition; requisitions: IndentRequisition[] }> {
+    const current = await this.getRequisitions(tenantId);
+    const requisition = createRequisition({
+      ...payload,
+      sequence: current.length + 90,
+    });
+    const next = [requisition, ...current];
+    this.requisitionsByTenant.set(tenantId, next);
+    return { requisition, requisitions: next.map((r) => ({ ...r })) };
+  }
+
+  async advanceRequisitionStatus(
+    tenantId: string,
+    reqId: string,
+    newStatus: RequisitionStatus,
+    remarks: string
+  ): Promise<{ updatedItem?: IndentRequisition; requisitions: IndentRequisition[] }> {
+    const current = await this.getRequisitions(tenantId);
+    const { updatedRecords, updatedItem } = updateRequisitionStatus(
+      current,
+      reqId,
+      newStatus,
+      remarks
+    );
+    this.requisitionsByTenant.set(tenantId, updatedRecords);
+    return { updatedItem, requisitions: updatedRecords.map((r) => ({ ...r })) };
+  }
+
+  // 9l. Campus Bookstore & Uniform Store
+  async getStoreState(tenantId: string): Promise<{ catalog: StoreItem[]; orders: StoreOrder[] }> {
+    let catalog = this.storeCatalogByTenant.get(tenantId);
+    if (!catalog) {
+      catalog = structuredClone(INITIAL_STORE_CATALOG);
+      this.storeCatalogByTenant.set(tenantId, catalog);
+    }
+    let orders = this.storeOrdersByTenant.get(tenantId);
+    if (!orders) {
+      orders = structuredClone(INITIAL_STORE_ORDERS).map((o, idx) =>
+        idx === 0 ? { ...o, admissionNo: 'DPGA/2021/1042', studentName: 'Aarav Sharma' } : o
+      );
+      this.storeOrdersByTenant.set(tenantId, orders);
+    }
+    return {
+      catalog: catalog.map((c) => ({ ...c })),
+      orders: orders.map((o) => ({ ...o, items: [...o.items] })),
+    };
+  }
+
+  async reserveStoreItems(
+    tenantId: string,
+    payload: {
+      admissionNo: string;
+      studentName: string;
+      gradeClass: string;
+      requestedItems: Array<{ itemId: string; quantity: number; selectedSize?: UniformSize }>;
+    }
+  ): Promise<{ order: StoreOrder; catalog: StoreItem[]; orders: StoreOrder[] }> {
+    const state = await this.getStoreState(tenantId);
+    const result = createStoreReservation({
+      admissionNo: payload.admissionNo,
+      studentName: payload.studentName,
+      gradeClass: payload.gradeClass,
+      requestedItems: payload.requestedItems,
+      catalog: state.catalog,
+      paymentStatus: 'PAID',
+      pickupSlot: 'Counter B (Ground Floor - Main Atrium) • Ready for Collection',
+    });
+    const nextOrders = [result.order, ...state.orders];
+    this.storeCatalogByTenant.set(tenantId, result.updatedCatalog);
+    this.storeOrdersByTenant.set(tenantId, nextOrders);
+    return {
+      order: result.order,
+      catalog: result.updatedCatalog.map((c) => ({ ...c })),
+      orders: nextOrders.map((o) => ({ ...o, items: [...o.items] })),
+    };
+  }
+
+  async collectStoreOrder(
+    tenantId: string,
+    orderId: string
+  ): Promise<{ orders: StoreOrder[] }> {
+    const state = await this.getStoreState(tenantId);
+    const updatedOrders = markOrderCollected(state.orders, orderId);
+    this.storeOrdersByTenant.set(tenantId, updatedOrders);
+    return { orders: updatedOrders.map((o) => ({ ...o, items: [...o.items] })) };
+  }
+
+  async adjustStoreStock(
+    tenantId: string,
+    itemId: string,
+    delta: number
+  ): Promise<{ catalog: StoreItem[] }> {
+    const state = await this.getStoreState(tenantId);
+    const nextCatalog = state.catalog.map((item) =>
+      item.id === itemId
+        ? { ...item, availableStock: Math.max(0, item.availableStock + delta) }
+        : item
+    );
+    this.storeCatalogByTenant.set(tenantId, nextCatalog);
+    return { catalog: nextCatalog.map((c) => ({ ...c })) };
   }
 
   // 10. Dashboard Analytics

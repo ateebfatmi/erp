@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveParentChildContext } from '@/lib/portal/parent-context';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { SchoolStoreManager } from '@/components/modules/inventory/school-store-manager';
@@ -16,8 +17,11 @@ export default async function ParentSchoolStorePage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const { child, childrenOptions, childName, admissionNumber, compactClassLabel } =
-    await resolveParentChildContext(auth.tenantId, resolved.childId);
+  const [{ child, childrenOptions, childName, admissionNumber, compactClassLabel }, storeState] =
+    await Promise.all([
+      resolveParentChildContext(auth.tenantId, resolved.childId),
+      repository.getStoreState(auth.tenantId),
+    ]);
 
   return (
     <div className="max-w-7xl mx-auto space-y-4">
@@ -38,6 +42,8 @@ export default async function ParentSchoolStorePage({
           studentName: childName,
           gradeClass: compactClassLabel,
         }}
+        initialCatalog={storeState.catalog}
+        initialOrders={storeState.orders}
       />
     </div>
   );

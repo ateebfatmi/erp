@@ -7,12 +7,22 @@ import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 import { InventoryManager } from '@/components/modules/inventory/inventory-manager';
 import { StockRequisitionManager } from '@/components/modules/inventory/stock-requisition-manager';
 import { SchoolStoreManager } from '@/components/modules/inventory/school-store-manager';
+import type { IndentRequisition } from '@/modules/inventory/requisition';
+import type { StoreItem, StoreOrder } from '@/modules/inventory/school-store';
 
 interface UnifiedInventoryHubProps {
   initialTab?: 'assets' | 'requisitions' | 'store';
+  initialRequisitions?: IndentRequisition[];
+  initialCatalog?: StoreItem[];
+  initialOrders?: StoreOrder[];
 }
 
-export function UnifiedInventoryHub({ initialTab = 'assets' }: UnifiedInventoryHubProps) {
+export function UnifiedInventoryHub({
+  initialTab = 'assets',
+  initialRequisitions,
+  initialCatalog,
+  initialOrders,
+}: UnifiedInventoryHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
   const tabs: SubTabItem[] = [
@@ -53,9 +63,17 @@ export function UnifiedInventoryHub({ initialTab = 'assets' }: UnifiedInventoryH
       {/* Tab Panels */}
       {activeTab === 'assets' && <InventoryManager />}
 
-      {activeTab === 'requisitions' && <StockRequisitionManager role="admin" />}
+      {activeTab === 'requisitions' && (
+        <StockRequisitionManager role="admin" initialRequisitions={initialRequisitions} />
+      )}
 
-      {activeTab === 'store' && <SchoolStoreManager viewMode="admin" />}
+      {activeTab === 'store' && (
+        <SchoolStoreManager
+          viewMode="admin"
+          initialCatalog={initialCatalog}
+          initialOrders={initialOrders}
+        />
+      )}
     </div>
   );
 }

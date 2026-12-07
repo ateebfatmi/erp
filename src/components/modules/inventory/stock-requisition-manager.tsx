@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,23 +21,32 @@ import {
   StockCatalogItem,
   INITIAL_STOCK_ITEMS,
   INITIAL_REQUISITIONS,
-  createRequisition,
-  updateRequisitionStatus,
   calculateRequisitionStats,
 } from '@/modules/inventory/requisition';
+import {
+  createRequisitionAction,
+  updateRequisitionStatusAction,
+} from '@/modules/inventory/actions';
 
 interface Props {
   role?: 'teacher' | 'admin';
   userDepartment?: DepartmentType;
   userName?: string;
+  initialRequisitions?: IndentRequisition[];
 }
 
 export function StockRequisitionManager({
   role = 'teacher',
   userDepartment = 'SCIENCE_LAB',
   userName = 'Mrs. Sunita Deshmukh',
+  initialRequisitions,
 }: Props) {
-  const [requisitions, setRequisitions] = useState<IndentRequisition[]>(INITIAL_REQUISITIONS);
+  const [requisitions, setRequisitions] = useState<IndentRequisition[]>(
+    initialRequisitions && initialRequisitions.length > 0
+      ? initialRequisitions
+      : INITIAL_REQUISITIONS
+  );
+  const [, startTransition] = useTransition();
   const [catalog] = useState<StockCatalogItem[]>(INITIAL_STOCK_ITEMS);
   const [activeTab, setActiveTab] = useState<'queue' | 'raise' | 'catalog'>('queue');
   const [departmentFilter, setDepartmentFilter] = useState<DepartmentType | 'ALL'>('ALL');
@@ -75,40 +85,62 @@ export function StockRequisitionManager({
     const finalItemName = selectedStockId === 'custom' ? customItemName : (catalog.find((c) => c.id === selectedStockId)?.name || customItemName);
     if (!finalItemName.trim()) return;
 
-    const newReq = createRequisition({
-      department: reqDept,
-      requesterName: userName,
-      requesterEmployeeCode: 'DPGA/EMP/2021/048',
-      itemName: finalItemName,
-      quantityRequested: quantity,
-      unit,
-      priority,
-      justificationPurpose: justification,
-    });
+    startTransition(async () => {
+      const res = await createRequisitionAction({
+        department: reqDept,
+        requesterName: userName,
+        requesterEmployeeCode: 'DPGA/EMP/2021/048',
+        itemName: finalItemName,
+        quantityRequested: quantity,
+        unit,
+        priority,
+        justificationPurpose: justification,
+      });
 
-    setRequisitions([newReq, ...requisitions]);
-    setFeedback(`Requisition ${newReq.requisitionNumber} raised successfully for ${quantity} ${unit} of "${finalItemName}".`);
-    setJustification('');
-    setActiveTab('queue');
-    setTimeout(() => setFeedback(null), 5000);
+      if (!res.success || !res.requisition || !res.requisitions) {
+        toast.error(res.error || 'Unable to raise requisition.');
+        return;
+      }
+
+      setRequisitions(res.requisitions);
+      const msg = `Requisition ${res.requisition.requisitionNumber} raised successfully for ${quantity} ${unit} of "${finalItemName}".`;
+      setFeedback(msg);
+      toast.success(msg);
+      setJustification('');
+      setActiveTab('queue');
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   const handleUpdateStatus = (reqId: string, newStatus: RequisitionStatus) => {
-    const { updatedRecords, updatedItem } = updateRequisitionStatus(
-      requisitions,
-      reqId,
-      newStatus,
-      newStatus === 'SANCTIONED' ? 'Sanctioned by Estate Store' : newStatus === 'ISSUED_FROM_STORE' ? 'Dispatched from Central Warehouse' : 'Rejected'
-    );
-    setRequisitions(updatedRecords);
-    if (updatedItem) {
-      setFeedback(
-        newStatus === 'ISSUED_FROM_STORE'
-          ? `Requisition ${updatedItem.requisitionNumber} ISSUED! Store Voucher: ${updatedItem.storeVoucherNumber}.`
-          : `Requisition ${updatedItem.requisitionNumber} status updated to ${newStatus}.`
-      );
-      setTimeout(() => setFeedback(null), 5000);
-    }
+    const remarks =
+      newStatus === 'SANCTIONED'
+        ? 'Sanctioned by Estate Store'
+        : newStatus === 'ISSUED_FROM_STORE'
+        ? 'Dispatched from Central Warehouse'
+        : 'Rejected';
+
+    startTransition(async () => {
+      const res = await updateRequisitionStatusAction({
+        reqId,
+        newStatus,
+        remarks,
+      });
+      if (!res.success || !res.requisitions) {
+        toast.error(res.error || 'Unable to update requisition.');
+        return;
+      }
+      setRequisitions(res.requisitions);
+      if (res.updatedItem) {
+        const msg =
+          newStatus === 'ISSUED_FROM_STORE'
+            ? `Requisition ${res.updatedItem.requisitionNumber} ISSUED! Store Voucher: ${res.updatedItem.storeVoucherNumber}.`
+            : `Requisition ${res.updatedItem.requisitionNumber} status updated to ${newStatus}.`;
+        setFeedback(msg);
+        toast.success(msg);
+        setTimeout(() => setFeedback(null), 5000);
+      }
+    });
   };
 
   const filteredRequisitions = requisitions.filter((r) => {

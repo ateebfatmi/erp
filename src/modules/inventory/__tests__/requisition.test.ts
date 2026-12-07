@@ -6,6 +6,8 @@ import {
   calculateRequisitionStats,
   INITIAL_REQUISITIONS,
 } from '../requisition';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('Departmental Stock Requisition & Indent Workflow Engine', () => {
   it('formats institutional requisition numbers adhering to store convention', () => {
@@ -64,5 +66,29 @@ describe('Departmental Stock Requisition & Indent Workflow Engine', () => {
     expect(stats.sanctioned).toBe(1);
     expect(stats.issued).toBe(1);
     expect(stats.rejected).toBe(0);
+  });
+
+  it('persists teacher material indents and admin store issuance across portals', async () => {
+    const submitted = await repository.submitRequisition(MOCK_TENANT.id, {
+      department: 'COMPUTER_LAB',
+      requesterName: 'Mr. Vikram Sen',
+      requesterEmployeeCode: 'DPGA/EMP/2021/072',
+      itemName: 'Cat6 LAN Patch Cords (3m)',
+      quantityRequested: 20,
+      unit: 'Units',
+      priority: 'URGENT_REPAIR',
+      justificationPurpose: 'Practical lab switch rack maintenance',
+    });
+
+    expect(submitted.requisition.status).toBe('PENDING_APPROVAL');
+
+    const issued = await repository.advanceRequisitionStatus(
+      MOCK_TENANT.id,
+      submitted.requisition.id,
+      'ISSUED_FROM_STORE',
+      'Issued to Computer Lab'
+    );
+    expect(issued.updatedItem?.status).toBe('ISSUED_FROM_STORE');
+    expect(issued.updatedItem?.storeVoucherNumber).toBeDefined();
   });
 });
