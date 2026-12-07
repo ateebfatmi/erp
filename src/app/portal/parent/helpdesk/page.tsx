@@ -12,10 +12,12 @@ export default async function ParentHelpdeskPage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const [{ child, childrenOptions, childName, classLabel }, tickets] = await Promise.all([
-    resolveParentChildContext(auth.tenantId, resolved.childId),
-    repository.getGrievanceTickets(auth.tenantId),
-  ]);
+  const [{ child, childrenOptions, childName, classLabel }, tickets, safetyIncidents] =
+    await Promise.all([
+      resolveParentChildContext(auth.tenantId, resolved.childId),
+      repository.getGrievanceTickets(auth.tenantId),
+      repository.getSafetyIncidents(auth.tenantId),
+    ]);
 
   return (
     <div className="space-y-4">
@@ -32,6 +34,7 @@ export default async function ParentHelpdeskPage({
         key={child?.id || 'enr-aarav'}
         studentName={childName}
         initialTickets={tickets}
+        initialSafetyIncidents={safetyIncidents}
       />
     </div>
   );

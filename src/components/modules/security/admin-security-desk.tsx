@@ -7,11 +7,14 @@ import { PocsoSafetyManager } from './pocso-safety-manager';
 import { DisasterManagementManager } from './disaster-management-manager';
 import { AuditConsole } from '@/components/modules/platform/audit-console';
 import { AuditEvent } from '@/modules/security/dpdp-compliance';
+import type { SafetyIncidentReport } from '@/modules/security/pocso-safety';
 
 export function AdminSecurityDesk({
   auditEvents,
+  initialSafetyIncidents,
 }: {
   auditEvents?: AuditEvent[];
+  initialSafetyIncidents?: SafetyIncidentReport[];
 }) {
   const [activeTab, setActiveTab] = useState<'gatepass' | 'pocso-safety' | 'disaster' | 'dpdp-audit'>('gatepass');
 
@@ -81,7 +84,7 @@ export function AdminSecurityDesk({
       {activeTab === 'gatepass' ? (
         <GatepassManager />
       ) : activeTab === 'pocso-safety' ? (
-        <PocsoSafetyManager role="admin" />
+        <PocsoSafetyManager role="admin" initialIncidents={initialSafetyIncidents} />
       ) : activeTab === 'disaster' ? (
         <DisasterManagementManager />
       ) : (

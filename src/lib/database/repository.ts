@@ -119,6 +119,14 @@ import {
   type LessonPlan,
   type SyllabusUnit,
 } from '@/modules/academics/syllabus';
+import {
+  INITIAL_SAFETY_INCIDENTS,
+  fileSafetyIncident,
+  updateIncidentStatus,
+  type IncidentSeverity,
+  type SafetyIncidentReport,
+  type SafetyIncidentType,
+} from '@/modules/security/pocso-safety';
 
 export interface PortalApprovalTask {
   id: string;
@@ -447,6 +455,7 @@ class ErpRepository {
   private approvalTasksByTenant = new Map<string, PortalApprovalTask[]>();
   private syllabusUnitsByTenant = new Map<string, SyllabusUnit[]>();
   private lessonPlansByTenant = new Map<string, LessonPlan[]>();
+  private safetyIncidentsByTenant = new Map<string, SafetyIncidentReport[]>();
 
   private ensureHealthState(tenantId: string): {
     cards: StudentHealthCard[];
@@ -2361,6 +2370,53 @@ class ErpRepository {
     );
     this.lessonPlansByTenant.set(tenantId, nextPlans);
     return { lessonPlans: nextPlans.map((lp) => ({ ...lp })) };
+  }
+
+  // 9q. POCSO Safety & Confidential Reporting
+  async getSafetyIncidents(tenantId: string): Promise<SafetyIncidentReport[]> {
+    let list = this.safetyIncidentsByTenant.get(tenantId);
+    if (!list) {
+      list = structuredClone(INITIAL_SAFETY_INCIDENTS);
+      this.safetyIncidentsByTenant.set(tenantId, list);
+    }
+    return list.map((r) => ({ ...r }));
+  }
+
+  async fileSafetyIncidentRecord(
+    tenantId: string,
+    payload: {
+      incidentType: SafetyIncidentType;
+      severity: IncidentSeverity;
+      isAnonymous?: boolean;
+      complainantName?: string;
+      complainantRole?: 'PARENT' | 'TEACHER' | 'STUDENT' | 'STAFF';
+      studentAffectedName?: string;
+      incidentDate: string;
+      incidentLocation: string;
+      narrativeDescription: string;
+    }
+  ): Promise<{ report: SafetyIncidentReport; incidents: SafetyIncidentReport[] }> {
+    const current = await this.getSafetyIncidents(tenantId);
+    const report = fileSafetyIncident(payload);
+    const next = [report, ...current];
+    this.safetyIncidentsByTenant.set(tenantId, next);
+    return { report, incidents: next.map((r) => ({ ...r })) };
+  }
+
+  async resolveSafetyIncidentRecord(
+    tenantId: string,
+    incidentId: string,
+    notes: string
+  ): Promise<{ incidents: SafetyIncidentReport[] }> {
+    const current = await this.getSafetyIncidents(tenantId);
+    const updated = updateIncidentStatus(
+      current,
+      incidentId,
+      'ACTION_TAKEN_RESOLVED',
+      notes
+    );
+    this.safetyIncidentsByTenant.set(tenantId, updated);
+    return { incidents: updated.map((r) => ({ ...r })) };
   }
 
   // 10. Dashboard Analytics

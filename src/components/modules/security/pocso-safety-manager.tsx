@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -26,13 +26,16 @@ import {
   INITIAL_CPC_MEMBERS,
   INITIAL_SAFETY_INCIDENTS,
   INITIAL_SAFETY_CHECKLIST,
-  fileSafetyIncident,
-  updateIncidentStatus,
   evaluateCampusSafetyScore,
 } from '@/modules/security/pocso-safety';
+import {
+  fileSafetyIncidentAction,
+  resolveSafetyIncidentAction,
+} from '@/modules/security/actions';
 
 interface PocsoSafetyManagerProps {
   role?: 'admin' | 'parent';
+  initialIncidents?: SafetyIncidentReport[];
 }
 
 const SEVERITY_BADGES: Record<IncidentSeverity, { label: string; badge: string }> = {
@@ -42,11 +45,17 @@ const SEVERITY_BADGES: Record<IncidentSeverity, { label: string; badge: string }
   CRITICAL_MANDATORY_REPORTING: { label: 'Critical (24h Mandatory)', badge: 'bg-rose-100 text-rose-800 border-rose-300 font-bold' },
 };
 
-export function PocsoSafetyManager({ role = 'admin' }: PocsoSafetyManagerProps) {
+export function PocsoSafetyManager({
+  role = 'admin',
+  initialIncidents,
+}: PocsoSafetyManagerProps) {
   const [activeTab, setActiveTab] = useState<'committee' | 'incidents' | 'audit'>('committee');
   const [members] = useState<CpcMember[]>(INITIAL_CPC_MEMBERS);
-  const [incidents, setIncidents] = useState<SafetyIncidentReport[]>(INITIAL_SAFETY_INCIDENTS);
+  const [incidents, setIncidents] = useState<SafetyIncidentReport[]>(
+    initialIncidents && initialIncidents.length > 0 ? initialIncidents : INITIAL_SAFETY_INCIDENTS
+  );
   const [checklist, setChecklist] = useState<SafetyAuditItem[]>(INITIAL_SAFETY_CHECKLIST);
+  const [, startTransition] = useTransition();
 
   // New Incident Modal State
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -67,8 +76,8 @@ export function PocsoSafetyManager({ role = 'admin' }: PocsoSafetyManagerProps) 
 
   const handleFileReport = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const newReport = fileSafetyIncident({
+    startTransition(async () => {
+      const res = await fileSafetyIncidentAction({
         incidentType,
         severity,
         isAnonymous,
@@ -80,33 +89,45 @@ export function PocsoSafetyManager({ role = 'admin' }: PocsoSafetyManagerProps) 
         narrativeDescription: description,
       });
 
-      setIncidents((prev) => [newReport, ...prev]);
+      if (!res.success || !res.report || !res.incidents) {
+        toast.error(res.error || 'Failed to file report');
+        return;
+      }
+
+      setIncidents(res.incidents);
       setIsReportModalOpen(false);
       setDescription('');
       setLocation('');
-      setNotification(`Confidential Safety Concern logged (Ref: ${newReport.id}). Handled under strict POCSO privacy protocols.`);
+      const msg = `Confidential Safety Concern logged (Ref: ${res.report.id}). Handled under strict POCSO privacy protocols.`;
+      setNotification(msg);
+      toast.success(msg);
       setTimeout(() => setNotification(null), 5000);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to file report');
-    }
+    });
   };
 
   const handleResolveIncident = (e: React.FormEvent) => {
     e.preventDefault();
     if (!resolvingIncident) return;
+    const targetId = resolvingIncident.id;
+    const notes = actionNotes;
 
-    setIncidents((prev) =>
-      updateIncidentStatus(
-        prev,
-        resolvingIncident.id,
-        'ACTION_TAKEN_RESOLVED',
-        actionNotes
-      )
-    );
-    setResolvingIncident(null);
-    setActionNotes('');
-    setNotification(`Incident ${resolvingIncident.id} resolved and archived.`);
-    setTimeout(() => setNotification(null), 3000);
+    startTransition(async () => {
+      const res = await resolveSafetyIncidentAction({
+        incidentId: targetId,
+        notes,
+      });
+      if (!res.success || !res.incidents) {
+        toast.error(res.error || 'Failed to archive incident.');
+        return;
+      }
+      setIncidents(res.incidents);
+      setResolvingIncident(null);
+      setActionNotes('');
+      const msg = `Incident ${targetId} resolved and archived across security logs.`;
+      setNotification(msg);
+      toast.success(msg);
+      setTimeout(() => setNotification(null), 3000);
+    });
   };
 
   const handlePrint = () => {

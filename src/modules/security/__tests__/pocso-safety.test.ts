@@ -6,6 +6,8 @@ import {
   INITIAL_SAFETY_INCIDENTS,
   INITIAL_SAFETY_CHECKLIST,
 } from '../pocso-safety';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('CBSE POCSO Child Protection & Safety Engine', () => {
   it('should validate and file a confidential safety incident with statutory 24-hr deadline', () => {
@@ -76,5 +78,27 @@ describe('CBSE POCSO Child Protection & Safety Engine', () => {
     expect(gapScore.isStatutorilyApproved).toBe(false);
     expect(gapScore.criticalGaps.length).toBe(1);
     expect(gapScore.criticalGaps[0].checkTitle).toBe('Playground Camera Offline');
+  });
+
+  it('persists confidential POCSO safety reports and resolutions between Parent Helpdesk and Admin Security', async () => {
+    const filed = await repository.fileSafetyIncidentRecord(MOCK_TENANT.id, {
+      incidentType: 'BULLYING_AND_HARASSMENT',
+      severity: 'HIGH',
+      isAnonymous: true,
+      complainantRole: 'PARENT',
+      incidentDate: '2026-12-08',
+      incidentLocation: 'Senior Bus Bay 4',
+      narrativeDescription: 'Repeated verbal intimidation reported by student after afternoon dismissal.',
+    });
+    expect(filed.report.status).toBe('REPORTED');
+
+    const resolved = await repository.resolveSafetyIncidentRecord(
+      MOCK_TENANT.id,
+      filed.report.id,
+      'Counseling and dedicated bus warden supervision instituted.'
+    );
+    expect(
+      resolved.incidents.find((i) => i.id === filed.report.id)?.status
+    ).toBe('ACTION_TAKEN_RESOLVED');
   });
 });

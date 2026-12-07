@@ -7,10 +7,11 @@ import { buildTenantAuditEvents } from '@/modules/security/dpdp-compliance';
 
 export default async function AdminSecurityPage() {
   const auth = await getVerifiedAuthContext();
-  const [transactions, enrollments, employees] = await Promise.all([
+  const [transactions, enrollments, employees, safetyIncidents] = await Promise.all([
     repository.getFeeTransactions(auth.tenantId),
     repository.getEnrollments(auth.tenantId),
     repository.getEmployees(auth.tenantId),
+    repository.getSafetyIncidents(auth.tenantId),
   ]);
 
   const auditEvents = buildTenantAuditEvents({
@@ -23,7 +24,7 @@ export default async function AdminSecurityPage() {
 
   return (
     <div className="space-y-6">
-      <AdminSecurityDesk auditEvents={auditEvents} />
+      <AdminSecurityDesk auditEvents={auditEvents} initialSafetyIncidents={safetyIncidents} />
     </div>
   );
 }
