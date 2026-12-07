@@ -154,7 +154,7 @@ export function StudentTimetableView({
         {/* Left 2 Cols: Period Timeline for Selected Day */}
         <div className="lg:col-span-2 space-y-3 printable-document">
           <Card className="border-slate-200 shadow-xs">
-            <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+            <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-sm font-semibold text-slate-900">
                   {selectedDay}&apos;s Bell Schedule & Periods

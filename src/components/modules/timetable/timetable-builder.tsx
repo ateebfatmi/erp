@@ -170,7 +170,7 @@ export function TimetableBuilder({
       {/* VIEW 1: WEEKLY MATRIX GRID */}
       {viewMode === 'matrix' ? (
         <Card className="printable-document">
-          <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
               <LayoutGrid className="h-4 w-4 text-blue-600" />
               Master Weekly Timetable Matrix &mdash; Class 10 (Section A)
@@ -243,7 +243,7 @@ export function TimetableBuilder({
       ) : (
         /* VIEW 2: SINGLE DAY CARDS */
         <Card className="printable-document">
-          <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <CardTitle className="text-sm font-semibold capitalize flex items-center gap-2">
               <Calendar className="h-4 w-4 text-blue-600" />
               {selectedDay} Schedule &mdash; Class 10 (Section A)
@@ -299,7 +299,7 @@ export function TimetableBuilder({
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
           <Card className="max-w-md w-full bg-white shadow-xl border-slate-200">
-            <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between">
+            <CardHeader className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-base font-bold">Allocate Period Slot</CardTitle>
                 <p className="text-xs text-slate-500 capitalize">

@@ -798,9 +798,9 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
 
       {/* Modal: New Visitor Check-In */}
       {isVisitorModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200 animate-in fade-in zoom-in-95">
-            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto">
+          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Users className="h-4 w-4 text-blue-600" />
                 New Campus Visitor Check-In
@@ -915,9 +915,9 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
 
       {/* Modal: Visitor Gate Badge Printable View */}
       {printingVisitor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <Card className="w-full max-w-sm bg-white shadow-2xl border-slate-300">
-            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between bg-slate-50/50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 overflow-y-auto">
+          <Card className="w-full max-w-sm bg-white shadow-2xl border-slate-300 max-h-[90vh] overflow-y-auto">
+            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between gap-2 bg-slate-50/50">
               <CardTitle className="text-xs font-bold text-slate-900 flex items-center gap-2">
                 <QrCode className="h-4 w-4 text-blue-600" />
                 Visitor Campus Gate Badge
@@ -977,9 +977,9 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
 
       {/* Modal: Log Phone Call */}
       {isCallModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200">
-            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto">
+          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200 max-h-[90vh] overflow-y-auto">
+            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <PhoneCall className="h-4 w-4 text-indigo-600" /> Log Reception Phone Call
               </CardTitle>
@@ -1034,9 +1034,9 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
 
       {/* Modal: Record Postal Mail */}
       {isPostalModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200">
-            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto">
+          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200 max-h-[90vh] overflow-y-auto">
+            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Mail className="h-4 w-4 text-emerald-600" /> Record Postal / Courier Item
               </CardTitle>
@@ -1087,9 +1087,9 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
 
       {/* Modal: New Admission Lead */}
       {isEnquiryModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200">
-            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto">
+          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200 max-h-[90vh] overflow-y-auto">
+            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <UserCheck className="h-4 w-4 text-blue-600" /> Register Admission Enquiry Lead
               </CardTitle>

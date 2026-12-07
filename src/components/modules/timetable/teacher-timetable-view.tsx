@@ -200,7 +200,7 @@ export function TeacherTimetableView() {
 
       {/* Day Schedule Card */}
       <Card className="border-slate-200 shadow-xs printable-document">
-        <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+        <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <CardTitle className="text-sm font-semibold text-slate-900">
               {selectedDay}&apos;s Period Schedule & Classroom Allocations
