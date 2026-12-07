@@ -286,7 +286,7 @@ export function GatepassManager() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         <button
           onClick={() => setActiveTab('VISITORS')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
@@ -315,7 +315,7 @@ export function GatepassManager() {
       {/* TAB 1: VISITORS */}
       {activeTab === 'VISITORS' && (
         <Card className="border-slate-200 shadow-xs">
-          <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-semibold text-slate-900">
                 Main Gate Visitor Entry Ledger
@@ -396,7 +396,7 @@ export function GatepassManager() {
       {/* TAB 2: STUDENT EARLY EXITS */}
       {activeTab === 'STUDENT_EXITS' && (
         <Card className="border-slate-200 shadow-xs">
-          <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-semibold text-slate-900">
                 Student Early Departure Authorizations
@@ -479,7 +479,7 @@ export function GatepassManager() {
       {/* Visitor Modal */}
       {showVisitorModal && (
         <Card className="border-indigo-200 bg-indigo-50/20 shadow-xs animate-in slide-in-from-top-2 duration-200">
-          <CardHeader className="p-4 border-b border-indigo-100 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-semibold text-indigo-950 flex items-center gap-2">
                 <UserCheck className="h-4 w-4 text-indigo-600" />
@@ -591,7 +591,7 @@ export function GatepassManager() {
       {/* Student Early Exit Modal */}
       {showExitModal && (
         <Card className="border-amber-200 bg-amber-50/20 shadow-xs animate-in slide-in-from-top-2 duration-200">
-          <CardHeader className="p-4 border-b border-amber-100 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-semibold text-amber-950 flex items-center gap-2">
                 <LogOut className="h-4 w-4 text-amber-600" />

@@ -167,7 +167,7 @@ export default function InteractiveDemoPage() {
                 Switch workspaces without logging out to inspect cross-functional workflows.
               </p>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               <Link href="/portal/admin">
                 <Button variant="outline" size="sm" className="w-full text-xs h-9 font-semibold hover:border-blue-400 hover:text-blue-700">
                   <ShieldCheck className="h-3.5 w-3.5 text-blue-600 mr-1.5" />
@@ -190,6 +190,12 @@ export default function InteractiveDemoPage() {
                 <Button variant="outline" size="sm" className="w-full text-xs h-9 font-semibold hover:border-amber-400 hover:text-amber-700">
                   <GraduationCap className="h-3.5 w-3.5 text-amber-600 mr-1.5" />
                   Student Portal
+                </Button>
+              </Link>
+              <Link href="/platform" className="col-span-2 sm:col-span-1">
+                <Button variant="outline" size="sm" className="w-full text-xs h-9 font-semibold hover:border-slate-400 hover:text-slate-900">
+                  <Compass className="h-3.5 w-3.5 text-slate-700 mr-1.5" />
+                  Super Admin
                 </Button>
               </Link>
             </div>
@@ -243,7 +249,7 @@ export default function InteractiveDemoPage() {
                     </CardHeader>
 
                     <CardContent className="pt-0">
-                      <div className="grid grid-cols-4 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100 text-center">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100 text-center">
                         {preset.metrics.map((m, i) => (
                           <div key={i} className="space-y-0.5">
                             <span className="font-extrabold text-xs text-slate-900 block truncate">
@@ -496,7 +502,7 @@ export default function InteractiveDemoPage() {
                 <p className="text-xs text-slate-600 leading-relaxed">
                   Our educational architecture team will walk your board of trustees, principal, and finance committee through bespoke deployment scenarios, legacy database migration, and CBSE compliance audits.
                 </p>
-                <div className="flex items-center gap-4 text-xs text-slate-500 pt-1">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-slate-500 pt-1">
                   <span className="flex items-center gap-1">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     Custom Domain
@@ -532,7 +538,7 @@ export default function InteractiveDemoPage() {
                     <div>
                       <Input required placeholder="Your Name (e.g. Principal Dr. A.K. Nair)" className="text-xs h-9" />
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <Input type="email" required placeholder="Official School Email" className="text-xs h-9" />
                       <Input required placeholder="Mobile / WhatsApp Number" className="text-xs h-9" />
                     </div>

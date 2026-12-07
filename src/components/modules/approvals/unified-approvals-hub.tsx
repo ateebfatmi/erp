@@ -474,7 +474,7 @@ export function UnifiedApprovalsHub({ initialTab = 'inbox' }: UnifiedApprovalsHu
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {rules.map((rule) => (
               <Card key={rule.id} className="border-slate-200 shadow-xs">
-                <CardHeader className="pb-2 flex flex-row items-center justify-between">
+                <CardHeader className="pb-2 flex flex-wrap items-center justify-between gap-2">
                   <div className="space-y-0.5">
                     <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider block">
                       {rule.module}
@@ -516,9 +516,9 @@ export function UnifiedApprovalsHub({ initialTab = 'inbox' }: UnifiedApprovalsHu
 
       {/* Decision Modal */}
       {selectedTask && actionType && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200 animate-in fade-in zoom-in-95">
-            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto">
+          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 {actionType === 'approve' ? (
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
