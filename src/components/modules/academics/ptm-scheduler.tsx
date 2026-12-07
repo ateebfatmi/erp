@@ -225,7 +225,7 @@ export function PtmScheduler({
 
       {/* Slot Selection Grid */}
       <Card className="border-slate-200 shadow-xs">
-        <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+        <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <CardTitle className="text-sm font-semibold text-slate-900">
               Select 15-Minute Consultation Time Window
@@ -296,7 +296,7 @@ export function PtmScheduler({
       {/* Booking Form (appears when a slot is clicked) */}
       {selectedSlotId && !myBooking && (
         <Card className="border-indigo-200 bg-indigo-50/20 shadow-xs animate-in slide-in-from-top-2 duration-200">
-          <CardHeader className="p-4 border-b border-indigo-100 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-semibold text-indigo-950 flex items-center gap-2">
                 <Clock className="h-4 w-4 text-indigo-600" />

@@ -274,7 +274,7 @@ export function RfidGateSimulator() {
         {/* Live Hardware Event Stream Table (2 cols) */}
         <div className="lg:col-span-2">
           <Card className="bg-white border-slate-200">
-            <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between">
+            <CardHeader className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-sm font-semibold">
                   Live Gate Access Log & Turnstile Feed

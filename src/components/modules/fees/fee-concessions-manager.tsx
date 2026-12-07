@@ -270,7 +270,7 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
               />
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
               {['ALL', 'SIBLING_DISCOUNT', 'SINGLE_GIRL_CHILD', 'STAFF_WARD', 'MERIT_SCHOLARSHIP', 'DEFENSE_MARTYR_WARD'].map(
                 (type) => (
                   <button

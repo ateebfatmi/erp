@@ -287,7 +287,7 @@ export function TeacherAttendanceManager({
       {/* SECTION 1: PARENT LEAVE APPLICATION APPROVAL INBOX */}
       {pendingLeaves.length > 0 && (
         <Card className="border-amber-300 bg-amber-50/20 shadow-xs">
-          <CardHeader className="p-4 border-b border-amber-200 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-semibold text-amber-950 flex items-center gap-2">
                 <Clock className="h-4 w-4 text-amber-600" />

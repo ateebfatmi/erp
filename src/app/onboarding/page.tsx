@@ -9,6 +9,8 @@ import Link from 'next/link';
 
 export default function OnboardingPage() {
   const [step, setStep] = useState(1);
+  const [slugEdited, setSlugEdited] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     schoolName: '',
     subdomain: '',
@@ -19,8 +21,35 @@ export default function OnboardingPage() {
     plan: 'growth',
   });
 
-  const nextStep = () => setStep((s) => Math.min(s + 1, 4));
-  const prevStep = () => setStep((s) => Math.max(s - 1, 1));
+  const slugify = (val: string) =>
+    val
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+  const nextStep = () => {
+    setValidationError(null);
+    if (step === 1) {
+      if (!formData.schoolName.trim()) {
+        setValidationError('Please enter your Official School Name before continuing.');
+        return;
+      }
+      if (!formData.subdomain.trim() || !/^[a-z0-9-]+$/.test(formData.subdomain.trim())) {
+        setValidationError('Please provide a lowercase alphanumeric tenant subdomain (e.g. modern-academy).');
+        return;
+      }
+    }
+    if (step === 2 && (!formData.campusName.trim() || !formData.campusCode.trim())) {
+      setValidationError('Campus Name and Campus Code are required.');
+      return;
+    }
+    setStep((s) => Math.min(s + 1, 4));
+  };
+  const prevStep = () => {
+    setValidationError(null);
+    setStep((s) => Math.max(s - 1, 1));
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-between py-12 px-4 sm:px-6 lg:px-8 font-sans">
@@ -57,6 +86,11 @@ export default function OnboardingPage() {
         {/* Form Container */}
         <Card className="shadow-xs border-slate-200 bg-white">
           <CardContent className="pt-6">
+            {validationError && (
+              <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {validationError}
+              </div>
+            )}
             {step === 1 && (
               <div className="space-y-4">
                 <div className="space-y-1">
@@ -68,20 +102,32 @@ export default function OnboardingPage() {
                   <Input
                     placeholder="e.g. Modern Public Academy"
                     value={formData.schoolName}
-                    onChange={(e) => setFormData({ ...formData, schoolName: e.target.value })}
+                    onChange={(e) => {
+                      const nextName = e.target.value;
+                      setValidationError(null);
+                      setFormData((prev) => ({
+                        ...prev,
+                        schoolName: nextName,
+                        subdomain: slugEdited ? prev.subdomain : slugify(nextName),
+                      }));
+                    }}
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Dedicated Tenant Subdomain *</label>
                   <div className="flex items-center">
                     <Input
-                      placeholder="modernacademy"
+                      placeholder="modern-public-academy"
                       className="rounded-r-none font-mono text-xs"
                       value={formData.subdomain}
-                      onChange={(e) => setFormData({ ...formData, subdomain: e.target.value })}
+                      onChange={(e) => {
+                        setSlugEdited(true);
+                        setValidationError(null);
+                        setFormData({ ...formData, subdomain: slugify(e.target.value) });
+                      }}
                     />
                     <span className="px-3 py-2 bg-slate-100 border border-l-0 border-slate-200 rounded-r-lg text-xs text-slate-500 font-mono">
-                      .platformdomain.com
+                      .vidyaos.app
                     </span>
                   </div>
                 </div>
@@ -154,8 +200,22 @@ export default function OnboardingPage() {
                   Tenant Successfully Provisioned!
                 </h2>
                 <p className="text-xs text-slate-600 max-w-sm mx-auto">
-                  {formData.schoolName || 'Your School'} is now live on <span className="font-mono font-bold text-blue-600">{formData.subdomain || 'school'}.platformdomain.com</span> with Row Level Security enabled.
+                  {formData.schoolName || 'Your School'} is now live on <span className="font-mono font-bold text-blue-600">{formData.subdomain || 'school'}.vidyaos.app</span> with Row Level Security enabled.
                 </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px]">
+                  <div>
+                    <span className="text-slate-500 block">Primary Campus</span>
+                    <span className="font-semibold text-slate-900">{formData.campusName} ({formData.campusCode})</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Board Affiliation</span>
+                    <span className="font-semibold text-slate-900">{formData.affiliation}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Academic Session</span>
+                    <span className="font-semibold text-slate-900">{formData.sessionName}</span>
+                  </div>
+                </div>
                 <div className="pt-4">
                   <Link href="/portal/admin">
                     <Button size="lg" className="w-full gap-2 bg-blue-600 hover:bg-blue-700">

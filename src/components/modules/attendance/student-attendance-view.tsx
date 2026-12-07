@@ -152,7 +152,7 @@ export function StudentAttendanceView({
         {/* Left 2 Cols: Monthly Attendance Calendar Matrix */}
         <div className="lg:col-span-2 space-y-4">
           <Card className="border-slate-200 shadow-xs">
-            <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+            <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-sm font-semibold text-slate-900">
                   Monthly Muster Heatmap — November 2024
@@ -207,7 +207,7 @@ export function StudentAttendanceView({
         {/* Right 1 Col: Live RFID Gate Swipe Log */}
         <div>
           <Card className="border-slate-200 shadow-xs">
-            <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+            <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
                   <Radio className="h-4 w-4 text-emerald-600 animate-pulse" />
