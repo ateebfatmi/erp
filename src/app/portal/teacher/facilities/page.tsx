@@ -1,9 +1,14 @@
 import React from 'react';
 import { Layers, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { ResourceBookingManager } from '@/components/modules/facilities/resource-booking-manager';
 
-export default function TeacherFacilitiesBookingPage() {
+export default async function TeacherFacilitiesBookingPage() {
+  const auth = await getVerifiedAuthContext();
+  const faculty = await resolveActiveFaculty(auth.tenantId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -11,13 +16,13 @@ export default function TeacherFacilitiesBookingPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Layers className="h-5 w-5 text-indigo-600" />
-            Campus Labs & Shared Facilities Booking
+            Campus Labs &amp; Shared Facilities Booking
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Reserve Atal Tinkering Lab, Computer Science Lab, AV Auditorium, and Sports Arenas with instant period-wise anti-collision verification.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge className="bg-indigo-100 text-indigo-800 border-indigo-200 flex items-center gap-1">
             <Sparkles className="h-3 w-3" />
             Zero-Collision Engine
@@ -26,7 +31,15 @@ export default function TeacherFacilitiesBookingPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <ResourceBookingManager role="teacher" />
+      <ResourceBookingManager
+        role="teacher"
+        currentTeacherId={faculty?.id || 'emp-002'}
+        currentTeacherName={
+          faculty
+            ? `${faculty.full_name} (${faculty.designation_name})`
+            : 'Mrs. Sunita Deshmukh (PGT Mathematics)'
+        }
+      />
     </div>
   );
 }

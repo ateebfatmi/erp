@@ -26,9 +26,15 @@ import {
 
 interface Props {
   role?: 'teacher' | 'admin';
+  currentTeacherId?: string;
+  currentTeacherName?: string;
 }
 
-export function ResourceBookingManager({ role = 'teacher' }: Props) {
+export function ResourceBookingManager({
+  role = 'teacher',
+  currentTeacherId = 'emp-002',
+  currentTeacherName = 'Mrs. Sunita Deshmukh (PGT Mathematics)',
+}: Props) {
   const [facilities] = useState<CampusFacility[]>(INITIAL_CAMPUS_FACILITIES);
   const [bookings, setBookings] = useState<FacilityReservation[]>(INITIAL_FACILITY_BOOKINGS);
   const [selectedDate, setSelectedDate] = useState<string>('2024-11-29');
@@ -57,8 +63,8 @@ export function ResourceBookingManager({ role = 'teacher' }: Props) {
       facilityName: facility.name,
       date: selectedDate,
       periodNo: bookingPeriod,
-      teacherId: 'tch-01',
-      teacherName: 'Smt. Ananya Sen (PGT Math)',
+      teacherId: currentTeacherId,
+      teacherName: currentTeacherName,
       classGrade: bookingClass,
       section: bookingSection,
       sessionPurpose: bookingPurpose,
