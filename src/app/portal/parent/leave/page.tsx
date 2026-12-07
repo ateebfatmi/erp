@@ -3,6 +3,7 @@ import { Calendar, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { resolveParentChildContext } from '@/lib/portal/parent-context';
+import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { ParentLeaveManager } from '@/components/modules/attendance/parent-leave-manager';
 
@@ -13,10 +14,10 @@ export default async function ParentLeavePage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
-    auth.tenantId,
-    resolved.childId
-  );
+  const [{ child, childrenOptions, childName, classLabel }, faculty] = await Promise.all([
+    resolveParentChildContext(auth.tenantId, resolved.childId),
+    resolveActiveFaculty(auth.tenantId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -48,7 +49,8 @@ export default async function ParentLeavePage({
         key={child?.id || 'enr-aarav'}
         studentName={childName}
         gradeSection={classLabel}
-        rollNo={String(child?.roll_number || '14')}
+        rollNo={String(child?.roll_number || '1')}
+        classTeacherName={faculty?.full_name || 'Mrs. Sunita Deshmukh'}
       />
     </div>
   );

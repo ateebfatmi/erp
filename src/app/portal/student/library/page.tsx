@@ -26,7 +26,7 @@ export default async function StudentLibraryPage() {
             <span className="font-semibold text-slate-800">{studentName}</span> ({admissionNo}).
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Badge className="bg-indigo-100 text-indigo-800 border-indigo-200">
             Automated Renewal & Fine Tracking
           </Badge>

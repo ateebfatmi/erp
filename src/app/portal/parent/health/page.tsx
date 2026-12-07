@@ -45,6 +45,7 @@ export default async function ParentHealthPage({
 
       {/* Main Interactive Suite */}
       <StudentHealthManager
+        key={child?.id || 'enr-aarav'}
         role="parent"
         studentId={child?.id || 'enr-aarav'}
         studentName={childName}

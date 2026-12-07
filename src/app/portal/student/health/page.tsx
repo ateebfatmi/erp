@@ -23,7 +23,7 @@ export default async function StudentHealthPage() {
             Access your CBSE Health and Physical Activity Card, check infirmary treatment history, and review health metrics.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Badge className="bg-rose-100 text-rose-800 border-rose-200 flex items-center gap-1">
             <ShieldCheck className="h-3 w-3" />
             Annual Health Certified

@@ -34,6 +34,7 @@ export default async function ParentCertificatesPage({
         />
       </div>
       <StudentParentCertificateDesk
+        key={child?.id || 'enr-aarav'}
         userRole="parent"
         studentName={childName}
         enrollmentId={child?.id || 'enr-aarav'}
