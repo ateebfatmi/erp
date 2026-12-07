@@ -187,7 +187,7 @@ export function HostelManager() {
 
       {/* Navigation Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={activeTab === 'wings' ? 'default' : 'outline'}
             size="sm"
@@ -349,7 +349,7 @@ export function HostelManager() {
                   Nightly verification at 21:30 hrs. Monitors campus presence, infirmary admissions, and approved weekend home gate passes.
                 </CardDescription>
               </div>
-              <Badge className="bg-slate-100 text-slate-800 font-mono text-xs">
+              <Badge className="bg-slate-100 text-slate-800 font-mono text-xs w-fit shrink-0">
                 Date: {rollCall[0]?.date || 'Today'}
               </Badge>
             </div>
@@ -424,12 +424,12 @@ export function HostelManager() {
             {STATUTORY_MESS_MENU.map((menu, idx) => (
               <Card key={idx} className="border-slate-200">
                 <CardHeader className="pb-3 border-b border-slate-100">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
                       <Utensils className="h-4 w-4 text-amber-600" />
                       {menu.dayOfWeek} Dining Schedule
                     </CardTitle>
-                    <Badge variant="outline" className="text-amber-800 bg-amber-50 font-mono text-[11px]">
+                    <Badge variant="outline" className="text-amber-800 bg-amber-50 font-mono text-[11px] w-fit shrink-0">
                       {menu.caloriesKcal} Kcal
                     </Badge>
                   </div>

@@ -311,18 +311,18 @@ export function StudentStreamSelector() {
                     <strong>Career Directions:</strong>{' '}
                     {activeBasket.careerPathways.join(' • ')}
                   </p>
-                  <p className="text-xs text-slate-600">
-                    <strong>Entrance Tests:</strong>{' '}
+                  <div className="text-xs text-slate-600 flex flex-wrap items-center gap-1.5">
+                    <strong>Entrance Tests:</strong>
                     {activeBasket.entranceExams.map((exam) => (
                       <Badge
                         key={exam}
                         variant="outline"
-                        className="mr-1.5 text-[10px] text-indigo-700 bg-indigo-50/50"
+                        className="text-[10px] text-indigo-700 bg-indigo-50/50"
                       >
                         {exam}
                       </Badge>
                     ))}
-                  </p>
+                  </div>
                 </div>
               </div>
 

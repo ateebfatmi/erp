@@ -189,7 +189,7 @@ export function DisasterManagementManager() {
       {/* Top Banner & Statutory Citations */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-red-950 via-rose-900 to-slate-900 text-white p-6 rounded-2xl shadow-md border border-rose-700">
         <div>
-          <div className="flex items-center gap-2 mb-2">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
             <Badge className="bg-rose-500/30 text-rose-200 border-rose-400/40 text-xs py-0.5 flex items-center gap-1">
               <ShieldAlert className="h-3 w-3" />
               CBSE Affiliation Bye-Laws Cl. 2.4.9
@@ -285,10 +285,10 @@ export function DisasterManagementManager() {
       </div>
 
       {/* Tab Navigation */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 overflow-x-auto">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
         <button
           onClick={() => setActiveTab('drills')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
             activeTab === 'drills'
               ? 'bg-rose-700 text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -299,7 +299,7 @@ export function DisasterManagementManager() {
         </button>
         <button
           onClick={() => setActiveTab('certificates')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
             activeTab === 'certificates'
               ? 'bg-rose-700 text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -310,7 +310,7 @@ export function DisasterManagementManager() {
         </button>
         <button
           onClick={() => setActiveTab('equipment')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
             activeTab === 'equipment'
               ? 'bg-rose-700 text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -321,7 +321,7 @@ export function DisasterManagementManager() {
         </button>
         <button
           onClick={() => setActiveTab('sdmc')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
             activeTab === 'sdmc'
               ? 'bg-rose-700 text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -335,13 +335,13 @@ export function DisasterManagementManager() {
       {/* TAB 1: EVACUATION MOCK DRILLS */}
       {activeTab === 'drills' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900">
                 Bi-Annual Evacuation Mock Drill Register
               </h3>
               <p className="text-xs text-slate-500">
-                CBSE Affiliation Bye-Laws mandate bi-annual drills. Evacuation benchmark target: $\le$ 3 minutes.
+                CBSE Affiliation Bye-Laws mandate bi-annual drills. Evacuation benchmark target: ≤ 3 minutes.
               </p>
             </div>
             <Button
@@ -434,7 +434,7 @@ export function DisasterManagementManager() {
       {/* TAB 2: STATUTORY SAFETY NOCS & CERTIFICATES */}
       {activeTab === 'certificates' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900">
                 Government Authority Safety NOC & Building Inspection Dossiers
@@ -537,7 +537,7 @@ export function DisasterManagementManager() {
           </div>
 
           <Card className="border-slate-200 shadow-xs">
-            <CardContent className="p-0">
+            <CardContent className="p-0 overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -641,7 +641,7 @@ export function DisasterManagementManager() {
       {/* MODAL: Log Evacuation Mock Drill */}
       {showAddDrillModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <Flame className="h-4 w-4 text-rose-600" />
@@ -776,7 +776,7 @@ export function DisasterManagementManager() {
       {/* MODAL: Register Certificate */}
       {showAddCertModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-rose-600" />
@@ -877,7 +877,7 @@ export function DisasterManagementManager() {
       {/* MODAL: Register Equipment */}
       {showAddEquipmentModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <Flame className="h-4 w-4 text-rose-600" />

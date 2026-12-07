@@ -737,7 +737,7 @@ export function TransportTripsManager() {
               <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] space-y-1">
                 <span className="font-bold block">Automated Parent Notification Delivery:</span>
                 <p>
-                  Delays $\ge$ 15 minutes automatically activate high-priority SMS gateway dispatch in addition to WhatsApp Business template and Push Notifications.
+                  Delays ≥ 15 minutes automatically activate high-priority SMS gateway dispatch in addition to WhatsApp Business template and Push Notifications.
                 </p>
               </div>
 
