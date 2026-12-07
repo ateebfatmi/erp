@@ -17,7 +17,7 @@ export default function AdminTeacherDiaryPage() {
             Review weekly lesson execution records, pedagogy quality, homework loads, and issue digital supervisory endorsements.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Badge className="bg-purple-100 text-purple-800 border-purple-200">
             Principal Audit Desk
           </Badge>

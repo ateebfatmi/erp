@@ -17,7 +17,7 @@ export default function TeacherLessonPlansPage() {
             Formulate competency-based lesson plans with Bloom&apos;s Taxonomy HOTS, experiential labs, CBSE Art Integration, and CWSN accommodations.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Badge className="bg-blue-100 text-blue-800 border-blue-200 flex items-center gap-1">
             <Sparkles className="h-3.5 w-3.5" />
             NEP 2020 / NCF-SE 2023 Compliant

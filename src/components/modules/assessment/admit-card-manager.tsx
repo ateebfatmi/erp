@@ -46,12 +46,12 @@ export function AdmitCardManager({
                 CBSE Board Examination Hall Ticket & Admit Card
               </h2>
               <p className="text-xs text-slate-500">
-                Official Hall Ticket for Secondary / Senior Secondary Examination 2025
+                Official Hall Ticket for Secondary / Senior Secondary Examination 2026
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {role === 'admin' && !releaseStatus.canDownload && (
               <Button
                 type="button"

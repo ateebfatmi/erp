@@ -17,7 +17,7 @@ export default function TeacherSyllabusPage() {
             Track period-wise curriculum completion velocity, monitor lagging unit milestones, and draft NEP 2020 competency-aligned lesson plans.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Badge className="bg-blue-100 text-blue-800 border-blue-200">
             NEP 2020 Experiential Format
           </Badge>
