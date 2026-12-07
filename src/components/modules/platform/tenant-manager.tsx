@@ -294,7 +294,7 @@ export function TenantManager({
           {/* Provision Modal */}
           {showProvisionModal && (
             <Card className="border-indigo-200 bg-indigo-50/20 shadow-xs animate-in slide-in-from-top-2 duration-200">
-              <CardHeader className="p-4 border-b border-indigo-100 flex flex-row items-center justify-between">
+              <CardHeader className="p-4 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle className="text-sm font-semibold text-indigo-950 flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-indigo-600" />

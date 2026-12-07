@@ -120,7 +120,7 @@ export function CbtExamRunner() {
           {/* Main Question Area (3 cols) */}
           <div className="lg:col-span-3">
             <Card className="bg-white border-slate-200 min-h-[340px] flex flex-col justify-between">
-              <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between">
+              <CardHeader className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-slate-900">
                     Question {currentQIndex + 1} of {exam.questions.length}

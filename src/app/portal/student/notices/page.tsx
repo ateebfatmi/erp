@@ -26,7 +26,7 @@ export default async function StudentNoticesPage() {
             Stay informed on pre-board datesheets, sports trial announcements, holiday breaks, and campus events.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Badge className="bg-blue-100 text-blue-800 border-blue-200 flex items-center gap-1">
             <GraduationCap className="h-3.5 w-3.5" />
             {classBadge} &bull; Roll No. {enr?.roll_number || '1'}

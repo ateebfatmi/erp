@@ -338,7 +338,7 @@ export function ParentLeaveManager({
 
       {/* History of Leave Applications */}
       <Card className="border-slate-200 shadow-xs">
-        <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+        <CardHeader className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle className="text-sm font-semibold text-slate-900">
               Leave Application History
