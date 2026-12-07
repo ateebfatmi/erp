@@ -293,7 +293,7 @@ export function StudentCouncilManager({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {results.map((res) => (
               <Card key={res.post} className="border-slate-200 shadow-xs">
-                <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between">
+                <CardHeader className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <CardTitle className="text-sm font-bold text-slate-900">
                       {res.postTitle}

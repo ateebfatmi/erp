@@ -14,7 +14,8 @@ export default async function AttendancePage({
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
   const selectedSectionId = resolved.sectionId || 'all';
-  const selectedDate = resolved.date || '2026-11-24';
+  const selectedDate =
+    resolved.date || (await repository.getLatestAttendanceDate(auth.tenantId));
 
   const [classes, sections, enrollments, attendanceList] = await Promise.all([
     repository.getClasses(auth.tenantId),

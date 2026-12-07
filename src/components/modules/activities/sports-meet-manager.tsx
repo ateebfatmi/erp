@@ -161,7 +161,7 @@ export function SportsMeetManager({ role = 'admin' }: SportsMeetManagerProps) {
 
       {/* Cock House Athletic Shield Standings */}
       <Card className="border-slate-200 shadow-xs">
-        <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between">
+        <CardHeader className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <CardTitle className="text-sm font-bold flex items-center gap-2 text-slate-900">
               <Trophy className="h-4 w-4 text-amber-500" />

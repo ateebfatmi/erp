@@ -242,7 +242,7 @@ export function CwsnIepManager({ role = 'admin' }: CwsnIepManagerProps) {
         <div className="lg:col-span-2 space-y-6">
           {/* Statutory CBSE Concessions */}
           <Card className="border-teal-200 bg-teal-50/20 shadow-xs">
-            <CardHeader className="p-4 border-b border-teal-100 flex flex-row items-center justify-between">
+            <CardHeader className="p-4 border-b border-teal-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-sm font-bold text-teal-950 flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-teal-700" />
