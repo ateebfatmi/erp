@@ -400,7 +400,14 @@ export function NoDuesManager() {
                       <td className="py-3 px-3 text-right">
                         {c.authorizedForTcGeneration ? (
                           <a
-                            href={`/api/documents/transfer-certificate/${c.studentId}`}
+                            href={`/api/documents/transfer-certificate/${encodeURIComponent(c.studentId)}?${new URLSearchParams({
+                              studentName: c.studentName,
+                              admissionNumber: c.admissionNo,
+                              fatherName: c.fatherName,
+                              lastClass: c.gradeSection,
+                              reason: c.withdrawalReason,
+                              duesText: 'All Department Dues Cleared',
+                            }).toString()}`}
                             target="_blank"
                             rel="noreferrer"
                           >

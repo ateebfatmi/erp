@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateMeritCertificatePdf } from '@/modules/documents/pdf-generator';
-import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
+import { resolveEnrollmentByIdentifier } from '@/lib/portal/enrollment-lookup';
 
 function deterministicSerialSuffix(seed: string): string {
   let hash = 0;
@@ -17,8 +17,7 @@ export async function GET(
 ) {
   const { id } = await params;
   const searchParams = req.nextUrl.searchParams;
-  const enrollments = await repository.getEnrollments(MOCK_TENANT.id);
-  const enr = enrollments.find((e) => e.id === id || e.student_id === id) || enrollments[0];
+  const { match: enr } = await resolveEnrollmentByIdentifier(MOCK_TENANT.id, id);
 
   const admissionNo = enr?.student?.admission_number || 'DPGA/2021/1042';
   const serial = deterministicSerialSuffix(`${admissionNo}-${id}`);

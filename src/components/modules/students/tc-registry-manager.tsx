@@ -8,6 +8,7 @@ import {
   TcReasonForLeaving,
   INITIAL_TC_REGISTRY,
   issueTransferCertificate,
+  buildTransferCertificatePdfUrl,
 } from '@/modules/students/transfer-certificate';
 import {
   Award,
@@ -291,7 +292,7 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
                         </button>
 
                         <a
-                          href={`/api/documents/transfer-certificate/${tc.admissionNumber}`}
+                          href={buildTransferCertificatePdfUrl(tc)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-semibold flex items-center gap-1"
@@ -441,7 +442,7 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
             </div>
 
             {/* Modal Buttons */}
-            <div className="mt-6 flex gap-2 justify-end pt-3 border-t border-border no-print">
+            <div className="mt-6 flex flex-wrap gap-2 justify-end pt-3 border-t border-border no-print">
               <button
                 onClick={() => window.print()}
                 className="px-3 py-2 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-lg text-xs font-semibold flex items-center gap-1.5"
@@ -451,7 +452,7 @@ export function TcRegistryManager({ viewMode = 'admin' }: TcRegistryManagerProps
               </button>
 
               <a
-                href={`/api/documents/transfer-certificate/${selectedTcForView.admissionNumber}`}
+                href={buildTransferCertificatePdfUrl(selectedTcForView)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5"

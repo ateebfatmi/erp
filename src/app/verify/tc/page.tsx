@@ -6,6 +6,7 @@ import {
   TransferCertificateRecord,
   INITIAL_TC_REGISTRY,
   verifyTransferCertificate,
+  buildTransferCertificatePdfUrl,
 } from '@/modules/students/transfer-certificate';
 import {
   Search,
@@ -201,18 +202,18 @@ export default function PublicTcVerificationPage() {
                 </div>
 
                 {/* Digital Verification Seal */}
-                <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-center justify-between text-xs">
+                <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <div>
                     <div className="font-bold text-emerald-950 dark:text-emerald-300 flex items-center gap-1.5">
                       <Stamp className="w-4 h-4 text-emerald-600" />
                       <span>Tamper-Evident Verification Seal</span>
                     </div>
-                    <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                    <div className="text-[10px] text-muted-foreground font-mono mt-0.5 break-all">
                       Hash: {result.certificate.verificationHash} &bull; Signatory: {result.certificate.principalSignatory}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => window.print()}
                       className="px-2.5 py-1.5 bg-card hover:bg-muted text-foreground border border-border rounded-lg text-xs font-semibold flex items-center gap-1"
@@ -221,7 +222,7 @@ export default function PublicTcVerificationPage() {
                       <span>Print</span>
                     </button>
                     <a
-                      href={`/api/documents/transfer-certificate/${result.certificate.admissionNumber}`}
+                      href={buildTransferCertificatePdfUrl(result.certificate)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1"

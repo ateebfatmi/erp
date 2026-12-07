@@ -3,6 +3,7 @@ import {
   convertDateToWords,
   issueTransferCertificate,
   verifyTransferCertificate,
+  buildTransferCertificatePdfUrl,
   INITIAL_TC_REGISTRY,
   TransferCertificateRecord,
 } from '../transfer-certificate';
@@ -123,5 +124,15 @@ describe('CBSE Statutory School Transfer Certificate (TC) Engine', () => {
     });
     expect(resRevoked.isValid).toBe(false);
     expect(resRevoked.reason).toContain('REVOKED');
+  });
+
+  it('builds a single-segment, query-parameterized TC PDF URL safe for slashed admission numbers', () => {
+    const url = buildTransferCertificatePdfUrl(INITIAL_TC_REGISTRY[1]);
+    const [pathname, query] = url.split('?');
+    expect(pathname).toBe('/api/documents/transfer-certificate/tc-002');
+    const sp = new URLSearchParams(query);
+    expect(sp.get('studentName')).toBe('Diya Sharma');
+    expect(sp.get('admissionNumber')).toBe('DPGA/2021/1089');
+    expect(sp.get('tcNumber')).toBe('TC/2026/1089');
   });
 });

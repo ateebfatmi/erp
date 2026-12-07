@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateStudentIdCardPdf } from '@/modules/documents/pdf-generator';
-import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
+import { resolveEnrollmentByIdentifier } from '@/lib/portal/enrollment-lookup';
 
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const enrollments = await repository.getEnrollments(MOCK_TENANT.id);
-  const enr = enrollments.find((e) => e.id === id || e.student_id === id) || enrollments[0];
+  const { match: enr } = await resolveEnrollmentByIdentifier(MOCK_TENANT.id, id);
 
   const studentName = enr?.student?.full_name || 'Aarav Mehta';
   const surname = studentName.split(' ').slice(1).join(' ') || 'Mehta';

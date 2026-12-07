@@ -232,6 +232,62 @@ export function verifyTransferCertificate(
 }
 
 /**
+ * Builds a single-segment, query-parameterized URL for generating a student's exact Transfer Certificate PDF.
+ */
+export function buildTransferCertificatePdfUrl(
+  tc: Pick<
+    TransferCertificateRecord,
+    | 'id'
+    | 'tcNumber'
+    | 'admissionNumber'
+    | 'studentName'
+    | 'fatherName'
+    | 'motherName'
+    | 'dateOfBirth'
+    | 'dateOfFirstAdmission'
+    | 'lastClassStudied'
+    | 'schoolBoardExamResult'
+    | 'subjectsStudied'
+    | 'qualifiedForPromotion'
+    | 'promotionClass'
+    | 'monthUpToWhichDuesPaid'
+    | 'totalWorkingDays'
+    | 'daysPresent'
+    | 'generalConduct'
+    | 'reasonForLeaving'
+    | 'issueDate'
+    | 'remarks'
+  >
+): string {
+  const safeId = encodeURIComponent(tc.id || 'tc-001');
+  const params = new URLSearchParams({
+    tcNumber: tc.tcNumber,
+    admissionNumber: tc.admissionNumber,
+    studentName: tc.studentName,
+    fatherName: tc.fatherName,
+    motherName: tc.motherName,
+    dob: tc.dateOfBirth,
+    dateOfAdmission: tc.dateOfFirstAdmission,
+    lastClass: tc.lastClassStudied,
+    examResult: tc.schoolBoardExamResult,
+    subjects: tc.subjectsStudied.join(', '),
+    qualified: tc.qualifiedForPromotion
+      ? `Yes, Eligible for Promotion to ${tc.promotionClass || 'Next Higher Grade'}`
+      : 'No',
+    duesText: tc.monthUpToWhichDuesPaid,
+    workingDays: String(tc.totalWorkingDays),
+    presentDays: String(tc.daysPresent),
+    conduct: tc.generalConduct.replace(/_/g, ' '),
+    reason: tc.reasonForLeaving.replace(/_/g, ' '),
+    issueDate: tc.issueDate,
+  });
+  if (tc.remarks) {
+    params.set('remarks', tc.remarks);
+  }
+  return `/api/documents/transfer-certificate/${safeId}?${params.toString()}`;
+}
+
+/**
  * Pre-seeded Official Transfer Certificate Registry
  */
 export const INITIAL_TC_REGISTRY: TransferCertificateRecord[] = [

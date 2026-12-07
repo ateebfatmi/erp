@@ -3,14 +3,14 @@ import { generateReportCardPdf } from '@/modules/documents/pdf-generator';
 import { getCbseGradeAndPoint } from '@/modules/assessment/cbse-grading';
 import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
+import { resolveEnrollmentByIdentifier } from '@/lib/portal/enrollment-lookup';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const enrollments = await repository.getEnrollments(MOCK_TENANT.id);
-  const student = enrollments.find((e) => e.id === id || e.student_id === id) || enrollments[0];
+  const { match: student } = await resolveEnrollmentByIdentifier(MOCK_TENANT.id, id);
   const examMarks = student
     ? await repository.getExamMarksByEnrollment(MOCK_TENANT.id, student.id)
     : [];
