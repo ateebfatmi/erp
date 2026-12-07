@@ -352,7 +352,7 @@ export function PocsoSafetyManager({ role = 'admin' }: PocsoSafetyManagerProps) 
       {activeTab === 'audit' && (
         <div className="space-y-4">
           <Card className="border-slate-200 shadow-xs">
-            <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between">
+            <CardHeader className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <FileCheck className="h-4 w-4 text-emerald-600" />

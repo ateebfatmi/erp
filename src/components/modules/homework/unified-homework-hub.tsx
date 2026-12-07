@@ -640,9 +640,9 @@ export function UnifiedHomeworkHub({
 
       {/* Grade Submission Modal */}
       {evaluatingSub && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200 animate-in fade-in zoom-in-95">
-            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto">
+          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <FileCheck className="h-4 w-4 text-indigo-600" />
                 Grade Student Submission

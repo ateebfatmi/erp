@@ -20,9 +20,10 @@ import { computeEnrollmentMarksSummary } from '@/modules/assessment/cbse-grading
 
 export default async function StudentDashboardPage() {
   const auth = await getVerifiedAuthContext();
+  const latestAttendanceDate = await repository.getLatestAttendanceDate(auth.tenantId);
   const [enrollments, todayAttendance] = await Promise.all([
     repository.getEnrollments(auth.tenantId),
-    repository.getAttendanceByDate(auth.tenantId, '2026-11-24'),
+    repository.getAttendanceByDate(auth.tenantId, latestAttendanceDate),
   ]);
   const studentEnr = enrollments[0];
   const studentName = studentEnr?.student?.full_name || 'Aarav Mehta';

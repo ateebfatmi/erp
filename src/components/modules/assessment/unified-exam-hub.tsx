@@ -173,7 +173,7 @@ export function UnifiedExamHub({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {examTerms.map((term) => (
               <Card key={term.id} className="border-slate-200 shadow-sm hover:border-indigo-200 transition-colors">
-                <CardHeader className="pb-2 flex flex-row items-center justify-between">
+                <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
                   <CardTitle className="text-xs font-semibold text-slate-900 truncate">
                     {term.name}
                   </CardTitle>
