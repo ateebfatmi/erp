@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +23,7 @@ import {
   validateLeaveRequest,
   checkExamEligibility,
 } from '@/modules/attendance/leave';
+import { submitLeaveRequestAction } from '@/modules/attendance/actions';
 
 function buildInitialRequests(
   studentName: string,
@@ -72,18 +73,24 @@ function buildInitialRequests(
 }
 
 export function ParentLeaveManager({
+  studentId = 'enr-aarav',
   studentName = 'Aarav Mehta',
   gradeSection = 'Class 10 - Section A',
   rollNo = '14',
   classTeacherName = 'Mrs. Sunita Deshmukh',
+  initialRequests,
 }: {
+  studentId?: string;
   studentName?: string;
   gradeSection?: string;
   rollNo?: string;
   classTeacherName?: string;
+  initialRequests?: LeaveRequest[];
 }) {
   const [requests, setRequests] = useState<LeaveRequest[]>(() =>
-    buildInitialRequests(studentName, gradeSection, rollNo, classTeacherName)
+    initialRequests && initialRequests.length > 0
+      ? initialRequests
+      : buildInitialRequests(studentName, gradeSection, rollNo, classTeacherName)
   );
   const [showForm, setShowForm] = useState(false);
   const [leaveType, setLeaveType] = useState<LeaveType>('MEDICAL');
@@ -91,9 +98,9 @@ export function ParentLeaveManager({
   const [endDate, setEndDate] = useState('');
   const [isHalfDay, setIsHalfDay] = useState(false);
   const [reason, setReason] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
-  const lvSeqRef = useRef(102);
 
   // Child statistics
   const totalWorkingDays = 110;
@@ -106,7 +113,7 @@ export function ParentLeaveManager({
 
   const calculatedDays = startDate && endDate ? calculateLeaveDays(startDate, endDate, isHalfDay) : 0;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const validation = validateLeaveRequest({ startDate, endDate, leaveType, reason });
 
@@ -115,35 +122,42 @@ export function ParentLeaveManager({
       return;
     }
 
-    lvSeqRef.current += 1;
-    const newRequest: LeaveRequest = {
-      id: `LV-2026-${lvSeqRef.current}`,
-      studentId: 'STD-101',
-      studentName,
-      gradeSection,
-      rollNo,
-      leaveType,
-      startDate,
-      endDate,
-      isHalfDay,
-      totalDays: calculatedDays,
-      reason,
-      parentContact: '+91 98100 12345',
-      status: 'PENDING',
-      appliedAt: new Date().toISOString(),
-    };
+    setSubmitting(true);
+    try {
+      const res = await submitLeaveRequestAction({
+        studentId,
+        studentName,
+        gradeSection,
+        rollNo,
+        leaveType,
+        startDate,
+        endDate,
+        isHalfDay,
+        totalDays: calculatedDays,
+        reason,
+      });
 
-    setRequests([newRequest, ...requests]);
-    const msg = `Leave application submitted for ${studentName} (${newRequest.totalDays} day(s)). Notification dispatched to Class Teacher.`;
-    setFeedback(msg);
-    toast.success(msg);
-    setShowForm(false);
-    setReason('');
-    setStartDate('');
-    setEndDate('');
-    setErrors([]);
+      if (!res.success || !res.leave) {
+        setErrors([res.error || 'Unable to submit leave request.']);
+        toast.error(res.error || 'Unable to submit leave request.');
+        return;
+      }
 
-    setTimeout(() => setFeedback(null), 6000);
+      const savedLeave = res.leave;
+      setRequests((prev) => [savedLeave, ...prev]);
+      const msg = `Leave application submitted for ${studentName} (${savedLeave.totalDays} day(s)). Dispatched to Class Teacher inbox.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setShowForm(false);
+      setReason('');
+      setStartDate('');
+      setEndDate('');
+      setErrors([]);
+
+      setTimeout(() => setFeedback(null), 6000);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -325,10 +339,11 @@ export function ParentLeaveManager({
                 <Button
                   type="submit"
                   size="sm"
-                  className="text-xs h-8 bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5"
+                  disabled={submitting}
+                  className="text-xs h-8 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white flex items-center gap-1.5 cursor-pointer"
                 >
                   <Send className="h-3 w-3" />
-                  Submit to Class Teacher
+                  {submitting ? 'Submitting...' : 'Submit to Class Teacher'}
                 </Button>
               </div>
             </form>

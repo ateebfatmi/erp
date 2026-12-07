@@ -19,7 +19,7 @@ import {
   LeaveRequest,
   processLeaveDecision,
 } from '@/modules/attendance/leave';
-import { markClassAttendanceAction } from '@/modules/attendance/actions';
+import { markClassAttendanceAction, decideLeaveRequestAction } from '@/modules/attendance/actions';
 import type { StudentAttendance, StudentEnrollment } from '@/lib/database/types';
 
 interface StudentRosterItem {
@@ -95,6 +95,7 @@ const INITIAL_TEACHER_INBOX: LeaveRequest[] = [
 interface TeacherAttendanceManagerProps {
   initialEnrollments?: StudentEnrollment[];
   initialAttendance?: StudentAttendance[];
+  initialLeaveRequests?: LeaveRequest[];
   attendanceDate?: string;
   sectionLabel?: string;
 }
@@ -102,6 +103,7 @@ interface TeacherAttendanceManagerProps {
 export function TeacherAttendanceManager({
   initialEnrollments,
   initialAttendance = [],
+  initialLeaveRequests,
   attendanceDate = '2026-11-24',
   sectionLabel = 'Grade 10-A',
 }: TeacherAttendanceManagerProps = {}) {
@@ -123,7 +125,11 @@ export function TeacherAttendanceManager({
   });
   const [selectedDate, setSelectedDate] = useState(attendanceDate);
   const [saving, setSaving] = useState(false);
-  const [inbox, setInbox] = useState<LeaveRequest[]>(INITIAL_TEACHER_INBOX);
+  const [inbox, setInbox] = useState<LeaveRequest[]>(
+    initialLeaveRequests && initialLeaveRequests.length > 0
+      ? initialLeaveRequests
+      : INITIAL_TEACHER_INBOX
+  );
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const pendingLeaves = inbox.filter((i) => i.status === 'PENDING');
@@ -131,8 +137,15 @@ export function TeacherAttendanceManager({
   const absentCount = roster.filter((r) => r.status === 'ABSENT').length;
   const onLeaveCount = roster.filter((r) => r.status === 'ON_LEAVE').length;
 
-  const handleDecision = (request: LeaveRequest, decision: 'APPROVE' | 'REJECT') => {
-    const updated = processLeaveDecision(request, decision);
+  const handleDecision = async (request: LeaveRequest, decision: 'APPROVE' | 'REJECT') => {
+    const res = await decideLeaveRequestAction({
+      leaveId: request.id,
+      decision,
+    });
+    const updated =
+      res.success && res.leave
+        ? res.leave
+        : processLeaveDecision(request, decision);
     setInbox((prev) => prev.map((item) => (item.id === request.id ? updated : item)));
 
     if (decision === 'APPROVE') {

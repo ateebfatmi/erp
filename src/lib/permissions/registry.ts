@@ -110,6 +110,7 @@ export const ROLE_PERMISSIONS_MAP: Record<string, AtomicPermission[]> = {
     'payroll:view',
     'payroll:process',
     'payroll:approve',
+    'leaves:apply',
     'leaves:approve',
     'homework:create',
     'homework:grade',
@@ -168,6 +169,7 @@ export const ROLE_PERMISSIONS_MAP: Record<string, AtomicPermission[]> = {
     'homework:create',
     'homework:grade',
     'leaves:apply',
+    'leaves:approve',
     'announcements:broadcast',
   ],
 

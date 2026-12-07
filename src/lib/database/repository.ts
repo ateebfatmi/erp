@@ -39,6 +39,7 @@ import {
   INITIAL_TC_REGISTRY,
   TransferCertificateRecord,
 } from '@/modules/students/transfer-certificate';
+import { LeaveRequest, processLeaveDecision } from '@/modules/attendance/leave';
 
 export interface PortalHomeworkRecord {
   id: string;
@@ -88,6 +89,68 @@ class ErpRepository {
   private libraryBooks: LibraryBook[] = [...MOCK_LIBRARY_BOOKS];
   private transferCertificates: Array<{ tenantId: string; record: TransferCertificateRecord }> =
     INITIAL_TC_REGISTRY.map((record) => ({ tenantId: MOCK_TENANT.id, record }));
+  private leaveRequests: Array<{ tenantId: string; record: LeaveRequest }> = [
+    {
+      tenantId: MOCK_TENANT.id,
+      record: {
+        id: 'LV-2026-001',
+        studentId: 'enr-aarav',
+        studentName: 'Aarav Sharma',
+        gradeSection: 'Class 10 - Section A',
+        rollNo: '14',
+        leaveType: 'MEDICAL',
+        startDate: '2026-11-12',
+        endDate: '2026-11-13',
+        isHalfDay: false,
+        totalDays: 2,
+        reason: 'Acute seasonal flu and doctor-advised rest',
+        attachmentName: 'dr_gupta_prescription.pdf',
+        parentContact: '+91 98100 12345',
+        status: 'APPROVED',
+        appliedAt: '2026-11-11T18:30:00Z',
+        decidedAt: '2026-11-12T07:45:00Z',
+        teacherRemarks: 'Sanctioned by Class Teacher. Medical certificate received.',
+      },
+    },
+    {
+      tenantId: MOCK_TENANT.id,
+      record: {
+        id: 'LV-2026-002',
+        studentId: 'enr-rohan',
+        studentName: 'Rohan Mehra',
+        gradeSection: 'Class 10 - Section A',
+        rollNo: '02',
+        leaveType: 'OUT_OF_STATION',
+        startDate: '2026-12-09',
+        endDate: '2026-12-10',
+        isHalfDay: false,
+        totalDays: 2,
+        reason: 'Inter-School Debate Tournament representation in Chandigarh.',
+        parentContact: '+91 98223 45678',
+        status: 'PENDING',
+        appliedAt: '2026-12-07T18:00:00Z',
+      },
+    },
+    {
+      tenantId: MOCK_TENANT.id,
+      record: {
+        id: 'LV-2026-003',
+        studentId: 'enr-ananya',
+        studentName: 'Ananya Deshmukh',
+        gradeSection: 'Class 10 - Section A',
+        rollNo: '01',
+        leaveType: 'MEDICAL',
+        startDate: '2026-12-09',
+        endDate: '2026-12-09',
+        isHalfDay: false,
+        totalDays: 1,
+        reason: 'Viral fever and ENT checkup appointment.',
+        parentContact: '+91 98112 34567',
+        status: 'PENDING',
+        appliedAt: '2026-12-07T20:15:00Z',
+      },
+    },
+  ];
   private homeworkAssignments: PortalHomeworkRecord[] = [
     {
       id: 'hw-1',
@@ -792,6 +855,40 @@ class ErpRepository {
       tenantId,
       record: updated,
     };
+    return updated;
+  }
+
+  // 9d. Student Leave Requests (Parent -> Teacher Attendance Sync)
+  async getLeaveRequests(
+    tenantId: string,
+    filters?: { enrollmentId?: string }
+  ): Promise<LeaveRequest[]> {
+    return this.leaveRequests
+      .filter(
+        (entry) =>
+          entry.tenantId === tenantId &&
+          (!filters?.enrollmentId || entry.record.studentId === filters.enrollmentId)
+      )
+      .map((entry) => entry.record);
+  }
+
+  async submitLeaveRequest(tenantId: string, record: LeaveRequest): Promise<LeaveRequest> {
+    this.leaveRequests.unshift({ tenantId, record });
+    return record;
+  }
+
+  async decideLeaveRequest(
+    tenantId: string,
+    leaveId: string,
+    decision: 'APPROVE' | 'REJECT',
+    remarks?: string
+  ): Promise<LeaveRequest | null> {
+    const idx = this.leaveRequests.findIndex(
+      (entry) => entry.tenantId === tenantId && entry.record.id === leaveId
+    );
+    if (idx < 0) return null;
+    const updated = processLeaveDecision(this.leaveRequests[idx].record, decision, remarks);
+    this.leaveRequests[idx] = { tenantId, record: updated };
     return updated;
   }
 

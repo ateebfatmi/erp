@@ -6,6 +6,8 @@ import {
   checkExamEligibility,
   LeaveRequest,
 } from '../leave';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('VidyaOS Leave & Attendance Workflow Engine', () => {
   it('calculates working leave days excluding Sundays', () => {
@@ -93,5 +95,39 @@ describe('VidyaOS Leave & Attendance Workflow Engine', () => {
     // With medical certificate condonation (minimum drops to 60%)
     const condonedResult = checkExamEligibility(200, 140, 10, true);
     expect(condonedResult.isEligibleForCbseExams).toBe(true);
+  });
+
+  it('persists parent leave submission and teacher approval across repository portals', async () => {
+    const newLeave: LeaveRequest = {
+      id: 'LV-2026-991',
+      studentId: 'enr-rohan',
+      studentName: 'Rohan Mehra',
+      gradeSection: 'Class 10 - Section A',
+      rollNo: '02',
+      leaveType: 'MEDICAL',
+      startDate: '2026-12-10',
+      endDate: '2026-12-11',
+      isHalfDay: false,
+      totalDays: 2,
+      reason: 'Dental procedure follow-up and rest',
+      parentContact: '+91 98100 12345',
+      status: 'PENDING',
+      appliedAt: new Date().toISOString(),
+    };
+
+    await repository.submitLeaveRequest(MOCK_TENANT.id, newLeave);
+    const parentFiltered = await repository.getLeaveRequests(MOCK_TENANT.id, {
+      enrollmentId: 'enr-rohan',
+    });
+    expect(parentFiltered.some((l) => l.id === 'LV-2026-991' && l.status === 'PENDING')).toBe(true);
+
+    const decided = await repository.decideLeaveRequest(
+      MOCK_TENANT.id,
+      'LV-2026-991',
+      'APPROVE',
+      'Approved by Class Teacher'
+    );
+    expect(decided?.status).toBe('APPROVED');
+    expect(decided?.teacherRemarks).toBe('Approved by Class Teacher');
   });
 });

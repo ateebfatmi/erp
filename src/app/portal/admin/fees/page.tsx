@@ -1,11 +1,12 @@
 import React from 'react';
+import Link from 'next/link';
 import { repository } from '@/lib/database/repository';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { CheckCircle2, CreditCard, FileSpreadsheet, FileText, Receipt, Search } from 'lucide-react';
+import { CheckCircle2, CreditCard, FileSpreadsheet, FileText, Receipt, Search, X } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { recordFeePaymentAction } from '@/modules/fees/actions';
 import { UnifiedFeesHub } from '@/components/modules/fees/unified-fees-hub';
@@ -198,9 +199,17 @@ export default async function FeesPage({
                   <option value="partially_paid">Partially Paid</option>
                   <option value="paid">Fully Settled</option>
                 </select>
-                <Button type="submit" size="sm" variant="outline" className="h-8 text-xs">
+                <Button type="submit" size="sm" variant="outline" className="h-8 text-xs cursor-pointer">
                   Apply
                 </Button>
+                {(searchQuery || statusFilter !== 'all') && (
+                  <Link
+                    href="/portal/admin/fees"
+                    className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 px-2 py-1"
+                  >
+                    <X className="h-3.5 w-3.5" /> Clear
+                  </Link>
+                )}
               </form>
             </CardHeader>
             <CardContent className="p-0">

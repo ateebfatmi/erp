@@ -7,9 +7,10 @@ import { TeacherAttendanceManager } from '@/components/modules/attendance/teache
 export default async function TeacherAttendancePage() {
   const auth = await getVerifiedAuthContext();
   const latestDate = await repository.getLatestAttendanceDate(auth.tenantId);
-  const [sectionEnrollments, attendanceRecords] = await Promise.all([
+  const [sectionEnrollments, attendanceRecords, leaveRequests] = await Promise.all([
     repository.getEnrollments(auth.tenantId, { sectionId: 'sec-10-a' }),
     repository.getAttendanceByDate(auth.tenantId, latestDate, 'sec-10-a'),
+    repository.getLeaveRequests(auth.tenantId),
   ]);
 
   const enrollments =
@@ -36,6 +37,7 @@ export default async function TeacherAttendancePage() {
       <TeacherAttendanceManager
         initialEnrollments={enrollments}
         initialAttendance={attendanceRecords}
+        initialLeaveRequests={leaveRequests}
         attendanceDate={latestDate}
         sectionLabel="Grade 10-A"
       />
