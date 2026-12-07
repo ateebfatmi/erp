@@ -21,6 +21,7 @@ import {
   FacilityReservation,
   INITIAL_CAMPUS_FACILITIES,
   INITIAL_FACILITY_BOOKINGS,
+  checkFacilityCollision,
 } from '@/modules/facilities/resource-booking';
 import { createFacilityReservationAction } from '@/modules/facilities/actions';
 

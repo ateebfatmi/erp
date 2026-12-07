@@ -76,7 +76,7 @@ describe('Departmental Stock Requisition & Indent Workflow Engine', () => {
       itemName: 'Cat6 LAN Patch Cords (3m)',
       quantityRequested: 20,
       unit: 'Units',
-      priority: 'URGENT_REPAIR',
+      priority: 'HIGH_EXAM_PREP',
       justificationPurpose: 'Practical lab switch rack maintenance',
     });
 

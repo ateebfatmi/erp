@@ -20,7 +20,7 @@ export async function fileSafetyIncidentAction(payload: {
   severity: IncidentSeverity;
   isAnonymous?: boolean;
   complainantName?: string;
-  complainantRole?: 'PARENT' | 'TEACHER' | 'STUDENT' | 'STAFF';
+  complainantRole?: 'PARENT' | 'TEACHER' | 'STUDENT' | 'ANONYMOUS';
   studentAffectedName?: string;
   incidentDate: string;
   incidentLocation: string;

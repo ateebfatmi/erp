@@ -1760,7 +1760,7 @@ class ErpRepository {
       remarks
     );
     this.requisitionsByTenant.set(tenantId, updatedRecords);
-    return { updatedItem, requisitions: updatedRecords.map((r) => ({ ...r })) };
+    return { updatedItem: updatedItem || undefined, requisitions: updatedRecords.map((r) => ({ ...r })) };
   }
 
   // 9l. Campus Bookstore & Uniform Store
@@ -2400,7 +2400,7 @@ class ErpRepository {
       severity: IncidentSeverity;
       isAnonymous?: boolean;
       complainantName?: string;
-      complainantRole?: 'PARENT' | 'TEACHER' | 'STUDENT' | 'STAFF';
+      complainantRole?: 'PARENT' | 'TEACHER' | 'STUDENT' | 'ANONYMOUS';
       studentAffectedName?: string;
       incidentDate: string;
       incidentLocation: string;
