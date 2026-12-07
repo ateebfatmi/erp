@@ -667,7 +667,7 @@ export function EBSBManager({ role = 'admin' }: Props) {
       {/* BHASHA SANGAM CERTIFICATE MODAL */}
       {showCertificateFor && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4 border-4 border-double border-purple-300">
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 border-4 border-double border-purple-300">
             <div className="flex items-center justify-between pb-2 border-b border-purple-200">
               <h3 className="text-sm font-bold text-purple-950 uppercase">
                 Ek Bharat Shreshtha Bharat — Bhasha Sangam Badge

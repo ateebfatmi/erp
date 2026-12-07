@@ -560,7 +560,7 @@ export function AcademicCalendarManager({ viewMode = 'admin' }: AcademicCalendar
       {/* Add Event Modal (For Admin) */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-2xl max-w-lg w-full p-6 shadow-2xl relative text-foreground">
+          <div className="bg-card border border-border rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative text-foreground">
             <h3 className="font-bold text-base text-foreground mb-1">
               Add Academic Calendar Event
             </h3>

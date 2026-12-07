@@ -766,7 +766,7 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
       {/* OFFICIAL VOCATIONAL CERTIFICATE MODAL */}
       {selectedCertLog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 space-y-4 border-4 border-double border-amber-300">
+          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 border-4 border-double border-amber-300">
             <div className="flex items-center justify-between pb-2 border-b border-amber-200">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-amber-500" />
@@ -834,7 +834,7 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
 
       {isRubricModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
             <h3 className="text-sm font-bold text-slate-900 mb-1">Record NEP 2020 Vocational Rubric</h3>
             <p className="text-xs text-slate-500 mb-4">
               Scores dexterity, safety, creativity &amp; teamwork and issues an accredited certificate code.

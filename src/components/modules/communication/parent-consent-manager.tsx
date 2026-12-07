@@ -432,7 +432,7 @@ export function ParentConsentManager({ role = 'parent', studentId = 'stu-01' }: 
       {/* PARENT CONSENT SIGN-OFF MODAL / DRAWER */}
       {actingCampaign && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <Card className="w-full max-w-lg border-slate-200 shadow-xl bg-white animate-in fade-in-50 zoom-in-95">
+          <Card className="w-full max-w-lg max-h-[90vh] overflow-y-auto border-slate-200 shadow-xl bg-white animate-in fade-in-50 zoom-in-95">
             <CardHeader className="pb-3 border-b border-slate-100">
               <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5 text-blue-600" />

@@ -736,7 +736,7 @@ export function SchoolStoreManager({
             const isReady = slip.fulfillmentStatus === 'READY_FOR_PICKUP';
 
             return (
-              <div className="bg-card border border-border rounded-2xl max-w-lg w-full p-6 shadow-2xl relative text-foreground animate-in fade-in zoom-in-95 duration-200">
+              <div className="bg-card border border-border rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative text-foreground animate-in fade-in zoom-in-95 duration-200">
                 <div className="text-center pb-4 border-b border-border">
                   <div className="w-12 h-12 bg-emerald-500/10 border border-emerald-500/30 rounded-full flex items-center justify-center mx-auto mb-2 text-emerald-600">
                     <PackageCheck className="w-6 h-6" />

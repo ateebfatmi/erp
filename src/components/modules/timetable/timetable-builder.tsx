@@ -298,7 +298,7 @@ export function TimetableBuilder({
       {/* Allocate Period Modal with Real-time Conflict Validation */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
-          <Card className="max-w-md w-full bg-white shadow-xl border-slate-200">
+          <Card className="max-w-md w-full max-h-[90vh] overflow-y-auto bg-white shadow-xl border-slate-200">
             <CardHeader className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-base font-bold">Allocate Period Slot</CardTitle>

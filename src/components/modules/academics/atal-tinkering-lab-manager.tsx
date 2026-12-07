@@ -688,7 +688,7 @@ export function AtalTinkeringLabManager({ role = 'admin' }: AtalTinkeringLabMana
       {/* MODAL: Submit Innovation Project */}
       {showAddProjectModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <Cpu className="h-4 w-4 text-cyan-600" />
@@ -831,7 +831,7 @@ export function AtalTinkeringLabManager({ role = 'admin' }: AtalTinkeringLabMana
       {/* MODAL: Add Equipment */}
       {showAddEquipmentModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <Layers className="h-4 w-4 text-cyan-600" />
@@ -929,7 +929,7 @@ export function AtalTinkeringLabManager({ role = 'admin' }: AtalTinkeringLabMana
       {/* MODAL: Log MoC Session */}
       {showAddMocModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <Users className="h-4 w-4 text-cyan-600" />

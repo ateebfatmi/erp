@@ -364,7 +364,7 @@ export function HouseManager({ role = 'admin' }: Props) {
       {/* Conclude Event Modal (Admin) */}
       {selectedEventToConclude && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <Card className="w-full max-w-md bg-white border-slate-200 shadow-xl animate-in zoom-in-95 duration-150">
+          <Card className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white border-slate-200 shadow-xl animate-in zoom-in-95 duration-150">
             <CardHeader className="pb-3 border-b border-slate-100">
               <CardTitle className="text-base text-slate-900 flex items-center gap-2">
                 <Trophy className="h-5 w-5 text-amber-500" />
