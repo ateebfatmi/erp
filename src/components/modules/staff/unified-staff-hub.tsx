@@ -285,12 +285,12 @@ export function UnifiedStaffHub({
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
               <Users className="h-6 w-6 text-indigo-600" />
               Faculty HRIS & Academic Staff Management Suite
             </h1>
-            <Badge variant="success" className="text-[11px]">
+            <Badge variant="success" className="text-[11px] shrink-0">
               {staffList.length} Certified Faculty Members
             </Badge>
           </div>
@@ -384,7 +384,7 @@ export function UnifiedStaffHub({
             pageSize={10}
             selectable={false}
             toolbarActions={
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <a href="/api/reports/export?report=payroll-summary&format=xlsx" download>
                   <Button variant="outline" size="sm" className="h-9 text-xs gap-1.5">
                     <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />

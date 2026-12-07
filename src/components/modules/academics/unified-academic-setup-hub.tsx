@@ -143,8 +143,8 @@ export function UnifiedAcademicSetupHub({ initialTab = 'classes' }: UnifiedAcade
       sectionName: 'Section A',
       capacity: 40,
       enrolled: 38,
-      classTeacher: 'Dr. Ramesh Sharma (PGT Physics)',
-      roomNumber: 'Room 201',
+      classTeacher: 'Mrs. Sunita Deshmukh (PGT Mathematics)',
+      roomNumber: 'Room 204',
     },
     {
       id: 'cs-2',
