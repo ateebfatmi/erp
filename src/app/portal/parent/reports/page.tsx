@@ -1,7 +1,9 @@
 import React from 'react';
 import { Award } from 'lucide-react';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveParentChildContext } from '@/lib/portal/parent-context';
+import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { CbseReportCardView } from '@/components/modules/assessment/cbse-report-card-view';
 
@@ -12,10 +14,13 @@ export default async function ParentReportsPage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const { child, childrenOptions, childName, admissionNumber, classLabel } = await resolveParentChildContext(
-    auth.tenantId,
-    resolved.childId
-  );
+  const [{ child, childrenOptions, childName, admissionNumber, classLabel }, faculty] = await Promise.all([
+    resolveParentChildContext(auth.tenantId, resolved.childId),
+    resolveActiveFaculty(auth.tenantId),
+  ]);
+  const examMarks = child
+    ? await repository.getExamMarksByEnrollment(auth.tenantId, child.id)
+    : [];
 
   return (
     <div className="space-y-6">
@@ -44,7 +49,9 @@ export default async function ParentReportsPage({
         studentName={childName}
         admissionNumber={admissionNumber}
         classLabel={classLabel}
-        rollNumber={String(child?.roll_number || '14')}
+        rollNumber={String(child?.roll_number || '1')}
+        examMarks={examMarks}
+        classTeacherName={faculty ? `${faculty.full_name} (Class Teacher)` : undefined}
       />
     </div>
   );

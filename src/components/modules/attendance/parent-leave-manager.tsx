@@ -24,56 +24,67 @@ import {
   checkExamEligibility,
 } from '@/modules/attendance/leave';
 
-const INITIAL_REQUESTS: LeaveRequest[] = [
-  {
-    id: 'LV-2024-001',
-    studentId: 'STD-101',
-    studentName: 'Aarav Sharma',
-    gradeSection: 'Grade 10-A',
-    rollNo: '14',
-    leaveType: 'MEDICAL',
-    startDate: '2024-11-12',
-    endDate: '2024-11-13',
-    isHalfDay: false,
-    totalDays: 2,
-    reason: 'Acute seasonal flu and doctor-advised rest',
-    attachmentName: 'dr_gupta_prescription.pdf',
-    parentContact: '+91 98100 12345',
-    status: 'APPROVED',
-    appliedAt: '2024-11-11T18:30:00Z',
-    decidedAt: '2024-11-12T07:45:00Z',
-    teacherRemarks: 'Sanctioned by Class Teacher (Ms. Priya Sen). Medical cert received.',
-  },
-  {
-    id: 'LV-2024-002',
-    studentId: 'STD-101',
-    studentName: 'Aarav Sharma',
-    gradeSection: 'Grade 10-A',
-    rollNo: '14',
-    leaveType: 'FAMILY_EVENT',
-    startDate: '2024-10-04',
-    endDate: '2024-10-04',
-    isHalfDay: true,
-    totalDays: 0.5,
-    reason: 'Elder sister wedding pre-ceremony',
-    parentContact: '+91 98100 12345',
-    status: 'APPROVED',
-    appliedAt: '2024-10-02T10:00:00Z',
-    decidedAt: '2024-10-03T08:00:00Z',
-    teacherRemarks: 'Approved for second half.',
-  },
-];
+function buildInitialRequests(
+  studentName: string,
+  gradeSection: string,
+  rollNo: string,
+  classTeacherName: string
+): LeaveRequest[] {
+  return [
+    {
+      id: 'LV-2026-001',
+      studentId: 'STD-101',
+      studentName,
+      gradeSection,
+      rollNo,
+      leaveType: 'MEDICAL',
+      startDate: '2026-11-12',
+      endDate: '2026-11-13',
+      isHalfDay: false,
+      totalDays: 2,
+      reason: 'Acute seasonal flu and doctor-advised rest',
+      attachmentName: 'dr_gupta_prescription.pdf',
+      parentContact: '+91 98100 12345',
+      status: 'APPROVED',
+      appliedAt: '2026-11-11T18:30:00Z',
+      decidedAt: '2026-11-12T07:45:00Z',
+      teacherRemarks: `Sanctioned by Class Teacher (${classTeacherName}). Medical cert received.`,
+    },
+    {
+      id: 'LV-2026-002',
+      studentId: 'STD-101',
+      studentName,
+      gradeSection,
+      rollNo,
+      leaveType: 'FAMILY_EVENT',
+      startDate: '2026-10-04',
+      endDate: '2026-10-04',
+      isHalfDay: true,
+      totalDays: 0.5,
+      reason: 'Family ceremony pre-function travel',
+      parentContact: '+91 98100 12345',
+      status: 'APPROVED',
+      appliedAt: '2026-10-02T10:00:00Z',
+      decidedAt: '2026-10-03T08:00:00Z',
+      teacherRemarks: 'Approved for second half.',
+    },
+  ];
+}
 
 export function ParentLeaveManager({
   studentName = 'Aarav Mehta',
   gradeSection = 'Class 10 - Section A',
   rollNo = '14',
+  classTeacherName = 'Mrs. Sunita Deshmukh',
 }: {
   studentName?: string;
   gradeSection?: string;
   rollNo?: string;
+  classTeacherName?: string;
 }) {
-  const [requests, setRequests] = useState<LeaveRequest[]>(INITIAL_REQUESTS);
+  const [requests, setRequests] = useState<LeaveRequest[]>(() =>
+    buildInitialRequests(studentName, gradeSection, rollNo, classTeacherName)
+  );
   const [showForm, setShowForm] = useState(false);
   const [leaveType, setLeaveType] = useState<LeaveType>('MEDICAL');
   const [startDate, setStartDate] = useState('');

@@ -2,12 +2,19 @@ import React from 'react';
 import { GraduationCap } from 'lucide-react';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { repository } from '@/lib/database/repository';
+import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { CbseReportCardView } from '@/components/modules/assessment/cbse-report-card-view';
 
 export default async function StudentResultsPage() {
   const auth = await getVerifiedAuthContext();
-  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const [enrollments, faculty] = await Promise.all([
+    repository.getEnrollments(auth.tenantId),
+    resolveActiveFaculty(auth.tenantId),
+  ]);
   const enr = enrollments[0];
+  const examMarks = enr
+    ? await repository.getExamMarksByEnrollment(auth.tenantId, enr.id)
+    : [];
 
   return (
     <div className="space-y-6">
@@ -29,9 +36,11 @@ export default async function StudentResultsPage() {
         role="student"
         enrollmentId={enr?.id}
         studentName={enr?.student?.full_name || 'Aarav Mehta'}
-        admissionNumber={enr?.student?.admission_number || 'ADM-2024-001'}
+        admissionNumber={enr?.student?.admission_number || 'DPGA/2021/1042'}
         classLabel={`${enr?.class_name || 'Class 10'} - Section ${enr?.section_name || 'A'}`}
-        rollNumber={String(enr?.roll_number || '01')}
+        rollNumber={String(enr?.roll_number || '1')}
+        examMarks={examMarks}
+        classTeacherName={faculty ? `${faculty.full_name} (Class Teacher)` : undefined}
       />
     </div>
   );

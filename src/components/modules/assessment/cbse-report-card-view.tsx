@@ -20,6 +20,7 @@ import {
   calculateCumulativeCGPA,
   getCbseGradeAndPoint,
 } from '@/modules/assessment/cbse-grading';
+import type { ExamMark } from '@/lib/database/types';
 
 interface Props {
   role?: 'parent' | 'student';
@@ -28,40 +29,87 @@ interface Props {
   admissionNumber?: string;
   classLabel?: string;
   rollNumber?: string;
+  examMarks?: ExamMark[];
+  attendancePercentage?: number;
+  classTeacherName?: string;
 }
 
 export function CbseReportCardView({
   role = 'student',
   enrollmentId = 'enr-aarav',
   studentName = 'Aarav Mehta',
-  admissionNumber = 'DPS-2024-0412',
-  classLabel = 'Grade 10-A',
-  rollNumber = '14',
+  admissionNumber = 'DPGA/2021/1042',
+  classLabel = 'Class 10 - Section A',
+  rollNumber = '1',
+  examMarks = [],
+  attendancePercentage = 94.1,
+  classTeacherName = 'Mrs. Sunita Deshmukh (M.Sc., B.Ed.)',
 }: Props) {
   const [activeTerm, setActiveTerm] = useState<'ANNUAL' | 'TERM_1'>('ANNUAL');
 
   const scholasticResults = useMemo(() => {
     const base = [
-      { code: '184', subject: 'English Language & Literature', pt: 4.5, ma: 4.5, pf: 4.5, se: 4.5, ia: 18, theory: 72 },
-      { code: '002', subject: 'Hindi Course-A', pt: 4.0, ma: 4.5, pf: 4.5, se: 5.0, ia: 18, theory: 70 },
-      { code: '041', subject: 'Mathematics Standard', pt: 5.0, ma: 5.0, pf: 5.0, se: 5.0, ia: 20, theory: 75 },
-      { code: '086', subject: 'Science (Theory & Practical)', pt: 4.0, ma: 4.0, pf: 4.0, se: 4.0, ia: 16, theory: 65 },
-      { code: '087', subject: 'Social Science', pt: 4.5, ma: 4.5, pf: 4.5, se: 4.5, ia: 18, theory: 68 },
-      { code: '402', subject: 'Information Technology (Skill Subject)', pt: 5.0, ma: 5.0, pf: 5.0, se: 5.0, ia: 20, theory: 76 },
+      { code: '184', keywords: ['english'], subject: 'English Language & Literature', pt: 4.5, ma: 4.5, pf: 4.5, se: 4.5, ia: 18, theory: 72 },
+      { code: '002', keywords: ['hindi'], subject: 'Hindi Course-A', pt: 4.0, ma: 4.5, pf: 4.5, se: 5.0, ia: 18, theory: 70 },
+      { code: '041', keywords: ['math'], subject: 'Mathematics Standard', pt: 5.0, ma: 5.0, pf: 5.0, se: 5.0, ia: 20, theory: 75 },
+      { code: '086', keywords: ['science', 'physics', 'chemistry', 'biology'], subject: 'Science (Theory & Practical)', pt: 4.0, ma: 4.0, pf: 4.0, se: 4.0, ia: 16, theory: 65 },
+      { code: '087', keywords: ['social', 'sst', 'history', 'geography'], subject: 'Social Science', pt: 4.5, ma: 4.5, pf: 4.5, se: 4.5, ia: 18, theory: 68 },
+      { code: '402', keywords: ['information', 'computer', 'coding', 'it '], subject: 'Information Technology (Skill Subject)', pt: 5.0, ma: 5.0, pf: 5.0, se: 5.0, ia: 20, theory: 76 },
     ];
-    return base.map((row) => {
-      const theory = activeTerm === 'TERM_1' ? Math.max(28, row.theory - 3) : row.theory;
+
+    const matchedIds = new Set<string>();
+    const merged = base.map((row) => {
+      const liveMark = examMarks.find((m) => {
+        const subj = (m.subject_name || '').toLowerCase();
+        return row.keywords.some((kw) => subj.includes(kw));
+      });
+      let liveTheory = row.theory;
+      if (liveMark) {
+        matchedIds.add(liveMark.id);
+        const max = liveMark.max_marks || 80;
+        const obtained = liveMark.is_absent ? 0 : liveMark.marks_obtained;
+        liveTheory = max > 0 ? Math.min(80, Math.max(0, Math.round((obtained / max) * 80))) : 0;
+      }
+      const theory = activeTerm === 'TERM_1' ? Math.max(liveTheory > 0 ? 28 : 0, liveTheory - 3) : liveTheory;
       const total = row.ia + theory;
       const { grade, gradePoint } = getCbseGradeAndPoint(total);
       return {
         ...row,
+        subject: liveMark?.subject_name || row.subject,
         theory,
         total,
         grade,
         gp: gradePoint,
       };
     });
-  }, [activeTerm]);
+
+    for (const m of examMarks) {
+      if (matchedIds.has(m.id)) continue;
+      const max = m.max_marks || 80;
+      const obtained = m.is_absent ? 0 : m.marks_obtained;
+      const baseTheory = max > 0 ? Math.min(80, Math.max(0, Math.round((obtained / max) * 80))) : 0;
+      const theory = activeTerm === 'TERM_1' ? Math.max(baseTheory > 0 ? 28 : 0, baseTheory - 3) : baseTheory;
+      const ia = 18;
+      const total = ia + theory;
+      const { grade, gradePoint } = getCbseGradeAndPoint(total);
+      merged.push({
+        code: m.schedule_id.slice(-3).toUpperCase(),
+        keywords: [],
+        subject: m.subject_name || 'Elective Subject',
+        pt: 4.5,
+        ma: 4.5,
+        pf: 4.5,
+        se: 4.5,
+        ia,
+        theory,
+        total,
+        grade,
+        gp: gradePoint,
+      });
+    }
+
+    return merged;
+  }, [activeTerm, examMarks]);
 
   const coScholastic = [
     { area: 'Work Education (Pre-Vocational)', grade: 'A', descriptor: 'Outstanding initiative in mechanical craft & computational design' },
@@ -110,7 +158,7 @@ export function CbseReportCardView({
               Roll No: <span className="font-semibold text-slate-800">{rollNumber}</span> &bull; Adm No: <span className="font-mono text-slate-800">{admissionNumber}</span> &bull; CBSE Affiliation: <span className="font-mono text-slate-800">2130842</span>
             </p>
             <p className="text-xs text-slate-600 mt-1">
-              Class & Section: <span className="font-bold text-slate-900">{classLabel}</span> &bull; Academic Session: <span className="font-semibold text-slate-800">2025-2026</span> &bull; Attendance: <span className="font-bold text-emerald-700">94.1%</span>
+              Class & Section: <span className="font-bold text-slate-900">{classLabel}</span> &bull; Academic Session: <span className="font-semibold text-slate-800">2025-2026</span> &bull; Attendance: <span className="font-bold text-emerald-700">{attendancePercentage.toFixed(1)}%</span>
             </p>
           </div>
         </div>
@@ -201,8 +249,10 @@ export function CbseReportCardView({
             </div>
             <div>
               <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Qualifying Status</p>
-              <p className="text-lg font-bold text-emerald-600">Passed with Distinction</p>
-              <p className="text-[10px] text-slate-500">All 6 Subjects Cleared (No Compartment)</p>
+              <p className="text-lg font-bold text-emerald-600">
+                {cgpaSummary.cgpa >= 8.5 ? 'Passed with Distinction' : cgpaSummary.cgpa >= 4 ? 'Passed' : 'Needs Improvement'}
+              </p>
+              <p className="text-[10px] text-slate-500">All {scholasticResults.length} Subjects Evaluated</p>
             </div>
           </CardContent>
         </Card>
@@ -210,7 +260,7 @@ export function CbseReportCardView({
 
       {/* Part 1: Scholastic Areas */}
       <Card className="border-slate-200 shadow-xs">
-        <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+        <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-indigo-600" />
@@ -318,7 +368,7 @@ export function CbseReportCardView({
             <p className="text-xs text-slate-800 italic">
               &ldquo;{studentName.split(' ')[0]} has shown commendable intellectual discipline throughout the session. Strong analytical reasoning in Mathematics and laboratory science distinguishes this academic profile.&rdquo;
             </p>
-            <p className="text-[11px] text-slate-500 font-semibold pt-1">— Ms. Priya Sen (M.Sc., B.Ed.)</p>
+            <p className="text-[11px] text-slate-500 font-semibold pt-1">— {classTeacherName}</p>
           </div>
           <div className="flex-1 space-y-1 border-t md:border-t-0 md:border-l border-slate-200 md:pl-6 pt-3 md:pt-0">
             <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Principal&apos;s Endorsement</p>
