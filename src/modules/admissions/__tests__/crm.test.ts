@@ -4,6 +4,8 @@ import {
   calculateAdmissionsMetrics,
   AdmissionLead,
 } from '../crm';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('Admissions CRM Pipeline & Conversion Engine', () => {
   it('validates stage advancement rules without allowing premature skips', () => {
@@ -69,5 +71,27 @@ describe('Admissions CRM Pipeline & Conversion Engine', () => {
     expect(metrics.conversionRate).toBe(33.3);
     // Projected revenue = 50,000 (enrolled) + 60,000 (approved) = 110,000
     expect(metrics.projectedRevenue).toBe(110000);
+  });
+
+  it('persists new admission leads and stage advancements in repository', async () => {
+    const newLead: AdmissionLead = {
+      id: 'lead-qa-99',
+      studentName: 'Aadhya Kapoor',
+      targetClass: 'Class 9',
+      parentName: 'Mr. Vikram Kapoor',
+      parentPhone: '+91 98111 55443',
+      parentEmail: 'vikram.k@example.com',
+      status: 'applied',
+      applicationDate: '2026-12-08',
+      entranceScore: 91,
+      admissionFee: 54500,
+    };
+
+    await repository.createAdmissionLead(MOCK_TENANT.id, newLead);
+    const list = await repository.getAdmissionLeads(MOCK_TENANT.id);
+    expect(list.some((l) => l.id === 'lead-qa-99' && l.status === 'applied')).toBe(true);
+
+    const advanced = await repository.advanceAdmissionLead(MOCK_TENANT.id, 'lead-qa-99', 'verified');
+    expect(advanced?.status).toBe('verified');
   });
 });

@@ -96,7 +96,7 @@ export function GpsFleetTracker() {
       });
       setStops(updated);
       setCurrentStopIndex(nextIndex);
-      setSpeed(Math.floor(25 + Math.random() * 15));
+      setSpeed(28 + ((nextIndex * 7) % 14));
       setFuel((f) => Math.max(10, f - 2));
     }
   };

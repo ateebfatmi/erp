@@ -22,6 +22,10 @@ import {
   transitionLeadStatus,
 } from '@/modules/admissions/crm';
 import { createStudentAction } from '@/modules/students/actions';
+import {
+  createAdmissionLeadAction,
+  advanceAdmissionLeadAction,
+} from '@/modules/admissions/actions';
 import { formatCurrency } from '@/lib/utils';
 
 function mapTargetClassToIds(targetClass: string): { classId: string; sectionId: string } {
@@ -81,8 +85,14 @@ const CLASS_ADMISSION_FEES: Record<string, number> = {
   'Class 11 (Commerce)': 56500,
 };
 
-export function AdmissionsPipelineBoard() {
-  const [leads, setLeads] = useState<AdmissionLead[]>(INITIAL_LEADS);
+interface AdmissionsPipelineBoardProps {
+  initialLeads?: AdmissionLead[];
+}
+
+export function AdmissionsPipelineBoard({
+  initialLeads = INITIAL_LEADS,
+}: AdmissionsPipelineBoardProps) {
+  const [leads, setLeads] = useState<AdmissionLead[]>(initialLeads);
   const [stageFilter, setStageFilter] = useState<'all' | AdmissionLead['status']>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
@@ -137,7 +147,6 @@ export function AdmissionsPipelineBoard() {
         fd.set('classId', classId);
         fd.set('sectionId', sectionId);
         await createStudentAction(fd);
-        toast.success(`Applicant ${target.studentName} enrolled in SIS & fee ledger created.`);
       } catch (err: unknown) {
         toast.error(err instanceof Error ? err.message : 'Failed to enroll student in SIS');
         setEnrollingId(null);
@@ -145,6 +154,19 @@ export function AdmissionsPipelineBoard() {
       } finally {
         setEnrollingId(null);
       }
+    }
+
+    const advRes = await advanceAdmissionLeadAction({
+      leadId,
+      nextStatus,
+    });
+    if (!advRes.success) {
+      toast.error(advRes.error || 'Failed to advance applicant stage.');
+      return;
+    }
+
+    if (nextStatus === 'enrolled') {
+      toast.success(`Applicant ${target.studentName} enrolled in SIS & fee ledger created.`);
     } else {
       toast.success(`Applicant ${target.studentName} advanced to "${nextStatus.toUpperCase()}" stage.`);
     }
@@ -152,27 +174,30 @@ export function AdmissionsPipelineBoard() {
     setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, status: nextStatus } : l)));
   };
 
-  const handleAddLead = (e: React.FormEvent) => {
+  const handleAddLead = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!studentName.trim() || !parentName.trim() || !parentPhone.trim()) {
       toast.error('Student name, guardian name, and phone are mandatory.');
       return;
     }
 
-    const newLead: AdmissionLead = {
-      id: `lead-${Date.now()}`,
+    const res = await createAdmissionLeadAction({
       studentName: studentName.trim(),
       targetClass,
       parentName: parentName.trim(),
       parentPhone: parentPhone.trim(),
       parentEmail: parentEmail.trim() || 'parent@example.com',
-      status: 'applied',
-      applicationDate: new Date().toISOString().slice(0, 10),
       entranceScore: Math.min(100, Math.max(0, Number(entranceScore) || 0)),
       admissionFee: CLASS_ADMISSION_FEES[targetClass] || 49500,
       verificationNotes: notes.trim() || 'Walk-in inquiry registered at Admissions Desk',
-    };
+    });
 
+    if (!res.success || !res.lead) {
+      toast.error(res.error || 'Failed to register applicant.');
+      return;
+    }
+
+    const newLead = res.lead;
     setLeads((prev) => [newLead, ...prev]);
     setIsNewModalOpen(false);
     setStudentName('');

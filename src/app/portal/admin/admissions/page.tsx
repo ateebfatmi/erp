@@ -2,9 +2,13 @@ import React from 'react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { UserCheck, Scale, ArrowRight } from 'lucide-react';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { AdmissionsPipelineBoard } from '@/components/modules/admissions/pipeline-board';
 
-export default function AdmissionsPage() {
+export default async function AdmissionsPage() {
+  const auth = await getVerifiedAuthContext();
+  const leads = await repository.getAdmissionLeads(auth.tenantId);
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -34,7 +38,7 @@ export default function AdmissionsPage() {
 
       {/* Interactive Pipeline Board */}
       <div>
-        <AdmissionsPipelineBoard />
+        <AdmissionsPipelineBoard initialLeads={leads} />
       </div>
     </div>
   );

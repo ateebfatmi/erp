@@ -45,6 +45,7 @@ import {
   SchoolNotice,
   recordNoticeAcknowledgement,
 } from '@/modules/communication/noticeboard';
+import { AdmissionLead, transitionLeadStatus } from '@/modules/admissions/crm';
 
 export interface PortalHomeworkRecord {
   id: string;
@@ -159,6 +160,55 @@ class ErpRepository {
   private schoolNotices: Array<{ tenantId: string; record: SchoolNotice }> =
     INITIAL_SCHOOL_CIRCULARS.map((record) => ({ tenantId: MOCK_TENANT.id, record }));
   private acknowledgedNoticeKeys = new Set<string>();
+  private admissionLeads: Array<{ tenantId: string; record: AdmissionLead }> = [
+    {
+      tenantId: MOCK_TENANT.id,
+      record: {
+        id: 'lead-01',
+        studentName: 'Vihaan Malhotra',
+        targetClass: 'Class 9',
+        parentName: 'Mr. Sanjay Malhotra',
+        parentPhone: '+91 98111 88990',
+        parentEmail: 'sanjay.m@gmail.com',
+        status: 'approved',
+        applicationDate: '2026-11-20',
+        entranceScore: 92,
+        admissionFee: 54500,
+        verificationNotes: 'Class 8 report card & TC verified by admission panel',
+      },
+    },
+    {
+      tenantId: MOCK_TENANT.id,
+      record: {
+        id: 'lead-02',
+        studentName: 'Saanvi Sharma',
+        targetClass: 'Class 11 (Science)',
+        parentName: 'Dr. Neeraj Sharma',
+        parentPhone: '+91 98222 77889',
+        parentEmail: 'dr.neeraj@apollo.com',
+        status: 'verified',
+        applicationDate: '2026-11-22',
+        entranceScore: 96,
+        admissionFee: 58500,
+        verificationNotes: 'Olympiad Gold Medalist; entrance aptitude score 96/100',
+      },
+    },
+    {
+      tenantId: MOCK_TENANT.id,
+      record: {
+        id: 'lead-03',
+        studentName: 'Kabir Sengupta',
+        targetClass: 'Class 6',
+        parentName: 'Mrs. Ananya Sengupta',
+        parentPhone: '+91 98333 66778',
+        parentEmail: 'ananya.s@tcs.com',
+        status: 'applied',
+        applicationDate: '2026-11-23',
+        entranceScore: 84,
+        admissionFee: 49500,
+      },
+    },
+  ];
   private homeworkAssignments: PortalHomeworkRecord[] = [
     {
       id: 'hw-1',
@@ -954,6 +1004,37 @@ class ErpRepository {
     this.schoolNotices[idx] = { tenantId, record: res.updatedNotice };
     this.acknowledgedNoticeKeys.add(dedupeKey);
     return res.updatedNotice;
+  }
+
+  // 9f. Admissions CRM Leads
+  async getAdmissionLeads(tenantId: string): Promise<AdmissionLead[]> {
+    return this.admissionLeads
+      .filter((entry) => entry.tenantId === tenantId)
+      .map((entry) => entry.record);
+  }
+
+  async createAdmissionLead(tenantId: string, record: AdmissionLead): Promise<AdmissionLead> {
+    this.admissionLeads.unshift({ tenantId, record });
+    return record;
+  }
+
+  async advanceAdmissionLead(
+    tenantId: string,
+    leadId: string,
+    nextStatus: AdmissionLead['status']
+  ): Promise<AdmissionLead | null> {
+    const idx = this.admissionLeads.findIndex(
+      (entry) => entry.tenantId === tenantId && entry.record.id === leadId
+    );
+    if (idx < 0) return null;
+    const check = transitionLeadStatus(this.admissionLeads[idx].record.status, nextStatus);
+    if (!check.isValid) return null;
+    const updated: AdmissionLead = {
+      ...this.admissionLeads[idx].record,
+      status: nextStatus,
+    };
+    this.admissionLeads[idx] = { tenantId, record: updated };
+    return updated;
   }
 
   // 10. Dashboard Analytics
