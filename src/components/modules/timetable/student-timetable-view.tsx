@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Backpack,
 } from 'lucide-react';
+import type { TimetableSlot } from '@/lib/database/types';
 
 interface PeriodSlot {
   periodNum: number;
@@ -100,11 +101,38 @@ const BAG_PACKING_GUIDE: Record<string, string[]> = {
 
 export function StudentTimetableView({
   classLabel = 'Class 10-A',
+  liveSlots = [],
 }: {
   classLabel?: string;
+  liveSlots?: TimetableSlot[];
 }) {
   const [selectedDay, setSelectedDay] = useState('Monday');
-  const daySlots = SCHEDULE_DATA[selectedDay] || SCHEDULE_DATA.Monday;
+  const baseDaySlots = SCHEDULE_DATA[selectedDay] || SCHEDULE_DATA.Monday;
+  const dayKey = selectedDay.toLowerCase();
+  const repoDaySlots = liveSlots.filter((s) => s.day_of_week === dayKey);
+  const overlaid = baseDaySlots.map((slot) => {
+    const match = repoDaySlots.find((r) => r.period_number === slot.periodNum && !slot.isRecess);
+    if (!match) return slot;
+    return {
+      ...slot,
+      subject: match.subject_name,
+      teacher: match.teacher_name,
+      room: match.room_number,
+      timeRange: match.start_time && match.end_time ? `${match.start_time} - ${match.end_time}` : slot.timeRange,
+    };
+  });
+  for (const r of repoDaySlots) {
+    if (!overlaid.some((s) => s.periodNum === r.period_number)) {
+      overlaid.push({
+        periodNum: r.period_number,
+        timeRange: `${r.start_time} - ${r.end_time}`,
+        subject: r.subject_name,
+        teacher: r.teacher_name,
+        room: r.room_number,
+      });
+    }
+  }
+  const daySlots = overlaid;
   const bagItems = BAG_PACKING_GUIDE[selectedDay] || [];
 
   return (
@@ -117,7 +145,7 @@ export function StudentTimetableView({
             {classLabel} Weekly Routine & Bell Schedule
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Academic Session 2024-25 &bull; Standard 8-period timetable with laboratory rotations.
+            Academic Session 2025-26 &bull; Standard 8-period timetable with laboratory rotations.
           </p>
         </div>
         <div className="flex items-center gap-2">

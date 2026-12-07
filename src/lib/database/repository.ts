@@ -512,6 +512,60 @@ class ErpRepository {
     );
   }
 
+  async saveTimetableSlot(
+    tenantId: string,
+    slot: {
+      sectionId: string;
+      dayOfWeek: TimetableSlot['day_of_week'];
+      periodNumber: number;
+      subjectName: string;
+      teacherName: string;
+      roomNumber: string;
+      startTime?: string;
+      endTime?: string;
+    }
+  ): Promise<TimetableSlot> {
+    const startTime = slot.startTime || `${String(7 + slot.periodNumber).padStart(2, '0')}:00`;
+    const endTime = slot.endTime || `${String(7 + slot.periodNumber).padStart(2, '0')}:45`;
+    const idx = this.timetableSlots.findIndex(
+      (s) =>
+        s.tenant_id === tenantId &&
+        s.section_id === slot.sectionId &&
+        s.day_of_week === slot.dayOfWeek &&
+        s.period_number === slot.periodNumber
+    );
+
+    if (idx >= 0) {
+      const updated: TimetableSlot = {
+        ...this.timetableSlots[idx],
+        subject_name: slot.subjectName,
+        teacher_name: slot.teacherName,
+        room_number: slot.roomNumber,
+        start_time: startTime,
+        end_time: endTime,
+      };
+      this.timetableSlots[idx] = updated;
+      return updated;
+    }
+
+    const created: TimetableSlot = {
+      id: `tt-${Date.now()}-${slot.dayOfWeek}-${slot.periodNumber}`,
+      tenant_id: tenantId,
+      academic_session_id: 'session-2025-2026',
+      section_id: slot.sectionId,
+      period_number: slot.periodNumber,
+      period_name: `Period ${slot.periodNumber}`,
+      start_time: startTime,
+      end_time: endTime,
+      day_of_week: slot.dayOfWeek,
+      subject_name: slot.subjectName,
+      teacher_name: slot.teacherName,
+      room_number: slot.roomNumber,
+    };
+    this.timetableSlots.push(created);
+    return created;
+  }
+
   // 9. Facilities
   async getTransportRoutes(tenantId: string): Promise<TransportRoute[]> {
     return this.transportRoutes.filter((r) => r.tenant_id === tenantId);

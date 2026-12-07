@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { checkTimetableConflict } from '../conflict-checker';
 import { TimetableSlot } from '@/lib/database/types';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('Timetable Conflict Detection Engine', () => {
   const mockSlots: TimetableSlot[] = [
@@ -58,5 +60,20 @@ describe('Timetable Conflict Detection Engine', () => {
     });
 
     expect(result.hasConflict).toBe(false);
+  });
+
+  it('persists new and updated timetable slots across repository queries', async () => {
+    const saved = await repository.saveTimetableSlot(MOCK_TENANT.id, {
+      sectionId: 'sec-10-a',
+      dayOfWeek: 'tuesday',
+      periodNumber: 4,
+      subjectName: 'Computer Science (Python)',
+      teacherName: 'Mrs. Sunita Deshmukh',
+      roomNumber: 'Turing Computer Lab 2',
+    });
+    expect(saved.subject_name).toBe('Computer Science (Python)');
+
+    const slots = await repository.getTimetableSlots(MOCK_TENANT.id, 'sec-10-a');
+    expect(slots.some((s) => s.day_of_week === 'tuesday' && s.period_number === 4 && s.room_number === 'Turing Computer Lab 2')).toBe(true);
   });
 });

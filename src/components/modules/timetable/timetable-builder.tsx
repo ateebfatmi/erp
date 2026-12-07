@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TimetableSlot } from '@/lib/database/types';
 import { checkTimetableConflict } from '@/modules/timetable/conflict-checker';
+import { saveTimetableSlotAction } from '@/modules/timetable/actions';
 import {
   Calendar,
   Clock,
@@ -39,6 +40,7 @@ export function TimetableBuilder({
   const [selectedDay, setSelectedDay] = useState<(typeof DAYS)[number]>('monday');
   const [slots, setSlots] = useState<TimetableSlot[]>(initialSlots);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   // Form state
   const [periodNumber, setPeriodNumber] = useState(4);
@@ -67,30 +69,46 @@ export function TimetableBuilder({
     setIsModalOpen(true);
   };
 
-  const handleAddSlot = () => {
-    if (conflict.hasConflict) return;
+  const handleAddSlot = async () => {
+    if (conflict.hasConflict || saving) return;
 
-    const newSlot: TimetableSlot = {
-      id: `slot-${Date.now()}`,
-      tenant_id: tenantId,
-      academic_session_id: 'session-2025-2026',
-      section_id: 'sec-10-a',
-      period_number: periodNumber,
-      period_name: `Period ${periodNumber}`,
-      start_time: `${7 + periodNumber}:00`,
-      end_time: `${7 + periodNumber}:45`,
-      day_of_week: selectedDay,
-      subject_name: subjectName,
-      teacher_name: teacherName,
-      room_number: roomNumber,
-    };
+    setSaving(true);
+    try {
+      const res = await saveTimetableSlotAction({
+        sectionId: 'sec-10-a',
+        dayOfWeek: selectedDay,
+        periodNumber,
+        subjectName,
+        teacherName,
+        roomNumber,
+      });
 
-    setSlots([
-      ...slots.filter((s) => !(s.day_of_week === selectedDay && s.period_number === periodNumber)),
-      newSlot,
-    ]);
-    setIsModalOpen(false);
-    toast.success(`Allocated ${subjectName} (${selectedDay.toUpperCase()} Period ${periodNumber})`);
+      const persistedSlot: TimetableSlot = res?.slot || {
+        id: `slot-${Date.now()}`,
+        tenant_id: tenantId,
+        academic_session_id: 'session-2025-2026',
+        section_id: 'sec-10-a',
+        period_number: periodNumber,
+        period_name: `Period ${periodNumber}`,
+        start_time: `${String(7 + periodNumber).padStart(2, '0')}:00`,
+        end_time: `${String(7 + periodNumber).padStart(2, '0')}:45`,
+        day_of_week: selectedDay,
+        subject_name: subjectName,
+        teacher_name: teacherName,
+        room_number: roomNumber,
+      };
+
+      setSlots((prev) => [
+        ...prev.filter((s) => !(s.day_of_week === selectedDay && s.period_number === periodNumber)),
+        persistedSlot,
+      ]);
+      setIsModalOpen(false);
+      toast.success(`Saved ${subjectName} (${selectedDay.toUpperCase()} Period ${periodNumber})`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to save timetable slot.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const currentDaySlots = slots
@@ -403,11 +421,11 @@ export function TimetableBuilder({
                 </Button>
                 <Button
                   size="sm"
-                  disabled={conflict.hasConflict}
+                  disabled={conflict.hasConflict || saving}
                   onClick={handleAddSlot}
                   className="text-xs bg-blue-600 hover:bg-blue-700 gap-1.5 cursor-pointer"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Save Slot Allocation
+                  <CheckCircle2 className="h-3.5 w-3.5" /> {saving ? 'Saving...' : 'Save Slot Allocation'}
                 </Button>
               </div>
             </CardContent>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveParentChildContext } from '@/lib/portal/parent-context';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { StudentTimetableView } from '@/components/modules/timetable/student-timetable-view';
@@ -13,6 +14,7 @@ export default async function ParentTimetablePage({
   const resolved = await searchParams;
   const { child, childrenOptions, childName, classLabel, compactClassLabel } =
     await resolveParentChildContext(auth.tenantId, resolved.childId);
+  const liveSlots = await repository.getTimetableSlots(auth.tenantId, child?.section_id || 'sec-10-a');
 
   return (
     <div className="space-y-4">
@@ -25,7 +27,11 @@ export default async function ParentTimetablePage({
           selectedChildId={child?.id || ''}
         />
       </div>
-      <StudentTimetableView key={child?.id || 'enr-aarav'} classLabel={compactClassLabel} />
+      <StudentTimetableView
+        key={child?.id || 'enr-aarav'}
+        classLabel={compactClassLabel}
+        liveSlots={liveSlots}
+      />
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   Coffee,
   AlertCircle,
 } from 'lucide-react';
+import type { TimetableSlot } from '@/lib/database/types';
 
 interface TeacherPeriodSlot {
   periodNum: number;
@@ -91,9 +92,33 @@ const TEACHER_SCHEDULE: Record<string, TeacherPeriodSlot[]> = {
   ],
 };
 
-export function TeacherTimetableView() {
+export function TeacherTimetableView({
+  teacherName = 'Mrs. Sunita Deshmukh',
+  liveSlots = [],
+}: {
+  teacherName?: string;
+  liveSlots?: TimetableSlot[];
+} = {}) {
   const [selectedDay, setSelectedDay] = useState('Monday');
-  const daySlots = TEACHER_SCHEDULE[selectedDay] || TEACHER_SCHEDULE.Monday;
+  const baseDaySlots = TEACHER_SCHEDULE[selectedDay] || TEACHER_SCHEDULE.Monday;
+  const dayKey = selectedDay.toLowerCase();
+  const repoDaySlots = liveSlots.filter(
+    (s) =>
+      s.day_of_week === dayKey &&
+      s.teacher_name.toLowerCase().includes(teacherName.split(' ').slice(-1)[0].toLowerCase())
+  );
+  const daySlots = baseDaySlots.map((slot) => {
+    const match = repoDaySlots.find((r) => r.period_number === slot.periodNum && slot.type !== 'RECESS');
+    if (!match) return slot;
+    return {
+      ...slot,
+      type: 'TEACHING' as const,
+      classSection: match.section_id === 'sec-10-b' ? 'Class 10-B' : 'Class 10-A',
+      subject: match.subject_name,
+      room: match.room_number,
+      timeRange: match.start_time && match.end_time ? `${match.start_time} - ${match.end_time}` : slot.timeRange,
+    };
+  });
 
   const totalAssignedPeriodsWeekly = 26;
   const maxWeeklyCbseNorm = 30;
@@ -107,7 +132,7 @@ export function TeacherTimetableView() {
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Briefcase className="h-5 w-5 text-indigo-600" />
-            Faculty Teaching Schedule & Diary: Mrs. Sunita Deshmukh
+            Faculty Teaching Schedule & Diary: {teacherName}
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             PGT Mathematics &bull; Class Teacher: Class 10-A &bull; CBSE Workload Compliance Active.

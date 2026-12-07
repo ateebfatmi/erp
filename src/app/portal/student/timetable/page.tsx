@@ -8,6 +8,7 @@ export default async function StudentTimetablePage() {
   const enrollments = await repository.getEnrollments(auth.tenantId);
   const enr = enrollments[0];
   const classLabel = `${enr?.class_name || 'Class 10'}-${enr?.section_name || 'A'}`;
+  const liveSlots = await repository.getTimetableSlots(auth.tenantId, enr?.section_id || 'sec-10-a');
 
-  return <StudentTimetableView classLabel={classLabel} />;
+  return <StudentTimetableView classLabel={classLabel} liveSlots={liveSlots} />;
 }
