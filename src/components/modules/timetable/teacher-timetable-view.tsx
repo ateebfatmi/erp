@@ -107,10 +107,10 @@ export function TeacherTimetableView() {
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Briefcase className="h-5 w-5 text-indigo-600" />
-            Faculty Teaching Schedule & Diary: Ms. Priya Sen
+            Faculty Teaching Schedule & Diary: Mrs. Sunita Deshmukh
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            TGT Mathematics &bull; Class Teacher: Grade 10-A &bull; CBSE Workload Compliance Active.
+            PGT Mathematics &bull; Class Teacher: Class 10-A &bull; CBSE Workload Compliance Active.
           </p>
         </div>
         <div className="flex items-center gap-2">

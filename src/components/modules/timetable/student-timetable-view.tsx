@@ -25,7 +25,7 @@ interface PeriodSlot {
 
 const SCHEDULE_DATA: Record<string, PeriodSlot[]> = {
   Monday: [
-    { periodNum: 1, timeRange: '08:20 - 09:05 AM', subject: 'Mathematics Standard', teacher: 'Ms. Priya Sen', room: 'Room 204' },
+    { periodNum: 1, timeRange: '08:20 - 09:05 AM', subject: 'Mathematics Standard', teacher: 'Mrs. Sunita Deshmukh', room: 'Room 204' },
     { periodNum: 2, timeRange: '09:05 - 09:50 AM', subject: 'Science (Physics)', teacher: 'Dr. Vivek Saxena', room: 'CV Raman Physics Lab' },
     { periodNum: 3, timeRange: '09:50 - 10:35 AM', subject: 'English Lang & Lit', teacher: 'Ms. Ananya Roy', room: 'Room 204' },
     { periodNum: 0, timeRange: '10:35 - 11:00 AM', subject: 'Mid-Morning Recess', teacher: 'Cafeteria & Sports Court', room: 'Campus Quad', isRecess: true },
@@ -37,17 +37,17 @@ const SCHEDULE_DATA: Record<string, PeriodSlot[]> = {
   ],
   Tuesday: [
     { periodNum: 1, timeRange: '08:20 - 09:05 AM', subject: 'Science (Chemistry)', teacher: 'Dr. Neha Kulkarni', room: 'Chemistry Lab' },
-    { periodNum: 2, timeRange: '09:05 - 09:50 AM', subject: 'Mathematics Standard', teacher: 'Ms. Priya Sen', room: 'Room 204' },
+    { periodNum: 2, timeRange: '09:05 - 09:50 AM', subject: 'Mathematics Standard', teacher: 'Mrs. Sunita Deshmukh', room: 'Room 204' },
     { periodNum: 3, timeRange: '09:50 - 10:35 AM', subject: 'Social Science (Geography)', teacher: 'Mr. Arvind Joshi', room: 'Room 204' },
     { periodNum: 0, timeRange: '10:35 - 11:00 AM', subject: 'Mid-Morning Recess', teacher: 'Cafeteria & Sports Court', room: 'Campus Quad', isRecess: true },
     { periodNum: 4, timeRange: '11:00 - 11:45 AM', subject: 'English Lang & Lit', teacher: 'Ms. Ananya Roy', room: 'Room 204' },
-    { periodNum: 5, timeRange: '11:45 - 12:30 PM', subject: 'Mathematics Lab Activity', teacher: 'Ms. Priya Sen', room: 'Aryabhata Math Lab' },
+    { periodNum: 5, timeRange: '11:45 - 12:30 PM', subject: 'Mathematics Lab Activity', teacher: 'Mrs. Sunita Deshmukh', room: 'Aryabhata Math Lab' },
     { periodNum: 6, timeRange: '12:30 - 01:15 PM', subject: 'Hindi Course-A', teacher: 'Mrs. Sunita Tiwari', room: 'Room 204' },
     { periodNum: 7, timeRange: '01:15 - 01:55 PM', subject: 'Visual Arts & Craft', teacher: 'Mr. Somnath Pal', room: 'Art Studio 1' },
-    { periodNum: 8, timeRange: '01:55 - 02:30 PM', subject: 'Self Study / Mentorship', teacher: 'Ms. Priya Sen', room: 'Room 204' },
+    { periodNum: 8, timeRange: '01:55 - 02:30 PM', subject: 'Self Study / Mentorship', teacher: 'Mrs. Sunita Deshmukh', room: 'Room 204' },
   ],
   Wednesday: [
-    { periodNum: 1, timeRange: '08:20 - 09:05 AM', subject: 'Mathematics Standard', teacher: 'Ms. Priya Sen', room: 'Room 204' },
+    { periodNum: 1, timeRange: '08:20 - 09:05 AM', subject: 'Mathematics Standard', teacher: 'Mrs. Sunita Deshmukh', room: 'Room 204' },
     { periodNum: 2, timeRange: '09:05 - 09:50 AM', subject: 'Science (Biology)', teacher: 'Dr. Vivek Saxena', room: 'Biology Lab' },
     { periodNum: 3, timeRange: '09:50 - 10:35 AM', subject: 'English Lang & Lit', teacher: 'Ms. Ananya Roy', room: 'Room 204' },
     { periodNum: 0, timeRange: '10:35 - 11:00 AM', subject: 'Mid-Morning Recess', teacher: 'Cafeteria & Sports Court', room: 'Campus Quad', isRecess: true },
@@ -60,16 +60,16 @@ const SCHEDULE_DATA: Record<string, PeriodSlot[]> = {
   Thursday: [
     { periodNum: 1, timeRange: '08:20 - 09:05 AM', subject: 'Science (Physics Practical)', teacher: 'Dr. Vivek Saxena', room: 'Physics Lab' },
     { periodNum: 2, timeRange: '09:05 - 09:50 AM', subject: 'Science (Physics Practical)', teacher: 'Dr. Vivek Saxena', room: 'Physics Lab' },
-    { periodNum: 3, timeRange: '09:50 - 10:35 AM', subject: 'Mathematics Standard', teacher: 'Ms. Priya Sen', room: 'Room 204' },
+    { periodNum: 3, timeRange: '09:50 - 10:35 AM', subject: 'Mathematics Standard', teacher: 'Mrs. Sunita Deshmukh', room: 'Room 204' },
     { periodNum: 0, timeRange: '10:35 - 11:00 AM', subject: 'Mid-Morning Recess', teacher: 'Cafeteria & Sports Court', room: 'Campus Quad', isRecess: true },
     { periodNum: 4, timeRange: '11:00 - 11:45 AM', subject: 'English Lang & Lit', teacher: 'Ms. Ananya Roy', room: 'Room 204' },
     { periodNum: 5, timeRange: '11:45 - 12:30 PM', subject: 'Social Science (Economics)', teacher: 'Mr. Arvind Joshi', room: 'Room 204' },
     { periodNum: 6, timeRange: '12:30 - 01:15 PM', subject: 'Hindi Course-A', teacher: 'Mrs. Sunita Tiwari', room: 'Room 204' },
     { periodNum: 7, timeRange: '01:15 - 01:55 PM', subject: 'Physical Education / Games', teacher: 'Coach R. Rathore', room: 'Sports Complex' },
-    { periodNum: 8, timeRange: '01:55 - 02:30 PM', subject: 'Class Teacher Discussion', teacher: 'Ms. Priya Sen', room: 'Room 204' },
+    { periodNum: 8, timeRange: '01:55 - 02:30 PM', subject: 'Class Teacher Discussion', teacher: 'Mrs. Sunita Deshmukh', room: 'Room 204' },
   ],
   Friday: [
-    { periodNum: 1, timeRange: '08:20 - 09:05 AM', subject: 'Mathematics Standard', teacher: 'Ms. Priya Sen', room: 'Room 204' },
+    { periodNum: 1, timeRange: '08:20 - 09:05 AM', subject: 'Mathematics Standard', teacher: 'Mrs. Sunita Deshmukh', room: 'Room 204' },
     { periodNum: 2, timeRange: '09:05 - 09:50 AM', subject: 'English Lang & Lit', teacher: 'Ms. Ananya Roy', room: 'Room 204' },
     { periodNum: 3, timeRange: '09:50 - 10:35 AM', subject: 'Science (Chemistry)', teacher: 'Dr. Neha Kulkarni', room: 'Room 204' },
     { periodNum: 0, timeRange: '10:35 - 11:00 AM', subject: 'Mid-Morning Recess', teacher: 'Cafeteria & Sports Court', room: 'Campus Quad', isRecess: true },
@@ -80,7 +80,7 @@ const SCHEDULE_DATA: Record<string, PeriodSlot[]> = {
     { periodNum: 8, timeRange: '01:55 - 02:30 PM', subject: 'Weekend Assembly & Clubs', teacher: 'Activity Incharges', room: 'Main Auditorium' },
   ],
   Saturday: [
-    { periodNum: 1, timeRange: '08:20 - 09:05 AM', subject: 'Special CBSE Doubt Clearing', teacher: 'Ms. Priya Sen', room: 'Room 204' },
+    { periodNum: 1, timeRange: '08:20 - 09:05 AM', subject: 'Special CBSE Doubt Clearing', teacher: 'Mrs. Sunita Deshmukh', room: 'Room 204' },
     { periodNum: 2, timeRange: '09:05 - 09:50 AM', subject: 'Science Olympiad Coaching', teacher: 'Dr. Vivek Saxena', room: 'Room 204' },
     { periodNum: 3, timeRange: '09:50 - 10:35 AM', subject: 'Social Science Map Work', teacher: 'Mr. Arvind Joshi', room: 'Room 204' },
     { periodNum: 0, timeRange: '10:35 - 11:00 AM', subject: 'Mid-Morning Recess', teacher: 'Cafeteria', room: 'Campus Quad', isRecess: true },

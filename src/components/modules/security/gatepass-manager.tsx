@@ -32,7 +32,7 @@ const INITIAL_VISITORS: VisitorPass[] = [
     visitorPhone: '+91 98110 99887',
     visitorType: 'PARENT',
     purpose: 'Meeting Class Teacher regarding Olympiad preparation',
-    hostName: 'Ms. Priya Sen',
+    hostName: 'Mrs. Sunita Deshmukh',
     hostDepartment: 'Mathematics Department',
     vehicleNumber: 'DL-3C-AS-4012',
     checkInTime: '2024-11-25T09:30:00+05:30',
@@ -79,7 +79,7 @@ const INITIAL_GATEPASSES: StudentEarlyGatepass[] = [
     guardianName: 'Sanjay Mehta',
     guardianRelation: 'Father',
     guardianPhone: '+91 98110 12345',
-    authorizedByTeacher: 'Ms. Priya Sen (Class Teacher)',
+    authorizedByTeacher: 'Mrs. Sunita Deshmukh (Class Teacher)',
     authorizedByPrincipal: true,
     issuedAt: '2024-11-25T11:00:00+05:30',
     status: 'ISSUED_PENDING_EXIT',
@@ -100,7 +100,7 @@ export function GatepassManager() {
   const [visitorPhone, setVisitorPhone] = useState('');
   const [visitorType, setVisitorType] = useState<VisitorType>('PARENT');
   const [purpose, setPurpose] = useState('');
-  const [hostName, setHostName] = useState('Ms. Priya Sen');
+  const [hostName, setHostName] = useState('Mrs. Sunita Deshmukh');
   const [hostDept, setHostDept] = useState('Senior Secondary Wing');
   const [vehicleNo, setVehicleNo] = useState('');
 
@@ -174,7 +174,7 @@ export function GatepassManager() {
         guardianName: exitGuardianName,
         guardianRelation: exitGuardianRel,
         guardianPhone: exitGuardianPhone,
-        authorizedByTeacher: 'Ms. Priya Sen (Class Teacher)',
+        authorizedByTeacher: 'Mrs. Sunita Deshmukh (Class Teacher)',
       });
 
       setGatepasses([gp, ...gatepasses]);
@@ -539,7 +539,7 @@ export function GatepassManager() {
                     required
                     value={hostName}
                     onChange={(e) => setHostName(e.target.value)}
-                    placeholder="e.g. Ms. Priya Sen / Principal"
+                    placeholder="e.g. Mrs. Sunita Deshmukh / Principal"
                     className="text-xs bg-white"
                   />
                 </div>

@@ -126,7 +126,7 @@ export function PtmScheduler({
             </Badge>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Saturday, 30 November 2026 &bull; 09:00 AM – 01:00 PM &bull; {classLabel} (Ms. Priya Sen, Room 204)
+            Saturday, 30 November 2026 &bull; 09:00 AM – 01:00 PM &bull; {classLabel} (Mrs. Sunita Deshmukh, Room 204)
           </p>
         </div>
       </div>
@@ -183,7 +183,7 @@ export function PtmScheduler({
                 {myBooking ? myBooking.timeRange : 'Not Reserved Yet'}
               </p>
               <p className="text-[10px] text-slate-500">
-                {myBooking ? 'Confirmed with Ms. Priya' : 'Select a slot below'}
+                {myBooking ? 'Confirmed with Mrs. Deshmukh' : 'Select a slot below'}
               </p>
             </div>
           </CardContent>
@@ -303,7 +303,7 @@ export function PtmScheduler({
                 Reserve Window: {slots.find((s) => s.slotId === selectedSlotId)?.timeRange}
               </CardTitle>
               <CardDescription className="text-xs text-indigo-700">
-                Consultation with Ms. Priya Sen ({classLabel}) &bull; Student: {studentName} (Roll {studentRollNo})
+                Consultation with Mrs. Sunita Deshmukh ({classLabel}) &bull; Student: {studentName} (Roll {studentRollNo})
               </CardDescription>
             </div>
             <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setSelectedSlotId(null)}>
