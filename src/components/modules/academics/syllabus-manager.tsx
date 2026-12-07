@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,46 +23,68 @@ import {
   calculateSyllabusProgress,
   filterSyllabusUnits,
 } from '@/modules/academics/syllabus';
+import {
+  incrementSyllabusPeriodAction,
+  createLessonPlanAction,
+  approveLessonPlanAction,
+} from '@/modules/academics/actions';
 
 interface Props {
   role?: 'teacher' | 'admin';
+  initialUnits?: SyllabusUnit[];
+  initialLessonPlans?: LessonPlan[];
 }
 
-export function SyllabusManager({ role = 'teacher' }: Props) {
-  const [units, setUnits] = useState<SyllabusUnit[]>(INITIAL_CBSE_SYLLABUS);
+export function SyllabusManager({
+  role = 'teacher',
+  initialUnits,
+  initialLessonPlans,
+}: Props) {
+  const [units, setUnits] = useState<SyllabusUnit[]>(
+    initialUnits && initialUnits.length > 0 ? initialUnits : INITIAL_CBSE_SYLLABUS
+  );
   const [selectedTerm, setSelectedTerm] = useState<1 | 2 | 'ALL'>('ALL');
   const [selectedSubject, setSelectedSubject] = useState<string>('ALL');
   const [activeTab, setActiveTab] = useState<'syllabus' | 'plans' | 'newPlan'>('syllabus');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
 
   // Lesson Plans State
-  const [lessonPlans, setLessonPlans] = useState<LessonPlan[]>([
-    {
-      id: 'lp-01',
-      unitId: 'syl-phy-04',
-      topic: 'LCR Series Circuit Resonance & Quality Factor (Q)',
-      plannedDate: '2024-11-26',
-      learningObjectives: 'Students will derive resonance frequency ω₀ = 1/√(LC) and analyze sharp impedance drop in series AC circuits.',
-      pedagogicalApproach: 'Inquiry-based laboratory simulation using PhET interactive AC circuit builder.',
-      teachingAids: 'Interactive Smartboard, Digital Oscilloscope, LCR component kit.',
-      status: 'APPROVED',
-    },
-    {
-      id: 'lp-02',
-      unitId: 'syl-mat-03',
-      topic: 'Applications of Derivatives — Rate of Change & Maxima Minima',
-      plannedDate: '2024-11-27',
-      learningObjectives: 'Students will construct optimization models for maximum volume containers under fixed surface area constraints.',
-      pedagogicalApproach: 'Problem-solving collaborative groups using real-world packaging case studies.',
-      teachingAids: 'Graphing calculators, 3D cardboard templates.',
-      status: 'APPROVED',
-    },
-  ]);
+  const [lessonPlans, setLessonPlans] = useState<LessonPlan[]>(
+    initialLessonPlans && initialLessonPlans.length > 0
+      ? initialLessonPlans
+      : [
+          {
+            id: 'lp-01',
+            unitId: 'syl-phy-04',
+            topic: 'LCR Series Circuit Resonance & Quality Factor (Q)',
+            plannedDate: '2026-11-26',
+            learningObjectives:
+              'Students will derive resonance frequency ω₀ = 1/√(LC) and analyze sharp impedance drop in series AC circuits.',
+            pedagogicalApproach:
+              'Inquiry-based laboratory simulation using PhET interactive AC circuit builder.',
+            teachingAids: 'Interactive Smartboard, Digital Oscilloscope, LCR component kit.',
+            status: 'APPROVED',
+          },
+          {
+            id: 'lp-02',
+            unitId: 'syl-mat-03',
+            topic: 'Applications of Derivatives — Rate of Change & Maxima Minima',
+            plannedDate: '2026-11-27',
+            learningObjectives:
+              'Students will construct optimization models for maximum volume containers under fixed surface area constraints.',
+            pedagogicalApproach:
+              'Problem-solving collaborative groups using real-world packaging case studies.',
+            teachingAids: 'Graphing calculators, 3D cardboard templates.',
+            status: 'APPROVED',
+          },
+        ]
+  );
 
   // New Lesson Plan Form State
   const [newTopic, setNewTopic] = useState('');
   const [newUnitId, setNewUnitId] = useState('syl-phy-04');
-  const [newDate, setNewDate] = useState('2024-11-29');
+  const [newDate, setNewDate] = useState('2026-12-12');
   const [newObjectives, setNewObjectives] = useState('');
   const [newPedagogy, setNewPedagogy] = useState('');
   const [newAids, setNewAids] = useState('');
@@ -70,46 +93,62 @@ export function SyllabusManager({ role = 'teacher' }: Props) {
   const summary = calculateSyllabusProgress(units);
 
   const handleIncrementPeriod = (unitId: string) => {
-    setUnits((prev) =>
-      prev.map((u) => {
-        if (u.id !== unitId) return u;
-        const nextCompleted = Math.min(u.allocatedPeriods, u.completedPeriods + 1);
-        const isDone = nextCompleted === u.allocatedPeriods;
-        return {
-          ...u,
-          completedPeriods: nextCompleted,
-          status: isDone ? 'COMPLETED' : u.status === 'LAGGING' && nextCompleted >= u.allocatedPeriods * 0.9 ? 'IN_PROGRESS' : u.status,
-        };
-      })
-    );
     const targetUnit = units.find((u) => u.id === unitId);
-    setFeedback(`Logged 1 instructional period for ${targetUnit?.title}. Teaching diary updated.`);
-    setTimeout(() => setFeedback(null), 4000);
+    startTransition(async () => {
+      const res = await incrementSyllabusPeriodAction(unitId);
+      if (!res.success || !res.units) {
+        toast.error(res.error || 'Unable to log instructional period.');
+        return;
+      }
+      setUnits(res.units);
+      const msg = `Logged 1 instructional period for ${targetUnit?.title}. Teaching diary updated.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   const handleCreateLessonPlan = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTopic || !newObjectives) return;
 
-    const plan: LessonPlan = {
-      id: `lp-${Date.now()}`,
-      unitId: newUnitId,
-      topic: newTopic,
-      plannedDate: newDate,
-      learningObjectives: newObjectives,
-      pedagogicalApproach: newPedagogy || 'NEP 2020 Experiential & Competency-based discussion',
-      teachingAids: newAids || 'Textbook, NCERT Exemplar & Smart Classroom display',
-      status: role === 'admin' ? 'APPROVED' : 'DRAFT',
-    };
+    startTransition(async () => {
+      const res = await createLessonPlanAction({
+        unitId: newUnitId,
+        topic: newTopic,
+        plannedDate: newDate,
+        learningObjectives: newObjectives,
+        pedagogicalApproach: newPedagogy,
+        teachingAids: newAids,
+        role,
+      });
+      if (!res.success || !res.plan || !res.lessonPlans) {
+        toast.error(res.error || 'Unable to save lesson plan.');
+        return;
+      }
+      setLessonPlans(res.lessonPlans);
+      setNewTopic('');
+      setNewObjectives('');
+      setNewPedagogy('');
+      setNewAids('');
+      setActiveTab('plans');
+      const msg = `Lesson plan for "${res.plan.topic}" submitted cleanly (${res.plan.status}).`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
+  };
 
-    setLessonPlans([plan, ...lessonPlans]);
-    setNewTopic('');
-    setNewObjectives('');
-    setNewPedagogy('');
-    setNewAids('');
-    setActiveTab('plans');
-    setFeedback(`Lesson plan for "${plan.topic}" submitted successfully. Status: ${plan.status}.`);
-    setTimeout(() => setFeedback(null), 5000);
+  const handleApproveLessonPlan = (planId: string) => {
+    startTransition(async () => {
+      const res = await approveLessonPlanAction(planId);
+      if (!res.success || !res.lessonPlans) {
+        toast.error(res.error || 'Unable to approve lesson plan.');
+        return;
+      }
+      setLessonPlans(res.lessonPlans);
+      toast.success('Lesson plan approved by Academic Council.');
+    });
   };
 
   return (
@@ -378,6 +417,17 @@ export function SyllabusManager({ role = 'teacher' }: Props) {
                           >
                             {lp.status}
                           </Badge>
+                          {role === 'admin' && lp.status !== 'APPROVED' && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleApproveLessonPlan(lp.id)}
+                              className="h-6 px-2 text-[10px] text-emerald-700 border-emerald-200 hover:bg-emerald-50 cursor-pointer"
+                            >
+                              Approve Plan
+                            </Button>
+                          )}
                         </div>
                         <CardTitle className="text-sm font-semibold text-slate-900 leading-snug">
                           {lp.topic}

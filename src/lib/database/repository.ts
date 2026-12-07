@@ -114,6 +114,11 @@ import {
   INITIAL_BEHAVIOR_RECORDS,
   type BehaviorRecord,
 } from '@/modules/students/discipline';
+import {
+  INITIAL_CBSE_SYLLABUS,
+  type LessonPlan,
+  type SyllabusUnit,
+} from '@/modules/academics/syllabus';
 
 export interface PortalApprovalTask {
   id: string;
@@ -440,6 +445,8 @@ class ErpRepository {
   private concessionsByTenant = new Map<string, FeeConcessionApplication[]>();
   private behaviorRecordsByTenant = new Map<string, BehaviorRecord[]>();
   private approvalTasksByTenant = new Map<string, PortalApprovalTask[]>();
+  private syllabusUnitsByTenant = new Map<string, SyllabusUnit[]>();
+  private lessonPlansByTenant = new Map<string, LessonPlan[]>();
 
   private ensureHealthState(tenantId: string): {
     cards: StudentHealthCard[];
@@ -2260,6 +2267,100 @@ class ErpRepository {
     });
     this.approvalTasksByTenant.set(tenantId, next);
     return { task: updatedTask, tasks: next.map((t) => ({ ...t })) };
+  }
+
+  // 9p. CBSE Syllabus & Lesson Plans
+  async getSyllabusState(
+    tenantId: string
+  ): Promise<{ units: SyllabusUnit[]; lessonPlans: LessonPlan[] }> {
+    let units = this.syllabusUnitsByTenant.get(tenantId);
+    if (!units) {
+      units = structuredClone(INITIAL_CBSE_SYLLABUS);
+      this.syllabusUnitsByTenant.set(tenantId, units);
+    }
+    let lessonPlans = this.lessonPlansByTenant.get(tenantId);
+    if (!lessonPlans) {
+      lessonPlans = [
+        {
+          id: 'lp-01',
+          unitId: 'syl-phy-04',
+          topic: 'LCR Series Circuit Resonance & Quality Factor (Q)',
+          plannedDate: '2026-11-26',
+          learningObjectives:
+            'Students will derive resonance frequency ω₀ = 1/√(LC) and analyze sharp impedance drop in series AC circuits.',
+          pedagogicalApproach:
+            'Inquiry-based laboratory simulation using PhET interactive AC circuit builder.',
+          teachingAids: 'Interactive Smartboard, Digital Oscilloscope, LCR component kit.',
+          status: 'APPROVED',
+        },
+        {
+          id: 'lp-02',
+          unitId: 'syl-mat-03',
+          topic: 'Applications of Derivatives — Rate of Change & Maxima Minima',
+          plannedDate: '2026-11-27',
+          learningObjectives:
+            'Students will construct optimization models for maximum volume containers under fixed surface area constraints.',
+          pedagogicalApproach:
+            'Problem-solving collaborative groups using real-world packaging case studies.',
+          teachingAids: 'Graphing calculators, 3D cardboard templates.',
+          status: 'APPROVED',
+        },
+      ];
+      this.lessonPlansByTenant.set(tenantId, lessonPlans);
+    }
+    return {
+      units: units.map((u) => ({ ...u, nepCompetencies: [...u.nepCompetencies] })),
+      lessonPlans: lessonPlans.map((lp) => ({ ...lp })),
+    };
+  }
+
+  async incrementSyllabusPeriod(
+    tenantId: string,
+    unitId: string
+  ): Promise<{ units: SyllabusUnit[] }> {
+    const state = await this.getSyllabusState(tenantId);
+    const nextUnits = state.units.map((u) => {
+      if (u.id !== unitId) return u;
+      const nextCompleted = Math.min(u.allocatedPeriods, u.completedPeriods + 1);
+      const isDone = nextCompleted === u.allocatedPeriods;
+      return {
+        ...u,
+        completedPeriods: nextCompleted,
+        status: isDone
+          ? ('COMPLETED' as const)
+          : u.status === 'LAGGING' && nextCompleted >= u.allocatedPeriods * 0.9
+          ? ('IN_PROGRESS' as const)
+          : u.status,
+      };
+    });
+    this.syllabusUnitsByTenant.set(tenantId, nextUnits);
+    return { units: nextUnits.map((u) => ({ ...u, nepCompetencies: [...u.nepCompetencies] })) };
+  }
+
+  async createLessonPlanRecord(
+    tenantId: string,
+    payload: Omit<LessonPlan, 'id'>
+  ): Promise<{ plan: LessonPlan; lessonPlans: LessonPlan[] }> {
+    const state = await this.getSyllabusState(tenantId);
+    const plan: LessonPlan = {
+      id: `lp-${Date.now()}`,
+      ...payload,
+    };
+    const nextPlans = [plan, ...state.lessonPlans];
+    this.lessonPlansByTenant.set(tenantId, nextPlans);
+    return { plan, lessonPlans: nextPlans.map((lp) => ({ ...lp })) };
+  }
+
+  async approveLessonPlanRecord(
+    tenantId: string,
+    planId: string
+  ): Promise<{ lessonPlans: LessonPlan[] }> {
+    const state = await this.getSyllabusState(tenantId);
+    const nextPlans = state.lessonPlans.map((lp) =>
+      lp.id === planId ? { ...lp, status: 'APPROVED' as const } : lp
+    );
+    this.lessonPlansByTenant.set(tenantId, nextPlans);
+    return { lessonPlans: nextPlans.map((lp) => ({ ...lp })) };
   }
 
   // 10. Dashboard Analytics

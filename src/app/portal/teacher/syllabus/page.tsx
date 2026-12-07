@@ -1,9 +1,13 @@
 import React from 'react';
 import { BookOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { SyllabusManager } from '@/components/modules/academics/syllabus-manager';
 
-export default function TeacherSyllabusPage() {
+export default async function TeacherSyllabusPage() {
+  const auth = await getVerifiedAuthContext();
+  const syllabusState = await repository.getSyllabusState(auth.tenantId);
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -28,7 +32,11 @@ export default function TeacherSyllabusPage() {
       </div>
 
       {/* Main Interactive Syllabus & Lesson Plan Suite */}
-      <SyllabusManager role="teacher" />
+      <SyllabusManager
+        role="teacher"
+        initialUnits={syllabusState.units}
+        initialLessonPlans={syllabusState.lessonPlans}
+      />
     </div>
   );
 }

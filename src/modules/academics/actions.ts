@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { repository } from '@/lib/database/repository';
 import type { PtmSlot } from './ptm';
+import type { LessonPlan, SyllabusUnit } from './syllabus';
 
 export async function bookPtmSlotAction(payload: {
   slotId: string;
@@ -50,6 +51,85 @@ export async function cancelPtmSlotAction(slotId: string): Promise<{
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to cancel PTM slot.',
+    };
+  }
+}
+
+export async function incrementSyllabusPeriodAction(unitId: string): Promise<{
+  success: boolean;
+  units?: SyllabusUnit[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    const res = await repository.incrementSyllabusPeriod(auth.tenantId, unitId);
+    revalidatePath('/portal/admin/syllabus');
+    revalidatePath('/portal/teacher/syllabus');
+    return { success: true, units: res.units };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to log instructional period.',
+    };
+  }
+}
+
+export async function createLessonPlanAction(payload: {
+  unitId: string;
+  topic: string;
+  plannedDate: string;
+  learningObjectives: string;
+  pedagogicalApproach?: string;
+  teachingAids?: string;
+  role: 'teacher' | 'admin';
+}): Promise<{
+  success: boolean;
+  plan?: LessonPlan;
+  lessonPlans?: LessonPlan[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    if (!payload.topic.trim() || !payload.learningObjectives.trim()) {
+      return { success: false, error: 'Topic and learning objectives are required.' };
+    }
+    const res = await repository.createLessonPlanRecord(auth.tenantId, {
+      unitId: payload.unitId,
+      topic: payload.topic.trim(),
+      plannedDate: payload.plannedDate,
+      learningObjectives: payload.learningObjectives.trim(),
+      pedagogicalApproach:
+        payload.pedagogicalApproach?.trim() || 'NEP 2020 Experiential & Competency-based discussion',
+      teachingAids:
+        payload.teachingAids?.trim() || 'Textbook, NCERT Exemplar & Smart Classroom display',
+      status: payload.role === 'admin' ? 'APPROVED' : 'DRAFT',
+    });
+    revalidatePath('/portal/admin/syllabus');
+    revalidatePath('/portal/teacher/syllabus');
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to save lesson plan.',
+    };
+  }
+}
+
+export async function approveLessonPlanAction(planId: string): Promise<{
+  success: boolean;
+  lessonPlans?: LessonPlan[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    const res = await repository.approveLessonPlanRecord(auth.tenantId, planId);
+    revalidatePath('/portal/admin/syllabus');
+    revalidatePath('/portal/teacher/syllabus');
+    return { success: true, lessonPlans: res.lessonPlans };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to approve lesson plan.',
     };
   }
 }

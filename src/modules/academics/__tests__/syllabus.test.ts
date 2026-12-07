@@ -6,6 +6,8 @@ import {
   INITIAL_CBSE_SYLLABUS,
   SyllabusUnit,
 } from '../syllabus';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('CBSE Syllabus Progression & Curriculum Velocity Engine', () => {
   it('calculates aggregate syllabus completion metrics correctly', () => {
@@ -83,5 +85,28 @@ describe('CBSE Syllabus Progression & Curriculum Velocity Engine', () => {
     const mathUnits = filterSyllabusUnits(INITIAL_CBSE_SYLLABUS, 'ALL', '041');
     expect(mathUnits.every((u) => u.subjectCode === '041')).toBe(true);
     expect(mathUnits.length).toBe(4);
+  });
+
+  it('persists syllabus period progression and admin lesson plan approval across Teacher and Admin desks', async () => {
+    const before = await repository.getSyllabusState(MOCK_TENANT.id);
+    const targetUnit = before.units.find((u) => u.completedPeriods < u.allocatedPeriods)!;
+    const inc = await repository.incrementSyllabusPeriod(MOCK_TENANT.id, targetUnit.id);
+    expect(inc.units.find((u) => u.id === targetUnit.id)?.completedPeriods).toBe(
+      targetUnit.completedPeriods + 1
+    );
+
+    const created = await repository.createLessonPlanRecord(MOCK_TENANT.id, {
+      unitId: targetUnit.id,
+      topic: 'Gauss Law & Electric Flux Applications',
+      plannedDate: '2026-12-10',
+      learningObjectives: 'Compute flux through symmetric Gaussian surfaces.',
+      pedagogicalApproach: 'Inquiry-based simulation',
+      teachingAids: 'Smartboard',
+      status: 'DRAFT',
+    });
+    expect(created.plan.status).toBe('DRAFT');
+
+    const approved = await repository.approveLessonPlanRecord(MOCK_TENANT.id, created.plan.id);
+    expect(approved.lessonPlans.find((lp) => lp.id === created.plan.id)?.status).toBe('APPROVED');
   });
 });
