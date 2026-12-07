@@ -4,6 +4,8 @@ import {
   issueStudentEarlyGatepass,
   confirmStudentExit,
 } from '../gatepass';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('VidyaOS Campus Security & Gatepass Engine', () => {
   it('creates and validates a visitor entry pass', () => {
@@ -59,5 +61,47 @@ describe('VidyaOS Campus Security & Gatepass Engine', () => {
 
     // Cannot exit again
     expect(() => confirmStudentExit(exited)).toThrow();
+  });
+
+  it('persists visitor check-ins and early student gatepasses in repository', async () => {
+    const visitorRes = await repository.createVisitorPassRecord(MOCK_TENANT.id, {
+      visitorName: 'Meenakshi Iyer',
+      visitorPhone: '+91 98115 77889',
+      visitorType: 'PARENT',
+      purpose: 'Principal verification meeting',
+      hostName: 'Dr. Anita Roy',
+      hostDepartment: 'Principal Office',
+    });
+    expect(visitorRes.pass.status).toBe('CHECKED_IN');
+
+    const checkedOut = await repository.checkoutVisitorRecord(
+      MOCK_TENANT.id,
+      visitorRes.pass.passId
+    );
+    expect(checkedOut.visitors.find((v) => v.passId === visitorRes.pass.passId)?.status).toBe(
+      'CHECKED_OUT'
+    );
+
+    const gpRes = await repository.issueEarlyGatepassRecord(MOCK_TENANT.id, {
+      studentId: 'enr-rohan',
+      studentName: 'Rohan Mehra',
+      gradeSection: 'Grade 10-A',
+      admissionNo: 'DPGA/2021/1045',
+      reason: 'FAMILY_EMERGENCY',
+      detailedCause: 'Father picking up after medical message',
+      guardianName: 'Rajesh Mehra',
+      guardianRelation: 'Father',
+      guardianPhone: '+91 98223 45678',
+      authorizedByTeacher: 'Priya Nair',
+    });
+    expect(gpRes.gatepass.status).toBe('ISSUED_PENDING_EXIT');
+
+    const exitedRes = await repository.confirmGatepassExitRecord(
+      MOCK_TENANT.id,
+      gpRes.gatepass.gatepassId
+    );
+    expect(
+      exitedRes.gatepasses.find((g) => g.gatepassId === gpRes.gatepass.gatepassId)?.status
+    ).toBe('EXITED_CAMPUS');
   });
 });

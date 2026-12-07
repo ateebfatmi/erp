@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,10 +20,13 @@ import {
   StudentEarlyGatepass,
   VisitorType,
   ExitReason,
-  createVisitorPass,
-  issueStudentEarlyGatepass,
-  confirmStudentExit,
 } from '@/modules/security/gatepass';
+import {
+  createVisitorPassAction,
+  checkoutVisitorAction,
+  issueEarlyGatepassAction,
+  confirmGatepassExitAction,
+} from '@/modules/security/actions';
 
 const INITIAL_VISITORS: VisitorPass[] = [
   {
@@ -87,13 +91,26 @@ const INITIAL_GATEPASSES: StudentEarlyGatepass[] = [
   },
 ];
 
-export function GatepassManager() {
+interface GatepassManagerProps {
+  initialVisitors?: VisitorPass[];
+  initialGatepasses?: StudentEarlyGatepass[];
+}
+
+export function GatepassManager({
+  initialVisitors,
+  initialGatepasses,
+}: GatepassManagerProps = {}) {
   const [activeTab, setActiveTab] = useState<'VISITORS' | 'STUDENT_EXITS'>('VISITORS');
-  const [visitors, setVisitors] = useState<VisitorPass[]>(INITIAL_VISITORS);
-  const [gatepasses, setGatepasses] = useState<StudentEarlyGatepass[]>(INITIAL_GATEPASSES);
+  const [visitors, setVisitors] = useState<VisitorPass[]>(
+    initialVisitors && initialVisitors.length > 0 ? initialVisitors : INITIAL_VISITORS
+  );
+  const [gatepasses, setGatepasses] = useState<StudentEarlyGatepass[]>(
+    initialGatepasses && initialGatepasses.length > 0 ? initialGatepasses : INITIAL_GATEPASSES
+  );
   const [showVisitorModal, setShowVisitorModal] = useState(false);
   const [showExitModal, setShowExitModal] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
 
   // Visitor Form State
   const [visitorName, setVisitorName] = useState('');
@@ -116,29 +133,39 @@ export function GatepassManager() {
   const pendingExitCount = gatepasses.filter((g) => g.status === 'ISSUED_PENDING_EXIT').length;
 
   const handleCheckOutVisitor = (passId: string) => {
-    setVisitors((prev) =>
-      prev.map((v) =>
-        v.passId === passId
-          ? { ...v, status: 'CHECKED_OUT', checkOutTime: new Date().toISOString() }
-          : v
-      )
-    );
-    setFeedback('Visitor checked out. Badge returned to security desk.');
-    setTimeout(() => setFeedback(null), 4000);
+    startTransition(async () => {
+      const res = await checkoutVisitorAction(passId);
+      if (!res.success || !res.visitors) {
+        toast.error(res.error || 'Unable to check out visitor.');
+        return;
+      }
+      setVisitors(res.visitors);
+      const msg = 'Visitor checked out. Badge returned to security desk.';
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   const handleConfirmExit = (gatepassId: string) => {
-    setGatepasses((prev) =>
-      prev.map((g) => (g.gatepassId === gatepassId ? confirmStudentExit(g) : g))
-    );
-    setFeedback('Student exit confirmed at Main Gate. Guardian identity verified.');
-    setTimeout(() => setFeedback(null), 5000);
+    startTransition(async () => {
+      const res = await confirmGatepassExitAction(gatepassId);
+      if (!res.success || !res.gatepasses) {
+        toast.error(res.error || 'Unable to confirm perimeter exit.');
+        return;
+      }
+      setGatepasses(res.gatepasses);
+      const msg = 'Student exit confirmed at Main Gate. Guardian identity verified.';
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   const handleCreateVisitor = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const pass = createVisitorPass({
+    startTransition(async () => {
+      const res = await createVisitorPassAction({
         visitorName,
         visitorPhone,
         visitorType,
@@ -148,27 +175,33 @@ export function GatepassManager() {
         vehicleNumber: vehicleNo,
       });
 
-      setVisitors([pass, ...visitors]);
-      setFeedback(`Visitor pass #${pass.badgeNumber} issued to ${pass.visitorName}.`);
-      setShowVisitorModal(false);
-      setVisitorName('');
-      setVisitorPhone('');
-      setPurpose('');
-      setVehicleNo('');
-    } catch (err: unknown) {
-      setFeedback(`Error: ${err instanceof Error ? err.message : 'Unable to issue visitor pass'}`);
-    }
-    setTimeout(() => setFeedback(null), 5000);
+      if (!res.success || !res.pass || !res.visitors) {
+        const msg = `Error: ${res.error || 'Unable to issue visitor pass'}`;
+        setFeedback(msg);
+        toast.error(msg);
+      } else {
+        setVisitors(res.visitors);
+        const msg = `Visitor pass #${res.pass.badgeNumber} issued to ${res.pass.visitorName}.`;
+        setFeedback(msg);
+        toast.success(msg);
+        setShowVisitorModal(false);
+        setVisitorName('');
+        setVisitorPhone('');
+        setPurpose('');
+        setVehicleNo('');
+      }
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   const handleCreateGatepass = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const gp = issueStudentEarlyGatepass({
-        studentId: 'std-101',
+    startTransition(async () => {
+      const res = await issueEarlyGatepassAction({
+        studentId: 'enr-aarav',
         studentName: exitStudentName,
         gradeSection: 'Grade 10-A',
-        admissionNo: 'DPS-2024-0412',
+        admissionNo: 'DPGA/2021/1042',
         reason: exitReason,
         detailedCause: exitCause,
         guardianName: exitGuardianName,
@@ -177,13 +210,19 @@ export function GatepassManager() {
         authorizedByTeacher: 'Mrs. Sunita Deshmukh (Class Teacher)',
       });
 
-      setGatepasses([gp, ...gatepasses]);
-      setFeedback(`Early Gatepass #${gp.gatepassId} issued for ${gp.studentName}. Verified for Gate 1 security.`);
-      setShowExitModal(false);
-    } catch (err: unknown) {
-      setFeedback(`Error: ${err instanceof Error ? err.message : 'Unable to issue visitor pass'}`);
-    }
-    setTimeout(() => setFeedback(null), 5000);
+      if (!res.success || !res.gatepass || !res.gatepasses) {
+        const msg = `Error: ${res.error || 'Unable to issue gatepass'}`;
+        setFeedback(msg);
+        toast.error(msg);
+      } else {
+        setGatepasses(res.gatepasses);
+        const msg = `Early Gatepass #${res.gatepass.gatepassId} issued for ${res.gatepass.studentName}. Verified for Gate 1 security.`;
+        setFeedback(msg);
+        toast.success(msg);
+        setShowExitModal(false);
+      }
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (

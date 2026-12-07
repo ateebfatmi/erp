@@ -127,6 +127,15 @@ import {
   type SafetyIncidentReport,
   type SafetyIncidentType,
 } from '@/modules/security/pocso-safety';
+import {
+  createVisitorPass,
+  issueStudentEarlyGatepass,
+  confirmStudentExit,
+  type ExitReason,
+  type StudentEarlyGatepass,
+  type VisitorPass,
+  type VisitorType,
+} from '@/modules/security/gatepass';
 
 export interface PortalApprovalTask {
   id: string;
@@ -456,6 +465,8 @@ class ErpRepository {
   private syllabusUnitsByTenant = new Map<string, SyllabusUnit[]>();
   private lessonPlansByTenant = new Map<string, LessonPlan[]>();
   private safetyIncidentsByTenant = new Map<string, SafetyIncidentReport[]>();
+  private visitorPassesByTenant = new Map<string, VisitorPass[]>();
+  private earlyGatepassesByTenant = new Map<string, StudentEarlyGatepass[]>();
 
   private ensureHealthState(tenantId: string): {
     cards: StudentHealthCard[];
@@ -2417,6 +2428,154 @@ class ErpRepository {
     );
     this.safetyIncidentsByTenant.set(tenantId, updated);
     return { incidents: updated.map((r) => ({ ...r })) };
+  }
+
+  // 9r. Campus Visitor Gate & Student Early Exits
+  async getSecurityGateState(
+    tenantId: string
+  ): Promise<{ visitors: VisitorPass[]; gatepasses: StudentEarlyGatepass[] }> {
+    let visitors = this.visitorPassesByTenant.get(tenantId);
+    if (!visitors) {
+      visitors = [
+        {
+          passId: 'VP-101',
+          badgeNumber: 'VIS-402',
+          visitorName: 'Rajesh Kulkarni',
+          visitorPhone: '+91 98110 99887',
+          visitorType: 'PARENT',
+          purpose: 'Meeting Class Teacher regarding Olympiad preparation',
+          hostName: 'Mrs. Sunita Deshmukh',
+          hostDepartment: 'Mathematics Department',
+          vehicleNumber: 'DL-3C-AS-4012',
+          checkInTime: '2026-11-25T09:30:00+05:30',
+          status: 'CHECKED_IN',
+        },
+        {
+          passId: 'VP-102',
+          badgeNumber: 'VIS-403',
+          visitorName: 'Dr. Alok Verma',
+          visitorPhone: '+91 98200 44332',
+          visitorType: 'GOVT_INSPECTOR',
+          purpose: 'Directorate of Education Safety & Fire Audit',
+          hostName: 'Dr. Rajeshwar Sharma',
+          hostDepartment: 'Principal Office',
+          vehicleNumber: 'DL-1C-ZZ-1001',
+          checkInTime: '2026-11-25T10:00:00+05:30',
+          status: 'CHECKED_IN',
+        },
+        {
+          passId: 'VP-103',
+          badgeNumber: 'VIS-401',
+          visitorName: 'Sunil Sharma',
+          visitorPhone: '+91 98112 33445',
+          visitorType: 'VENDOR',
+          purpose: 'Science Lab Glassware Delivery',
+          hostName: 'Mr. Arvind Joshi',
+          hostDepartment: 'Science Laboratories',
+          vehicleNumber: 'HR-26-AB-9922',
+          checkInTime: '2026-11-25T08:45:00+05:30',
+          checkOutTime: '2026-11-25T09:20:00+05:30',
+          status: 'CHECKED_OUT',
+        },
+      ];
+      this.visitorPassesByTenant.set(tenantId, visitors);
+    }
+
+    let gatepasses = this.earlyGatepassesByTenant.get(tenantId);
+    if (!gatepasses) {
+      gatepasses = [
+        {
+          gatepassId: 'GP-8912',
+          studentId: 'enr-aarav',
+          studentName: 'Aarav Sharma',
+          gradeSection: 'Grade 10-A',
+          admissionNo: 'DPGA/2021/1042',
+          reason: 'DOCTOR_APPOINTMENT',
+          detailedCause: 'Pre-scheduled dental orthodontic consultation',
+          guardianName: 'Rajesh Sharma',
+          guardianRelation: 'Father',
+          guardianPhone: '+91 98110 12345',
+          authorizedByTeacher: 'Mrs. Sunita Deshmukh (Class Teacher)',
+          authorizedByPrincipal: true,
+          issuedAt: '2026-11-25T11:00:00+05:30',
+          status: 'ISSUED_PENDING_EXIT',
+          securityGuardOnDuty: 'Head Guard Baljit Singh (Gate 1)',
+        },
+      ];
+      this.earlyGatepassesByTenant.set(tenantId, gatepasses);
+    }
+
+    return {
+      visitors: visitors.map((v) => ({ ...v })),
+      gatepasses: gatepasses.map((g) => ({ ...g })),
+    };
+  }
+
+  async createVisitorPassRecord(
+    tenantId: string,
+    payload: {
+      visitorName: string;
+      visitorPhone: string;
+      visitorType: VisitorType;
+      purpose: string;
+      hostName: string;
+      hostDepartment: string;
+      vehicleNumber?: string;
+    }
+  ): Promise<{ pass: VisitorPass; visitors: VisitorPass[] }> {
+    const state = await this.getSecurityGateState(tenantId);
+    const pass = createVisitorPass(payload);
+    const next = [pass, ...state.visitors];
+    this.visitorPassesByTenant.set(tenantId, next);
+    return { pass, visitors: next.map((v) => ({ ...v })) };
+  }
+
+  async checkoutVisitorRecord(
+    tenantId: string,
+    passId: string
+  ): Promise<{ visitors: VisitorPass[] }> {
+    const state = await this.getSecurityGateState(tenantId);
+    const next = state.visitors.map((v) =>
+      v.passId === passId
+        ? { ...v, status: 'CHECKED_OUT' as const, checkOutTime: new Date().toISOString() }
+        : v
+    );
+    this.visitorPassesByTenant.set(tenantId, next);
+    return { visitors: next.map((v) => ({ ...v })) };
+  }
+
+  async issueEarlyGatepassRecord(
+    tenantId: string,
+    payload: {
+      studentId: string;
+      studentName: string;
+      gradeSection: string;
+      admissionNo: string;
+      reason: ExitReason;
+      detailedCause: string;
+      guardianName: string;
+      guardianRelation: string;
+      guardianPhone: string;
+      authorizedByTeacher: string;
+    }
+  ): Promise<{ gatepass: StudentEarlyGatepass; gatepasses: StudentEarlyGatepass[] }> {
+    const state = await this.getSecurityGateState(tenantId);
+    const gatepass = issueStudentEarlyGatepass(payload);
+    const next = [gatepass, ...state.gatepasses];
+    this.earlyGatepassesByTenant.set(tenantId, next);
+    return { gatepass, gatepasses: next.map((g) => ({ ...g })) };
+  }
+
+  async confirmGatepassExitRecord(
+    tenantId: string,
+    gatepassId: string
+  ): Promise<{ gatepasses: StudentEarlyGatepass[] }> {
+    const state = await this.getSecurityGateState(tenantId);
+    const next = state.gatepasses.map((g) =>
+      g.gatepassId === gatepassId ? confirmStudentExit(g) : g
+    );
+    this.earlyGatepassesByTenant.set(tenantId, next);
+    return { gatepasses: next.map((g) => ({ ...g })) };
   }
 
   // 10. Dashboard Analytics
