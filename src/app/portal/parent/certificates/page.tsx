@@ -1,6 +1,7 @@
 import React from 'react';
 import { Metadata } from 'next';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveParentChildContext } from '@/lib/portal/parent-context';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { StudentParentCertificateDesk } from '@/components/modules/certificates/student-parent-certificate-desk';
@@ -21,6 +22,15 @@ export default async function ParentCertificatesPage({
     auth.tenantId,
     resolved.childId
   );
+  const enrollmentId = child?.id || 'enr-aarav';
+  const admissionNo = child?.student?.admission_number || 'DPGA/2021/1042';
+  const [initialRequests, adminIssued] = await Promise.all([
+    repository.getCertificateRequests(auth.tenantId, { enrollmentId }),
+    repository.getIssuedCertificates(auth.tenantId, {
+      admissionNumber: admissionNo,
+      studentName: childName,
+    }),
+  ]);
 
   return (
     <div className="space-y-4">
@@ -34,12 +44,14 @@ export default async function ParentCertificatesPage({
         />
       </div>
       <StudentParentCertificateDesk
-        key={child?.id || 'enr-aarav'}
+        key={enrollmentId}
         userRole="parent"
         studentName={childName}
-        enrollmentId={child?.id || 'enr-aarav'}
-        admissionNo={child?.student?.admission_number || 'DPGA/2021/1042'}
+        enrollmentId={enrollmentId}
+        admissionNo={admissionNo}
         classLabel={classLabel}
+        initialRequests={initialRequests}
+        initialAdminCertificates={adminIssued}
       />
     </div>
   );

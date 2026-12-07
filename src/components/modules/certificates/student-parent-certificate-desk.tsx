@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import {
   Award,
@@ -17,6 +17,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
+import { submitCertificateRequestAction } from '@/modules/documents/actions';
+import type {
+  PortalCertificateRequest,
+  PortalIssuedCertificate,
+} from '@/lib/database/repository';
 
 export interface IssuedCertificate {
   id: string;
@@ -111,6 +116,8 @@ interface StudentParentCertificateDeskProps {
   enrollmentId?: string;
   admissionNo?: string;
   classLabel?: string;
+  initialRequests?: PortalCertificateRequest[];
+  initialAdminCertificates?: PortalIssuedCertificate[];
 }
 
 export function StudentParentCertificateDesk({
@@ -119,27 +126,57 @@ export function StudentParentCertificateDesk({
   enrollmentId = 'enr-aarav',
   admissionNo = 'ADM-2022-0492',
   classLabel = 'Class 10 - Section A',
+  initialRequests,
+  initialAdminCertificates = [],
 }: StudentParentCertificateDeskProps) {
   const [activeTab, setActiveTab] = useState<string>('issued');
-  const [requests, setRequests] = useState<CertificateRequest[]>(INITIAL_REQUESTS);
+  const [requests, setRequests] = useState<CertificateRequest[]>(
+    initialRequests && initialRequests.length > 0
+      ? initialRequests.map((r) => ({
+          id: r.id,
+          requestRef: r.requestRef,
+          type: r.type,
+          purpose: r.purpose,
+          urgency: r.urgency,
+          requestedDate: r.requestedDate,
+          status: r.status,
+          remarks: r.remarks,
+        }))
+      : INITIAL_REQUESTS
+  );
   const [selectedCert, setSelectedCert] = useState<IssuedCertificate | null>(null);
   const [showRequestModal, setShowRequestModal] = useState(false);
-  const reqSeqRef = useRef(100);
+  const [isPending, startTransition] = useTransition();
 
-  const certificates = useMemo<IssuedCertificate[]>(
-    () =>
-      INITIAL_CERTIFICATES.map((cert) => ({
-        ...cert,
-        studentName,
-        admissionNo,
-        className: classLabel,
-        content: cert.content
-          .replace(/Aarav Mehta/g, studentName)
-          .replace(/ADM-2022-0492/g, admissionNo)
-          .replace(/Class 10 \(Section A\)|Class 10/g, classLabel),
-      })),
-    [studentName, admissionNo, classLabel]
-  );
+  const certificates = useMemo<IssuedCertificate[]>(() => {
+    const adminSynced: IssuedCertificate[] = initialAdminCertificates.map((c) => ({
+      id: c.id,
+      certificateNo: c.certNumber,
+      type: c.certificateType,
+      title: `${c.certificateType} (${c.certNumber})`,
+      studentName: c.studentName,
+      admissionNo: c.admissionNumber,
+      className: c.className,
+      issueDate: c.issueDate,
+      issuedBy: c.issuedBy,
+      verificationCode: `AUTH-${c.certNumber}`,
+      purpose: 'Official Institutional Verification',
+      content: `This is to certify that ${c.studentName}, bearing Admission No. ${c.admissionNumber}, studying in ${c.className} at Delhi Public Global Academy, has been officially granted this ${c.certificateType}.`,
+    }));
+
+    const base = INITIAL_CERTIFICATES.map((cert) => ({
+      ...cert,
+      studentName,
+      admissionNo,
+      className: classLabel,
+      content: cert.content
+        .replace(/Aarav Mehta/g, studentName)
+        .replace(/ADM-2022-0492/g, admissionNo)
+        .replace(/Class 10 \(Section A\)|Class 10/g, classLabel),
+    }));
+
+    return [...adminSynced, ...base];
+  }, [initialAdminCertificates, studentName, admissionNo, classLabel]);
 
   // New Request Form State
   const [reqType, setReqType] = useState('Bonafide Student Certificate');
@@ -158,23 +195,41 @@ export function StudentParentCertificateDesk({
       return;
     }
 
-    const seq = reqSeqRef.current++;
-    const newRef = `REQ-CERT-2026-${String(requests.length + 42).padStart(4, '0')}`;
-    const newReq: CertificateRequest = {
-      id: `req-${seq}`,
-      requestRef: newRef,
-      type: reqType,
-      purpose: reqPurpose.trim(),
-      urgency: reqUrgency,
-      requestedDate: new Date().toISOString().split('T')[0],
-      status: 'Pending Admin Review',
-      remarks: `Submitted by ${userRole === 'parent' ? 'Parent Guardian' : 'Student'} for ${studentName} (${admissionNo}). Forwarded to Administration Office.`,
-    };
+    startTransition(async () => {
+      const res = await submitCertificateRequestAction({
+        enrollmentId,
+        studentName,
+        admissionNo,
+        className: classLabel,
+        type: reqType,
+        purpose: reqPurpose.trim(),
+        urgency: reqUrgency,
+        remarks: `Submitted by ${userRole === 'parent' ? 'Parent Guardian' : 'Student'} for ${studentName} (${admissionNo}). Forwarded to Administration Office.`,
+      });
 
-    setRequests([newReq, ...requests]);
-    setShowRequestModal(false);
-    setReqPurpose('');
-    toast.success(`Certificate request "${newRef}" submitted for ${studentName}.`);
+      if (!res.success || !res.request) {
+        toast.error(res.error || 'Unable to submit certificate request.');
+        return;
+      }
+
+      const saved = res.request;
+      setRequests((prev) => [
+        {
+          id: saved.id,
+          requestRef: saved.requestRef,
+          type: saved.type,
+          purpose: saved.purpose,
+          urgency: saved.urgency,
+          requestedDate: saved.requestedDate,
+          status: saved.status,
+          remarks: saved.remarks,
+        },
+        ...prev,
+      ]);
+      setShowRequestModal(false);
+      setReqPurpose('');
+      toast.success(`Certificate request "${saved.requestRef}" submitted and synced to Admin Desk.`);
+    });
   };
 
   const handlePrint = () => {
@@ -480,7 +535,8 @@ export function StudentParentCertificateDesk({
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-8 flex items-center gap-1.5"
+                  disabled={isPending}
+                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs h-8 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Send className="h-3 w-3" />
                   Submit Application

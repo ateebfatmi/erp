@@ -75,6 +75,38 @@ export interface PortalHomeworkRecord {
   >;
 }
 
+export interface PortalIssuedCertificate {
+  id: string;
+  certNumber: string;
+  studentName: string;
+  admissionNumber: string;
+  className: string;
+  certificateType:
+    | 'Bonafide'
+    | 'Character & Conduct'
+    | 'Sports Achievement'
+    | 'Fee Paid Certificate'
+    | 'Merit Certificate';
+  issueDate: string;
+  issuedBy: string;
+  status: 'valid' | 'revoked';
+}
+
+export interface PortalCertificateRequest {
+  id: string;
+  requestRef: string;
+  enrollmentId: string;
+  studentName: string;
+  admissionNo: string;
+  className: string;
+  type: string;
+  purpose: string;
+  urgency: 'Normal (3-5 Days)' | 'Urgent (24 Hours)';
+  requestedDate: string;
+  status: 'Pending Admin Review' | 'Processing & Signing' | 'Ready for Collection';
+  remarks?: string;
+}
+
 // Operational repository with live Supabase client & intelligent fallback
 class ErpRepository {
   private tenants: Tenant[] = [MOCK_TENANT];
@@ -206,6 +238,100 @@ class ErpRepository {
         applicationDate: '2026-11-23',
         entranceScore: 84,
         admissionFee: 49500,
+      },
+    },
+  ];
+  private issuedCertificates: Array<{ tenantId: string; record: PortalIssuedCertificate }> = [
+    {
+      tenantId: MOCK_TENANT.id,
+      record: {
+        id: 'cert-1',
+        certNumber: 'CERT-2026-081',
+        studentName: 'Aarav Mehta',
+        admissionNumber: 'DPGA/2021/1042',
+        className: 'Class 10 - Section A',
+        certificateType: 'Bonafide',
+        issueDate: '2026-11-26',
+        issuedBy: 'Dr. Anand Swaroop (Principal)',
+        status: 'valid',
+      },
+    },
+    {
+      tenantId: MOCK_TENANT.id,
+      record: {
+        id: 'cert-2',
+        certNumber: 'CERT-2026-080',
+        studentName: 'Diya Sharma',
+        admissionNumber: 'ADM-2024-002',
+        className: 'Class 10 - Section B',
+        certificateType: 'Character & Conduct',
+        issueDate: '2026-11-25',
+        issuedBy: 'Dr. Anand Swaroop (Principal)',
+        status: 'valid',
+      },
+    },
+    {
+      tenantId: MOCK_TENANT.id,
+      record: {
+        id: 'cert-3',
+        certNumber: 'CERT-2026-079',
+        studentName: 'Rohan Mehra',
+        admissionNumber: 'DPGA/2021/1045',
+        className: 'Class 10 - Section A',
+        certificateType: 'Sports Achievement',
+        issueDate: '2026-11-20',
+        issuedBy: 'Coach Balwant Singh (Sports Director)',
+        status: 'valid',
+      },
+    },
+    {
+      tenantId: MOCK_TENANT.id,
+      record: {
+        id: 'cert-4',
+        certNumber: 'CERT-2026-078',
+        studentName: 'Ananya Iyer',
+        admissionNumber: 'ADM-2024-004',
+        className: 'Class 12 - Science',
+        certificateType: 'Fee Paid Certificate',
+        issueDate: '2026-11-18',
+        issuedBy: 'Accounts Bursar Office',
+        status: 'valid',
+      },
+    },
+  ];
+  private certificateRequests: Array<{ tenantId: string; record: PortalCertificateRequest }> = [
+    {
+      tenantId: MOCK_TENANT.id,
+      record: {
+        id: 'req-01',
+        requestRef: 'REQ-CERT-2026-0041',
+        enrollmentId: 'enr-aarav',
+        studentName: 'Aarav Sharma',
+        admissionNo: 'DPGA/2021/1042',
+        className: 'Class 10 - Section A',
+        type: 'Character & Conduct Certificate',
+        purpose: 'NTSE Stage-2 National Talent Scholarship Registration',
+        urgency: 'Normal (3-5 Days)',
+        requestedDate: '2026-11-20',
+        status: 'Processing & Signing',
+        remarks: 'Signed by Class Teacher. Pending Vice Principal seal.',
+      },
+    },
+    {
+      tenantId: MOCK_TENANT.id,
+      record: {
+        id: 'req-02',
+        requestRef: 'REQ-CERT-2026-0042',
+        enrollmentId: 'enr-rohan',
+        studentName: 'Rohan Mehra',
+        admissionNo: 'DPGA/2021/1045',
+        className: 'Class 10 - Section A',
+        type: 'Bonafide Student Certificate',
+        purpose: 'Passport renewal and family travel documentation',
+        urgency: 'Urgent (24 Hours)',
+        requestedDate: '2026-12-07',
+        status: 'Pending Admin Review',
+        remarks: 'Submitted by Parent Guardian via Parent Portal.',
       },
     },
   ];
@@ -1035,6 +1161,106 @@ class ErpRepository {
     };
     this.admissionLeads[idx] = { tenantId, record: updated };
     return updated;
+  }
+
+  // 9g. Issued Certificates & Student/Parent Requests
+  async getIssuedCertificates(
+    tenantId: string,
+    filters?: { admissionNumber?: string; studentName?: string }
+  ): Promise<PortalIssuedCertificate[]> {
+    const admNorm = filters?.admissionNumber?.trim().toLowerCase();
+    const nameNorm = filters?.studentName?.trim().toLowerCase();
+    return this.issuedCertificates
+      .filter((entry) => {
+        if (entry.tenantId !== tenantId) return false;
+        if (admNorm && entry.record.admissionNumber.toLowerCase() === admNorm) return true;
+        if (nameNorm && entry.record.studentName.toLowerCase() === nameNorm) return true;
+        return !admNorm && !nameNorm;
+      })
+      .map((entry) => entry.record);
+  }
+
+  async issueCertificateRecord(
+    tenantId: string,
+    payload: Omit<PortalIssuedCertificate, 'id' | 'certNumber' | 'issueDate' | 'status'>
+  ): Promise<PortalIssuedCertificate> {
+    const count = this.issuedCertificates.filter((e) => e.tenantId === tenantId).length;
+    const created: PortalIssuedCertificate = {
+      ...payload,
+      id: `cert-${Date.now()}`,
+      certNumber: `CERT-2026-${String(count + 82).padStart(3, '0')}`,
+      issueDate: new Date().toISOString().slice(0, 10),
+      status: 'valid',
+    };
+    this.issuedCertificates.unshift({ tenantId, record: created });
+    return created;
+  }
+
+  async getCertificateRequests(
+    tenantId: string,
+    filters?: { enrollmentId?: string }
+  ): Promise<PortalCertificateRequest[]> {
+    return this.certificateRequests
+      .filter(
+        (entry) =>
+          entry.tenantId === tenantId &&
+          (!filters?.enrollmentId || entry.record.enrollmentId === filters.enrollmentId)
+      )
+      .map((entry) => entry.record);
+  }
+
+  async submitCertificateRequest(
+    tenantId: string,
+    payload: Omit<PortalCertificateRequest, 'id' | 'requestRef' | 'requestedDate' | 'status'>
+  ): Promise<PortalCertificateRequest> {
+    const count = this.certificateRequests.filter((e) => e.tenantId === tenantId).length;
+    const created: PortalCertificateRequest = {
+      ...payload,
+      id: `req-${Date.now()}`,
+      requestRef: `REQ-CERT-2026-${String(count + 42).padStart(4, '0')}`,
+      requestedDate: new Date().toISOString().slice(0, 10),
+      status: 'Pending Admin Review',
+    };
+    this.certificateRequests.unshift({ tenantId, record: created });
+    return created;
+  }
+
+  async approveCertificateRequest(
+    tenantId: string,
+    requestId: string
+  ): Promise<{ request: PortalCertificateRequest; certificate: PortalIssuedCertificate } | null> {
+    const idx = this.certificateRequests.findIndex(
+      (entry) => entry.tenantId === tenantId && entry.record.id === requestId
+    );
+    if (idx < 0) return null;
+
+    const req = this.certificateRequests[idx].record;
+    const updatedReq: PortalCertificateRequest = {
+      ...req,
+      status: 'Ready for Collection',
+      remarks: 'Approved & digitally signed by Principal Office.',
+    };
+    this.certificateRequests[idx] = { tenantId, record: updatedReq };
+
+    const typeMap: PortalIssuedCertificate['certificateType'] = req.type.includes('Character')
+      ? 'Character & Conduct'
+      : req.type.includes('Sports')
+      ? 'Sports Achievement'
+      : req.type.includes('Fee')
+      ? 'Fee Paid Certificate'
+      : req.type.includes('Merit')
+      ? 'Merit Certificate'
+      : 'Bonafide';
+
+    const certificate = await this.issueCertificateRecord(tenantId, {
+      studentName: req.studentName,
+      admissionNumber: req.admissionNo,
+      className: req.className,
+      certificateType: typeMap,
+      issuedBy: 'Dr. Anand Swaroop (Principal)',
+    });
+
+    return { request: updatedReq, certificate };
   }
 
   // 10. Dashboard Analytics

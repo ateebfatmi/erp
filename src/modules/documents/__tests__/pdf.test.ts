@@ -7,6 +7,8 @@ import {
   generateMeritCertificatePdf,
   generateAdmissionOfferLetterPdf,
 } from '../pdf-generator';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('Document Generation Engine (pdf-lib)', () => {
   it('generates a valid Fee Receipt PDF with proper magic bytes (%PDF)', async () => {
@@ -170,5 +172,33 @@ describe('Document Generation Engine (pdf-lib)', () => {
     expect(bytes.length).toBeGreaterThan(1000);
     const header = String.fromCharCode(...bytes.slice(0, 5));
     expect(header).toBe('%PDF-');
+  });
+
+  it('persists student certificate applications and converts admin approval into issued certificates', async () => {
+    const req = await repository.submitCertificateRequest(MOCK_TENANT.id, {
+      enrollmentId: 'enr-ananya',
+      studentName: 'Ananya Deshmukh',
+      admissionNo: 'DPGA/2021/1043',
+      className: 'Class 10 - Section A',
+      type: 'Merit Certificate',
+      purpose: 'National Science Olympiad scholarship claim',
+      urgency: 'Normal (3-5 Days)',
+      remarks: 'Submitted by Student Portal',
+    });
+
+    const studentReqs = await repository.getCertificateRequests(MOCK_TENANT.id, {
+      enrollmentId: 'enr-ananya',
+    });
+    expect(studentReqs.some((r) => r.id === req.id && r.status === 'Pending Admin Review')).toBe(true);
+
+    const approved = await repository.approveCertificateRequest(MOCK_TENANT.id, req.id);
+    expect(approved?.request.status).toBe('Ready for Collection');
+    expect(approved?.certificate.studentName).toBe('Ananya Deshmukh');
+    expect(approved?.certificate.certificateType).toBe('Merit Certificate');
+
+    const issuedForStudent = await repository.getIssuedCertificates(MOCK_TENANT.id, {
+      admissionNumber: 'DPGA/2021/1043',
+    });
+    expect(issuedForStudent.some((c) => c.id === approved?.certificate.id)).toBe(true);
   });
 });

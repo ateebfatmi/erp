@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   Award,
   Printer,
@@ -8,6 +9,8 @@ import {
   Sliders,
   Eye,
   Building,
+  Clock,
+  CheckCircle2,
 } from 'lucide-react';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,8 +19,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, DataTableColumn } from '@/components/ui/data-table';
 import { formatDate } from '@/lib/utils';
+import {
+  issueCertificateAction,
+  approveCertificateRequestAction,
+} from '@/modules/documents/actions';
+import type { PortalCertificateRequest } from '@/lib/database/repository';
 
-export type CertificateTabId = 'issued' | 'designer';
+export type CertificateTabId = 'issued' | 'requests' | 'designer';
 
 export interface IssuedCertificate {
   id: string;
@@ -33,13 +41,23 @@ export interface IssuedCertificate {
 
 interface UnifiedCertificatesHubProps {
   initialTab?: CertificateTabId;
+  initialIssuedCertificates?: IssuedCertificate[];
+  initialRequests?: PortalCertificateRequest[];
 }
 
-export function UnifiedCertificatesHub({ initialTab = 'issued' }: UnifiedCertificatesHubProps) {
+export function UnifiedCertificatesHub({
+  initialTab = 'issued',
+  initialIssuedCertificates,
+  initialRequests = [],
+}: UnifiedCertificatesHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [isPending, startTransition] = useTransition();
 
   // Issued certificates list
-  const [issuedCerts, setIssuedCerts] = useState<IssuedCertificate[]>([
+  const [issuedCerts, setIssuedCerts] = useState<IssuedCertificate[]>(
+    initialIssuedCertificates && initialIssuedCertificates.length > 0
+      ? initialIssuedCertificates
+      : [
     {
       id: 'cert-1',
       certNumber: 'CERT-2026-081',
@@ -84,7 +102,9 @@ export function UnifiedCertificatesHub({ initialTab = 'issued' }: UnifiedCertifi
       issuedBy: 'Accounts Bursar Office',
       status: 'valid',
     },
-  ]);
+  ]
+  );
+  const [certRequests, setCertRequests] = useState<PortalCertificateRequest[]>(initialRequests);
 
   // Certificate Print / Preview State
   const [previewCert, setPreviewCert] = useState<IssuedCertificate | null>(null);
@@ -102,25 +122,46 @@ export function UnifiedCertificatesHub({ initialTab = 'issued' }: UnifiedCertifi
     e.preventDefault();
     if (!newCert.studentName || !newCert.admissionNumber) return;
 
-    const record: IssuedCertificate = {
-      id: `cert-${Date.now()}`,
-      certNumber: `CERT-2026-0${issuedCerts.length + 82}`,
-      studentName: newCert.studentName,
-      admissionNumber: newCert.admissionNumber,
-      className: newCert.className,
-      certificateType: newCert.certificateType,
-      issueDate: new Date().toISOString().slice(0, 10),
-      issuedBy: 'Principal Office',
-      status: 'valid',
-    };
+    startTransition(async () => {
+      const res = await issueCertificateAction({
+        studentName: newCert.studentName,
+        admissionNumber: newCert.admissionNumber,
+        className: newCert.className,
+        certificateType: newCert.certificateType,
+        issuedBy: 'Principal Office',
+      });
 
-    setIssuedCerts([record, ...issuedCerts]);
-    setIsIssueModalOpen(false);
-    setNewCert({
-      studentName: '',
-      admissionNumber: '',
-      className: 'Class 10 - Section A',
-      certificateType: 'Bonafide',
+      if (!res.success || !res.certificate) {
+        toast.error(res.error || 'Unable to issue certificate.');
+        return;
+      }
+
+      setIssuedCerts((prev) => [res.certificate!, ...prev]);
+      setIsIssueModalOpen(false);
+      setNewCert({
+        studentName: '',
+        admissionNumber: '',
+        className: 'Class 10 - Section A',
+        certificateType: 'Bonafide',
+      });
+      toast.success(`Issued ${res.certificate.certNumber} and synced to Student/Parent portal.`);
+    });
+  };
+
+  const handleApproveRequest = (requestId: string) => {
+    startTransition(async () => {
+      const res = await approveCertificateRequestAction(requestId);
+      if (!res.success || !res.request || !res.certificate) {
+        toast.error(res.error || 'Unable to approve certificate request.');
+        return;
+      }
+      setCertRequests((prev) =>
+        prev.map((item) => (item.id === requestId ? res.request! : item))
+      );
+      setIssuedCerts((prev) => [res.certificate!, ...prev]);
+      toast.success(
+        `Approved ${res.request.requestRef} and minted ${res.certificate.certNumber}.`
+      );
     });
   };
 
@@ -136,12 +177,19 @@ export function UnifiedCertificatesHub({ initialTab = 'issued' }: UnifiedCertifi
       'This is to certify that {{student_name}}, bearing Admission No. {{admission_number}}, is a bonafide student of this institution studying in {{class}} during the academic session {{academic_year}}. To the best of our knowledge, they bear good moral character and conduct.',
   });
 
+  const pendingReqCount = certRequests.filter((r) => r.status !== 'Ready for Collection').length;
   const tabs: SubTabItem[] = [
     {
       id: 'issued',
       label: 'Certificate Registry & Issuance',
       icon: Award,
       badge: `${issuedCerts.length} Issued`,
+    },
+    {
+      id: 'requests',
+      label: 'Student / Parent Requests',
+      icon: Clock,
+      badge: pendingReqCount > 0 ? `${pendingReqCount} Pending` : `${certRequests.length} Total`,
     },
     {
       id: 'designer',
@@ -277,7 +325,70 @@ export function UnifiedCertificatesHub({ initialTab = 'issued' }: UnifiedCertifi
         </div>
       )}
 
-      {/* Tab 2: Certificate Template Designer */}
+      {/* Tab 2: Pending Student / Parent Requests */}
+      {activeTab === 'requests' && (
+        <div className="space-y-4">
+          <Card className="border-slate-200 shadow-xs">
+            <CardHeader className="pb-3 border-b border-slate-100">
+              <CardTitle className="text-sm font-bold text-slate-900">
+                Inbound Student &amp; Parent Certificate Applications
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              {certRequests.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-500">
+                  No certificate applications submitted yet.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {certRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-indigo-700">
+                            {req.requestRef}
+                          </span>
+                          <Badge variant={req.status === 'Ready for Collection' ? 'success' : 'warning'}>
+                            {req.status}
+                          </Badge>
+                          <span className="text-[11px] text-slate-500">{req.urgency}</span>
+                        </div>
+                        <p className="text-xs font-semibold text-slate-900">
+                          {req.studentName} ({req.admissionNo}) &bull; {req.type}
+                        </p>
+                        <p className="text-[11px] text-slate-600">{req.purpose}</p>
+                      </div>
+                      <div className="shrink-0">
+                        {req.status === 'Ready for Collection' ? (
+                          <Badge variant="success" className="gap-1">
+                            <CheckCircle2 className="h-3 w-3" /> Issued
+                          </Badge>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isPending}
+                            onClick={() => handleApproveRequest(req.id)}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 gap-1.5 cursor-pointer"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Approve &amp; Issue
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Tab 3: Certificate Template Designer */}
       {activeTab === 'designer' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Controls Column (5 cols) */}
@@ -523,8 +634,13 @@ export function UnifiedCertificatesHub({ initialTab = 'issued' }: UnifiedCertifi
                   >
                     Cancel
                   </Button>
-                  <Button type="submit" size="sm" className="bg-indigo-600 text-white text-xs font-semibold">
-                    Generate &amp; Issue
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={isPending}
+                    className="bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {isPending ? 'Issuing...' : 'Generate & Issue'}
                   </Button>
                 </div>
               </form>
