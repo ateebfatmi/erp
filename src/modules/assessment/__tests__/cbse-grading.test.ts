@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { repository } from '@/lib/database/repository';
 import {
   getCbseGradeAndPoint,
   computeSubjectScore,
@@ -132,5 +133,23 @@ describe('VidyaOS CBSE 9-Point Grading Engine', () => {
     ]);
     expect(lowerSummary.percentage).toBe(76.3);
     expect(lowerSummary.grade).toBe('B1');
+  });
+
+  it('persists updated exam marks via repository.saveExamMarks without duplicates', async () => {
+    const res = await repository.saveExamMarks('tenant-dpga-delhi', [
+      {
+        scheduleId: 'sched-mid-mat',
+        enrollmentId: 'enr-rohan',
+        marksObtained: 72,
+        subjectName: 'Mathematics Standard',
+        maxMarks: 80,
+      },
+    ]);
+    expect(res.savedCount).toBe(1);
+
+    const rohanMarks = await repository.getExamMarksByEnrollment('tenant-dpga-delhi', 'enr-rohan');
+    const mathMarks = rohanMarks.filter((m) => m.schedule_id === 'sched-mid-mat');
+    expect(mathMarks.length).toBe(1);
+    expect(mathMarks[0].marks_obtained).toBe(72);
   });
 });

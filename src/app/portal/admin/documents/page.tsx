@@ -1,9 +1,30 @@
 import React from 'react';
 import { Award, Stamp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { DocumentStudioManager } from '@/components/modules/documents/document-studio-manager';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
+import {
+  DocumentStudioManager,
+  type StudentPreset,
+} from '@/components/modules/documents/document-studio-manager';
 
-export default function AdminDocumentsPage() {
+export default async function AdminDocumentsPage() {
+  const auth = await getVerifiedAuthContext();
+  const enrollments = await repository.getEnrollments(auth.tenantId);
+
+  const studentOptions: StudentPreset[] = enrollments.map((enr) => {
+    const fullName = enr.student?.full_name || 'Student';
+    const surname = fullName.split(' ').slice(1).join(' ') || 'Guardian';
+    return {
+      id: enr.id,
+      name: fullName,
+      admissionNo: enr.student?.admission_number || 'DPGA/2021/1042',
+      className: `${enr.class_name || 'Class 10'}-${enr.section_name || 'A'}`,
+      dob: enr.student?.dob || '2010-04-14',
+      fatherName: `Mr. Rajesh ${surname}`,
+    };
+  });
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -11,7 +32,7 @@ export default function AdminDocumentsPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Award className="h-5 w-5 text-blue-600" />
-            Official Certificate & Document Issuance Studio
+            Official Certificate &amp; Document Issuance Studio
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Generate and stamp Bonafide, Merit, Transfer (TC), and Conduct certificates, along with smart student ID cards and official dispatch registers.
@@ -26,7 +47,7 @@ export default function AdminDocumentsPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <DocumentStudioManager />
+      <DocumentStudioManager studentOptions={studentOptions} />
     </div>
   );
 }

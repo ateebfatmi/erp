@@ -20,6 +20,8 @@ import {
   computeSubjectScore,
   ComputedSubjectResult,
 } from '@/modules/assessment/cbse-grading';
+import { saveExamMarksAction } from '@/modules/assessment/actions';
+import type { ExamMark, StudentEnrollment } from '@/lib/database/types';
 
 const INITIAL_SCORES: StudentSubjectScore[] = [
   {
@@ -78,37 +80,84 @@ const INITIAL_SCORES: StudentSubjectScore[] = [
   },
 ];
 
-const SUBJECT_CATALOG: Record<string, { code: string; name: string; shortLabel: string }> = {
-  '041': { code: '041', name: 'Mathematics Standard', shortLabel: 'Math (041)' },
-  '086': { code: '086', name: 'Science & Lab Practices', shortLabel: 'Science (086)' },
-  '184': { code: '184', name: 'English Language & Literature', shortLabel: 'English (184)' },
-  '087': { code: '087', name: 'Social Science', shortLabel: 'Social Sci (087)' },
+const SUBJECT_CATALOG: Record<string, { code: string; name: string; shortLabel: string; scheduleId: string }> = {
+  '041': { code: '041', name: 'Mathematics Standard', shortLabel: 'Math (041)', scheduleId: 'sched-mid-mat' },
+  '086': { code: '086', name: 'Science & Technology', shortLabel: 'Science (086)', scheduleId: 'sched-mid-sci' },
+  '184': { code: '184', name: 'English Communicative', shortLabel: 'English (184)', scheduleId: 'sched-mid-eng' },
+  '087': { code: '087', name: 'Social Science', shortLabel: 'Social Sci (087)', scheduleId: 'sched-mid-soc' },
 };
 
-export function TeacherMarksEntry() {
+function buildInitialSubjectScores(
+  initialEnrollments?: StudentEnrollment[],
+  initialMarks: ExamMark[] = []
+): Record<string, StudentSubjectScore[]> {
+  if (!initialEnrollments || initialEnrollments.length === 0) {
+    return {
+      '041': INITIAL_SCORES,
+      '086': INITIAL_SCORES.map((s) => ({
+        ...s,
+        subjectCode: '086',
+        subjectName: 'Science & Technology',
+        theoryMarks: Math.min(80, Math.max(30, s.theoryMarks - 2)),
+      })),
+      '184': INITIAL_SCORES.map((s) => ({
+        ...s,
+        subjectCode: '184',
+        subjectName: 'English Communicative',
+        theoryMarks: Math.min(80, Math.max(35, s.theoryMarks + 3)),
+      })),
+      '087': INITIAL_SCORES.map((s) => ({
+        ...s,
+        subjectCode: '087',
+        subjectName: 'Social Science',
+        theoryMarks: Math.min(80, Math.max(32, s.theoryMarks + 1)),
+      })),
+    };
+  }
+
+  const mapBySubject: Record<string, StudentSubjectScore[]> = {};
+  for (const subj of Object.values(SUBJECT_CATALOG)) {
+    mapBySubject[subj.code] = initialEnrollments.map((enr) => {
+      const existing = initialMarks.find(
+        (m) =>
+          m.enrollment_id === enr.id &&
+          (m.schedule_id === subj.scheduleId ||
+            m.subject_name?.toLowerCase().includes(subj.name.split(' ')[0].toLowerCase()))
+      );
+      return {
+        studentId: enr.id,
+        studentName: enr.student?.full_name || 'Student',
+        rollNo: String(enr.roll_number || '01').padStart(2, '0'),
+        subjectCode: subj.code,
+        subjectName: subj.name,
+        internalAssessment: {
+          periodicTest: 4.5,
+          multipleAssessment: 4.5,
+          portfolio: 4.5,
+          subjectEnrichment: 4.5,
+        },
+        theoryMarks: existing ? existing.marks_obtained : 68,
+      };
+    });
+  }
+  return mapBySubject;
+}
+
+interface TeacherMarksEntryProps {
+  initialEnrollments?: StudentEnrollment[];
+  initialMarks?: ExamMark[];
+}
+
+export function TeacherMarksEntry({
+  initialEnrollments,
+  initialMarks = [],
+}: TeacherMarksEntryProps = {}) {
   const [selectedSubject, setSelectedSubject] = useState('041');
-  const [subjectScores, setSubjectScores] = useState<Record<string, StudentSubjectScore[]>>({
-    '041': INITIAL_SCORES,
-    '086': INITIAL_SCORES.map((s) => ({
-      ...s,
-      subjectCode: '086',
-      subjectName: 'Science & Lab Practices',
-      theoryMarks: Math.min(80, Math.max(30, s.theoryMarks - 2)),
-    })),
-    '184': INITIAL_SCORES.map((s) => ({
-      ...s,
-      subjectCode: '184',
-      subjectName: 'English Language & Literature',
-      theoryMarks: Math.min(80, Math.max(35, s.theoryMarks + 3)),
-    })),
-    '087': INITIAL_SCORES.map((s) => ({
-      ...s,
-      subjectCode: '087',
-      subjectName: 'Social Science',
-      theoryMarks: Math.min(80, Math.max(32, s.theoryMarks + 1)),
-    })),
-  });
+  const [subjectScores, setSubjectScores] = useState<Record<string, StudentSubjectScore[]>>(() =>
+    buildInitialSubjectScores(initialEnrollments, initialMarks)
+  );
   const [lockedSubjects, setLockedSubjects] = useState<Record<string, boolean>>({});
+  const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const scores = subjectScores[selectedSubject] || INITIAL_SCORES;
@@ -152,19 +201,50 @@ export function TeacherMarksEntry() {
     }));
   };
 
-  const handleSaveDraft = () => {
-    const msg = `Draft marks saved for ${activeMeta.name} (${activeMeta.code}).`;
-    setFeedback(msg);
-    toast.success(msg);
-    setTimeout(() => setFeedback(null), 4000);
+  const persistSubjectMarks = async () => {
+    const repoEntries = scores
+      .filter((s) => !s.studentId.startsWith('std-'))
+      .map((s) => ({
+        enrollmentId: s.studentId,
+        marksObtained: s.theoryMarks,
+      }));
+    if (repoEntries.length > 0) {
+      await saveExamMarksAction({
+        scheduleId: activeMeta.scheduleId,
+        subjectName: activeMeta.name,
+        maxMarks: 80,
+        entries: repoEntries,
+      });
+    }
   };
 
-  const handleLockAndPublish = () => {
-    setLockedSubjects((prev) => ({ ...prev, [selectedSubject]: true }));
-    const msg = `${activeMeta.name} marks locked and published! CBSE Gazette synchronized.`;
-    setFeedback(msg);
-    toast.success(msg);
-    setTimeout(() => setFeedback(null), 6000);
+  const handleSaveDraft = async () => {
+    setSaving(true);
+    try {
+      await persistSubjectMarks();
+      const msg = `Draft marks saved for ${activeMeta.name} (${activeMeta.code}).`;
+      setFeedback(msg);
+      toast.success(msg);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save draft marks');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLockAndPublish = async () => {
+    setSaving(true);
+    try {
+      await persistSubjectMarks();
+      setLockedSubjects((prev) => ({ ...prev, [selectedSubject]: true }));
+      const msg = `${activeMeta.name} marks locked and published! CBSE Gazette & Student Report Cards synchronized.`;
+      setFeedback(msg);
+      toast.success(msg);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to publish marks');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleExportCSV = () => {
@@ -313,14 +393,16 @@ export function TeacherMarksEntry() {
                 <Button
                   variant="outline"
                   size="sm"
+                  disabled={saving}
                   onClick={handleSaveDraft}
                   className="text-xs h-8 flex items-center gap-1.5"
                 >
                   <Save className="h-3.5 w-3.5 text-slate-600" />
-                  Save Draft
+                  {saving ? 'Saving...' : 'Save Draft'}
                 </Button>
                 <Button
                   size="sm"
+                  disabled={saving}
                   onClick={handleLockAndPublish}
                   className="text-xs h-8 bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5"
                 >

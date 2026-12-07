@@ -32,7 +32,7 @@ import {
   filterCertificates,
 } from '@/modules/documents/dispatch';
 
-interface StudentPreset {
+export interface StudentPreset {
   id: string;
   name: string;
   admissionNo: string;
@@ -41,9 +41,9 @@ interface StudentPreset {
   fatherName: string;
 }
 
-const MOCK_STUDENTS: StudentPreset[] = [
+const DEFAULT_STUDENTS: StudentPreset[] = [
   {
-    id: 'stu-01',
+    id: 'enr-aarav',
     name: 'Aarav Mehta',
     admissionNo: 'DPGA/2021/1042',
     className: 'Class 10-A',
@@ -51,38 +51,43 @@ const MOCK_STUDENTS: StudentPreset[] = [
     fatherName: 'Mr. Rajesh Mehta',
   },
   {
-    id: 'stu-02',
-    name: 'Diya Sharma',
-    admissionNo: 'DPGA/2021/1089',
+    id: 'enr-diya',
+    name: 'Diya Kapoor',
+    admissionNo: 'DPGA/2021/1055',
     className: 'Class 10-B',
-    dob: '22-Aug-2010',
-    fatherName: 'Mr. Vikram Sharma',
+    dob: '30-Sep-2010',
+    fatherName: 'Mr. Rajesh Kapoor',
   },
   {
-    id: 'stu-03',
-    name: 'Kabir Verma',
-    admissionNo: 'DPGA/2020/0912',
-    className: 'Class 9-C',
-    dob: '05-Dec-2011',
-    fatherName: 'Mr. Anand Verma',
+    id: 'enr-rohan',
+    name: 'Rohan Gupta',
+    admissionNo: 'DPGA/2022/1105',
+    className: 'Class 10-A',
+    dob: '05-Apr-2010',
+    fatherName: 'Mr. Rajesh Gupta',
   },
   {
-    id: 'stu-04',
+    id: 'enr-ananya',
     name: 'Ananya Iyer',
-    admissionNo: 'DPGA/2022/1201',
-    className: 'Class 11-A',
-    dob: '11-Jan-2009',
-    fatherName: 'Mr. S. Iyer',
+    admissionNo: 'DPGA/2021/1043',
+    className: 'Class 10-A',
+    dob: '11-Jan-2010',
+    fatherName: 'Mr. Rajesh Iyer',
   },
 ];
 
-export function DocumentStudioManager() {
+export function DocumentStudioManager({
+  studentOptions,
+}: {
+  studentOptions?: StudentPreset[];
+} = {}) {
+  const recipients = studentOptions && studentOptions.length > 0 ? studentOptions : DEFAULT_STUDENTS;
   const [activeTab, setActiveTab] = useState<'studio' | 'register' | 'verify'>('studio');
   const [records, setRecords] = useState<IssuedCertificateRecord[]>(INITIAL_DISPATCH_RECORDS);
 
   // Studio form state
   const [selectedDocType, setSelectedDocType] = useState<DocumentCategory>('BONAFIDE');
-  const [selectedStudent, setSelectedStudent] = useState<StudentPreset>(MOCK_STUDENTS[0]);
+  const [selectedStudent, setSelectedStudent] = useState<StudentPreset>(recipients[0]);
   const [customReason, setCustomReason] = useState<string>('For Passport Application Verification');
   const [signatory, setSignatory] = useState<string>('Dr. S. Mukherjee (Principal)');
   const [academicSession, setAcademicSession] = useState<string>('2025-26');
@@ -149,23 +154,24 @@ export function DocumentStudioManager() {
 
   // PDF endpoint mapping
   const getPdfRoute = (docType: DocumentCategory, studentId: string) => {
+    const safeId = encodeURIComponent(studentId);
     switch (docType) {
       case 'MERIT':
-        return `/api/documents/certificate/${studentId}`;
+        return `/api/documents/certificate/${safeId}`;
       case 'ID_CARD':
-        return `/api/documents/id-card/${studentId}`;
+        return `/api/documents/id-card/${safeId}`;
       case 'TRANSFER_CERTIFICATE':
-        return `/api/documents/transfer-certificate/${studentId}`;
+        return `/api/documents/transfer-certificate/${safeId}`;
       case 'FEE_RECEIPT':
-        return `/api/documents/fee-receipt/${studentId}`;
+        return `/api/documents/fee-receipt/${safeId}`;
       case 'REPORT_CARD':
-        return `/api/documents/report-card/${studentId}`;
+        return `/api/documents/report-card/${safeId}`;
       case 'OFFER_LETTER':
-        return `/api/documents/admission-letter/${studentId}`;
+        return `/api/documents/admission-letter/${safeId}`;
       case 'SALARY_SLIP':
-        return `/api/documents/salary-slip/${studentId}`;
+        return `/api/documents/salary-slip/${safeId}`;
       default:
-        return `/api/documents/certificate/${studentId}`;
+        return `/api/documents/certificate/${safeId}`;
     }
   };
 
@@ -278,12 +284,12 @@ export function DocumentStudioManager() {
                   <select
                     value={selectedStudent.id}
                     onChange={(e) => {
-                      const found = MOCK_STUDENTS.find((s) => s.id === e.target.value);
+                      const found = recipients.find((s) => s.id === e.target.value);
                       if (found) setSelectedStudent(found);
                     }}
                     className="w-full text-sm border border-slate-300 rounded-lg p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    {MOCK_STUDENTS.map((s) => (
+                    {recipients.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name} ({s.admissionNo}) - {s.className}
                       </option>

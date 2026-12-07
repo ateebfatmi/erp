@@ -460,6 +460,51 @@ class ErpRepository {
     );
   }
 
+  async saveExamMarks(
+    tenantId: string,
+    records: Array<{
+      scheduleId: string;
+      enrollmentId: string;
+      marksObtained: number;
+      isAbsent?: boolean;
+      remarks?: string;
+      subjectName?: string;
+      maxMarks?: number;
+    }>
+  ): Promise<{ savedCount: number }> {
+    for (const rec of records) {
+      const idx = this.examMarks.findIndex(
+        (m) =>
+          m.tenant_id === tenantId &&
+          m.enrollment_id === rec.enrollmentId &&
+          m.schedule_id === rec.scheduleId
+      );
+      if (idx >= 0) {
+        this.examMarks[idx] = {
+          ...this.examMarks[idx],
+          marks_obtained: rec.marksObtained,
+          is_absent: Boolean(rec.isAbsent),
+          remarks: rec.remarks,
+          subject_name: rec.subjectName || this.examMarks[idx].subject_name,
+          max_marks: rec.maxMarks ?? this.examMarks[idx].max_marks ?? 80,
+        };
+      } else {
+        this.examMarks.push({
+          id: `mark-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          tenant_id: tenantId,
+          schedule_id: rec.scheduleId,
+          enrollment_id: rec.enrollmentId,
+          marks_obtained: rec.marksObtained,
+          is_absent: Boolean(rec.isAbsent),
+          remarks: rec.remarks,
+          subject_name: rec.subjectName,
+          max_marks: rec.maxMarks ?? 80,
+        });
+      }
+    }
+    return { savedCount: records.length };
+  }
+
   // 8. Timetable
   async getTimetableSlots(tenantId: string, sectionId?: string): Promise<TimetableSlot[]> {
     return this.timetableSlots.filter(
