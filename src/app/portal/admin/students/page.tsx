@@ -27,6 +27,7 @@ export default async function StudentsPage({
     classId: resolvedParams.classId,
   });
   const transferCertificates = await repository.getTransferCertificates(auth.tenantId);
+  const behaviorRecords = await repository.getBehaviorRecords(auth.tenantId);
 
   const directoryContent = (
     <div className="space-y-6">
@@ -327,6 +328,7 @@ export default async function StudentsPage({
       initialTab="directory"
       directoryContent={directoryContent}
       initialTransferCertificates={transferCertificates}
+      initialBehaviorRecords={behaviorRecords}
     />
   );
 }

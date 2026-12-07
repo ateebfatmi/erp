@@ -16,6 +16,7 @@ import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 import { Badge } from '@/components/ui/badge';
 import { TcRegistryManager } from '@/components/modules/students/tc-registry-manager';
 import type { TransferCertificateRecord } from '@/modules/students/transfer-certificate';
+import type { BehaviorRecord } from '@/modules/students/discipline';
 import { NoDuesManager } from '@/components/modules/students/no-dues-manager';
 import { DisciplineManager } from '@/components/modules/students/discipline-manager';
 import { CwsnIepManager } from '@/components/modules/academics/cwsn-iep-manager';
@@ -33,12 +34,14 @@ interface UnifiedStudentsHubProps {
   initialTab?: StudentTabId;
   directoryContent?: React.ReactNode;
   initialTransferCertificates?: TransferCertificateRecord[];
+  initialBehaviorRecords?: BehaviorRecord[];
 }
 
 export function UnifiedStudentsHub({
   initialTab = 'directory',
   directoryContent,
   initialTransferCertificates,
+  initialBehaviorRecords,
 }: UnifiedStudentsHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
@@ -173,7 +176,7 @@ export function UnifiedStudentsHub({
             </div>
             <Badge className="bg-amber-600 text-white text-[10px]">NEP 2020 Rubrics</Badge>
           </div>
-          <DisciplineManager />
+          <DisciplineManager initialRecords={initialBehaviorRecords} />
         </div>
       )}
 

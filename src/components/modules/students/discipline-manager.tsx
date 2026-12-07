@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,14 +21,22 @@ import {
   calculateHouseStandings,
   filterBehaviorRecords,
 } from '@/modules/students/discipline';
+import { addBehaviorRecordAction } from '@/modules/students/actions';
 
-export function DisciplineManager() {
-  const [records, setRecords] = useState<BehaviorRecord[]>(INITIAL_BEHAVIOR_RECORDS);
+interface DisciplineManagerProps {
+  initialRecords?: BehaviorRecord[];
+}
+
+export function DisciplineManager({ initialRecords }: DisciplineManagerProps = {}) {
+  const [records, setRecords] = useState<BehaviorRecord[]>(
+    initialRecords && initialRecords.length > 0 ? initialRecords : INITIAL_BEHAVIOR_RECORDS
+  );
   const [activeTab, setActiveTab] = useState<'standings' | 'newIncident'>('standings');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedHouse, setSelectedHouse] = useState<HouseName | 'ALL'>('ALL');
   const [selectedType, setSelectedType] = useState<IncidentType | 'ALL'>('ALL');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
 
   // New Record Form State
   const [newStudentName, setNewStudentName] = useState('');
@@ -49,33 +58,44 @@ export function DisciplineManager() {
     if (!newStudentName || !newDescription) return;
 
     const pointsValue = newType === 'MERIT' ? Math.abs(newPoints) : -Math.abs(newPoints);
+    const houseName = newHouse;
 
-    const newRecord: BehaviorRecord = {
-      id: `beh-${Date.now()}`,
-      studentId: `std-${Date.now()}`,
-      studentName: newStudentName,
-      rollNo: newRollNo || '01',
-      classSection: newClass,
-      house: newHouse,
-      incidentType: newType,
-      category: newCategory,
-      points: pointsValue,
-      severity: newType === 'DEMERIT' ? 'LEVEL_1_VERBAL_WARNING' : undefined,
-      date: new Date().toISOString().split('T')[0],
-      reportedBy: 'Faculty Discipline Committee',
-      description: newDescription,
-      restorativeAction: newRestorative || (newType === 'MERIT' ? 'House recognition awarded' : 'Verbal guidance session logged'),
-      parentNotified: newNotifyParent,
-    };
+    startTransition(async () => {
+      const res = await addBehaviorRecordAction({
+        studentName: newStudentName,
+        rollNo: newRollNo || '01',
+        classSection: newClass,
+        house: newHouse,
+        incidentType: newType,
+        category: newCategory,
+        points: pointsValue,
+        severity: newType === 'DEMERIT' ? 'LEVEL_1_VERBAL_WARNING' : undefined,
+        reportedBy: 'Faculty Discipline Committee',
+        description: newDescription,
+        restorativeAction:
+          newRestorative ||
+          (newType === 'MERIT'
+            ? 'House recognition awarded'
+            : 'Verbal guidance session logged'),
+        parentNotified: newNotifyParent,
+      });
 
-    setRecords([newRecord, ...records]);
-    setNewStudentName('');
-    setNewRollNo('');
-    setNewDescription('');
-    setNewRestorative('');
-    setActiveTab('standings');
-    setFeedback(`Recorded ${newType.toLowerCase()} for ${newRecord.studentName}. ${Math.abs(pointsValue)} points ${pointsValue > 0 ? 'awarded to' : 'deducted from'} ${newHouse} House!`);
-    setTimeout(() => setFeedback(null), 5000);
+      if (!res.success || !res.records) {
+        toast.error(res.error || 'Unable to log behavior record.');
+        return;
+      }
+
+      setRecords(res.records);
+      const msg = `Recorded ${newType.toLowerCase()} for ${newStudentName}. ${Math.abs(pointsValue)} points ${pointsValue > 0 ? 'awarded to' : 'deducted from'} ${houseName} House!`;
+      setNewStudentName('');
+      setNewRollNo('');
+      setNewDescription('');
+      setNewRestorative('');
+      setActiveTab('standings');
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import {
   CheckSquare,
   History,
@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, DataTableColumn } from '@/components/ui/data-table';
+import { decideApprovalTaskAction } from '@/modules/operations/actions';
 
 export type ApprovalsTabId = 'inbox' | 'history' | 'rules';
 
@@ -53,112 +54,127 @@ export interface ApprovalRule {
 
 interface UnifiedApprovalsHubProps {
   initialTab?: ApprovalsTabId;
+  initialTasks?: ApprovalTask[];
 }
 
-export function UnifiedApprovalsHub({ initialTab = 'inbox' }: UnifiedApprovalsHubProps) {
+export function UnifiedApprovalsHub({
+  initialTab = 'inbox',
+  initialTasks,
+}: UnifiedApprovalsHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [, startTransition] = useTransition();
 
   // Active Pending Tasks
-  const [tasks, setTasks] = useState<ApprovalTask[]>([
-    {
-      id: 'task-101',
-      module: 'fee_concession',
-      title: 'Merit-Cum-Means 50% Concession',
-      applicantName: 'Devansh Verma (Class 10A)',
-      applicantRole: 'Parent: Smt. Sunita Verma',
-      department: 'Fee Accounts',
-      requestDate: '2026-11-26',
-      priority: 'high',
-      summary: 'State-level Science Olympiad 1st Rank; single parent annual income < ₹2.5L certificate verified.',
-      amountOrDays: '₹9,750 / Term',
-      currentStep: 2,
-      totalSteps: 2,
-      status: 'pending',
-    },
-    {
-      id: 'task-102',
-      module: 'leave',
-      title: 'Medical Leave Application (4 Days)',
-      applicantName: 'Dr. Ramesh Sharma',
-      applicantRole: 'PGT Physics / HOD',
-      department: 'Academics',
-      requestDate: '2026-11-26',
-      priority: 'urgent',
-      summary: 'Viral pneumonia recovery; arrangement periods already assigned to Mrs. Ananya Sen.',
-      amountOrDays: '4 Days (Nov 27 - Nov 30)',
-      currentStep: 1,
-      totalSteps: 2,
-      status: 'pending',
-    },
-    {
-      id: 'task-103',
-      module: 'indent',
-      title: 'Robotics Lab Components Procurement',
-      applicantName: 'Er. Sandeep Mittal',
-      applicantRole: 'ATL In-Charge',
-      department: 'Atal Tinkering Lab',
-      requestDate: '2026-11-25',
-      priority: 'normal',
-      summary: 'Procurement of 10 Arduino Uno kits, sensors & servo motors for inter-school robotics fest.',
-      amountOrDays: '₹14,500',
-      currentStep: 1,
-      totalSteps: 2,
-      status: 'pending',
-    },
-    {
-      id: 'task-104',
-      module: 'transfer_certificate',
-      title: 'Transfer Certificate Clearance & Sign-off',
-      applicantName: 'Rohan Mehra (Adm #DPGA/2024/091)',
-      applicantRole: 'Student (Class 9B)',
-      department: 'Student Registry',
-      requestDate: '2026-11-25',
-      priority: 'normal',
-      summary: 'Parent transfer to Bengaluru (Defence Officer); all 5 department no-dues clearances verified.',
-      amountOrDays: 'UDISE+ PEN: 2049182',
-      currentStep: 2,
-      totalSteps: 2,
-      status: 'pending',
-    },
-  ]);
+  const [tasks, setTasks] = useState<ApprovalTask[]>(() => {
+    if (initialTasks && initialTasks.length > 0) {
+      return initialTasks.filter((t) => t.status === 'pending');
+    }
+    return [
+      {
+        id: 'task-101',
+        module: 'fee_concession',
+        title: 'Merit-Cum-Means 50% Concession',
+        applicantName: 'Devansh Verma (Class 10A)',
+        applicantRole: 'Parent: Smt. Sunita Verma',
+        department: 'Fee Accounts',
+        requestDate: '2026-11-26',
+        priority: 'high',
+        summary: 'State-level Science Olympiad 1st Rank; single parent annual income < ₹2.5L certificate verified.',
+        amountOrDays: '₹9,750 / Term',
+        currentStep: 2,
+        totalSteps: 2,
+        status: 'pending',
+      },
+      {
+        id: 'task-102',
+        module: 'leave',
+        title: 'Medical Leave Application (4 Days)',
+        applicantName: 'Dr. Ramesh Sharma',
+        applicantRole: 'PGT Physics / HOD',
+        department: 'Academics',
+        requestDate: '2026-11-26',
+        priority: 'urgent',
+        summary: 'Viral pneumonia recovery; arrangement periods already assigned to Mrs. Ananya Sen.',
+        amountOrDays: '4 Days (Nov 27 - Nov 30)',
+        currentStep: 1,
+        totalSteps: 2,
+        status: 'pending',
+      },
+      {
+        id: 'task-103',
+        module: 'indent',
+        title: 'Robotics Lab Components Procurement',
+        applicantName: 'Er. Sandeep Mittal',
+        applicantRole: 'ATL In-Charge',
+        department: 'Atal Tinkering Lab',
+        requestDate: '2026-11-25',
+        priority: 'normal',
+        summary: 'Procurement of 10 Arduino Uno kits, sensors & servo motors for inter-school robotics fest.',
+        amountOrDays: '₹14,500',
+        currentStep: 1,
+        totalSteps: 2,
+        status: 'pending',
+      },
+      {
+        id: 'task-104',
+        module: 'transfer_certificate',
+        title: 'Transfer Certificate Clearance & Sign-off',
+        applicantName: 'Rohan Mehra (Adm #DPGA/2024/091)',
+        applicantRole: 'Student (Class 9B)',
+        department: 'Student Registry',
+        requestDate: '2026-11-25',
+        priority: 'normal',
+        summary: 'Parent transfer to Bengaluru (Defence Officer); all 5 department no-dues clearances verified.',
+        amountOrDays: 'UDISE+ PEN: 2049182',
+        currentStep: 2,
+        totalSteps: 2,
+        status: 'pending',
+      },
+    ];
+  });
 
   // Decision History
-  const [history, setHistory] = useState<ApprovalTask[]>([
-    {
-      id: 'task-099',
-      module: 'leave',
-      title: 'Casual Leave (1 Day)',
-      applicantName: 'Kavita Joshi',
-      applicantRole: 'Primary Teacher (Grade 3)',
-      department: 'Academics',
-      requestDate: '2026-11-24',
-      priority: 'normal',
-      summary: 'Family emergency; substitute teacher assigned.',
-      amountOrDays: '1 Day',
-      currentStep: 1,
-      totalSteps: 1,
-      status: 'approved',
-      decisionRemarks: 'Approved as per casual leave eligibility.',
-      decidedAt: '2026-11-24 14:30',
-    },
-    {
-      id: 'task-098',
-      module: 'indent',
-      title: 'Sports Day Trophies & Medals Batch',
-      applicantName: 'Coach Balwant Singh',
-      applicantRole: 'Physical Education Director',
-      department: 'Sports & Athletics',
-      requestDate: '2026-11-23',
-      priority: 'high',
-      summary: 'Custom engraved medals for Annual Sports Meet 2026.',
-      amountOrDays: '₹32,000',
-      currentStep: 2,
-      totalSteps: 2,
-      status: 'approved',
-      decisionRemarks: 'Approved under Sports & Cultural Annual Cap.',
-      decidedAt: '2026-11-23 16:15',
-    },
-  ]);
+  const [history, setHistory] = useState<ApprovalTask[]>(() => {
+    if (initialTasks && initialTasks.length > 0) {
+      return initialTasks.filter((t) => t.status !== 'pending');
+    }
+    return [
+      {
+        id: 'task-099',
+        module: 'leave',
+        title: 'Casual Leave (1 Day)',
+        applicantName: 'Kavita Joshi',
+        applicantRole: 'Primary Teacher (Grade 3)',
+        department: 'Academics',
+        requestDate: '2026-11-24',
+        priority: 'normal',
+        summary: 'Family emergency; substitute teacher assigned.',
+        amountOrDays: '1 Day',
+        currentStep: 1,
+        totalSteps: 1,
+        status: 'approved',
+        decisionRemarks: 'Approved as per casual leave eligibility.',
+        decidedAt: '2026-11-24 14:30',
+      },
+      {
+        id: 'task-098',
+        module: 'indent',
+        title: 'Sports Day Trophies & Medals Batch',
+        applicantName: 'Coach Balwant Singh',
+        applicantRole: 'Physical Education Director',
+        department: 'Sports & Athletics',
+        requestDate: '2026-11-23',
+        priority: 'high',
+        summary: 'Custom engraved medals for Annual Sports Meet 2026.',
+        amountOrDays: '₹32,000',
+        currentStep: 2,
+        totalSteps: 2,
+        status: 'approved',
+        decisionRemarks: 'Approved under Sports & Cultural Annual Cap.',
+        decidedAt: '2026-11-23 16:15',
+      },
+    ];
+  });
 
   // Multi-tier Workflow Rules
   const [rules] = useState<ApprovalRule[]>([
@@ -213,22 +229,31 @@ export function UnifiedApprovalsHub({ initialTab = 'inbox' }: UnifiedApprovalsHu
       return;
     }
 
-    const updatedTask: ApprovalTask = {
-      ...selectedTask,
-      status: actionType === 'approve' ? 'approved' : 'rejected',
-      decisionRemarks: remarks.trim() || 'Approved by Executive Desk',
-      decidedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
-    };
+    const targetTask = selectedTask;
+    const decision = actionType;
+    const note = remarks.trim();
 
-    setTasks((prev) => prev.filter((t) => t.id !== selectedTask.id));
-    setHistory((prev) => [updatedTask, ...prev]);
+    startTransition(async () => {
+      const res = await decideApprovalTaskAction({
+        taskId: targetTask.id,
+        action: decision,
+        remarks: note,
+      });
 
-    toast.success(
-      `${actionType === 'approve' ? 'Approved' : 'Rejected'}: ${selectedTask.title} (${selectedTask.applicantName})`
-    );
-    setSelectedTask(null);
-    setActionType(null);
-    setRemarks('');
+      if (!res.success || !res.tasks) {
+        toast.error(res.error || 'Unable to save executive decision.');
+        return;
+      }
+
+      setTasks(res.tasks.filter((t) => t.status === 'pending'));
+      setHistory(res.tasks.filter((t) => t.status !== 'pending'));
+      toast.success(
+        `${decision === 'approve' ? 'Approved' : 'Rejected'}: ${targetTask.title} (${targetTask.applicantName})`
+      );
+      setSelectedTask(null);
+      setActionType(null);
+      setRemarks('');
+    });
   };
 
   const tabs: SubTabItem[] = [

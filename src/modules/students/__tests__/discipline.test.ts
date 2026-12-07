@@ -5,6 +5,8 @@ import {
   filterBehaviorRecords,
   INITIAL_BEHAVIOR_RECORDS,
 } from '../discipline';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('Student Pastoral Care & House Cup Merit Engine', () => {
   it('calculates real-time House Cup standings across positive and negative points', () => {
@@ -53,5 +55,24 @@ describe('Student Pastoral Care & House Cup Merit Engine', () => {
     const searchResult = filterBehaviorRecords(INITIAL_BEHAVIOR_RECORDS, 'ALL', 'ALL', 'Olympiad');
     expect(searchResult.length).toBe(1);
     expect(searchResult[0].studentName).toBe('Aarav Mehta');
+  });
+
+  it('persists behavior merit records and executive approval tasks in repository', async () => {
+    const records = await repository.addBehaviorRecord(MOCK_TENANT.id, {
+      ...INITIAL_BEHAVIOR_RECORDS[0],
+      id: 'beh-qa-101',
+      studentName: 'Ananya Deshmukh',
+      house: 'ASHOKA',
+      points: 25,
+    });
+    expect(records.some((r) => r.id === 'beh-qa-101')).toBe(true);
+
+    const approval = await repository.decideApprovalTask(
+      MOCK_TENANT.id,
+      'task-101',
+      'approve',
+      'Sanctioned by Principal'
+    );
+    expect(approval.task?.status).toBe('approved');
   });
 });

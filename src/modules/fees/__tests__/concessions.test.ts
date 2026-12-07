@@ -6,6 +6,8 @@ import {
   rejectConcessionApplication,
   INITIAL_CONCESSION_APPLICATIONS,
 } from '../concessions';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('CBSE Institutional Fee Concession & Merit Scholarship Engine', () => {
   it('calculates statutory fee concessions, quarterly savings, and annual savings accurately', () => {
@@ -71,5 +73,26 @@ describe('CBSE Institutional Fee Concession & Merit Scholarship Engine', () => {
     const rejected = updatedList.find((a) => a.id === 'CNC-005');
     expect(rejected?.status).toBe('REJECTED');
     expect(rejected?.rejectionReason).toContain('Elder sibling already graduated');
+  });
+
+  it('persists new fee concessions and sanction/rejection decisions in repository', async () => {
+    const applied = await repository.applyFeeConcession(MOCK_TENANT.id, {
+      admissionNumber: 'DPGA/2025/2044',
+      studentName: 'Meera Deshmukh',
+      gradeClass: 'Class 8B',
+      concessionType: 'SINGLE_GIRL_CHILD',
+      originalQuarterlyTuition: 20000,
+      supportingDocDescription: 'Magistrate affidavit verified',
+    });
+    expect(applied.application.status).toBe('PENDING_SANCTION');
+
+    const sanctionedList = await repository.sanctionFeeConcession(
+      MOCK_TENANT.id,
+      applied.application.id,
+      'Dr. Anita Roy (Principal)'
+    );
+    expect(
+      sanctionedList.find((a) => a.id === applied.application.id)?.status
+    ).toBe('APPROVED_ACTIVE');
   });
 });

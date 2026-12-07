@@ -1,15 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import {
   FeeConcessionApplication,
   ConcessionType,
   INITIAL_CONCESSION_APPLICATIONS,
-  createConcessionApplication,
-  sanctionConcessionApplication,
-  rejectConcessionApplication,
 } from '@/modules/fees/concessions';
+import {
+  applyFeeConcessionAction,
+  sanctionFeeConcessionAction,
+  rejectFeeConcessionAction,
+} from '@/modules/fees/concession-actions';
 import {
   Percent,
   Clock,
@@ -26,6 +28,7 @@ import {
 
 interface FeeConcessionsManagerProps {
   viewMode?: 'admin' | 'parent';
+  initialApplications?: FeeConcessionApplication[];
 }
 
 const TYPE_CONFIG: Record<
@@ -64,10 +67,16 @@ const TYPE_CONFIG: Record<
   },
 };
 
-export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsManagerProps) {
+export function FeeConcessionsManager({
+  viewMode = 'admin',
+  initialApplications,
+}: FeeConcessionsManagerProps) {
   const [applications, setApplications] = useState<FeeConcessionApplication[]>(
-    INITIAL_CONCESSION_APPLICATIONS
+    initialApplications && initialApplications.length > 0
+      ? initialApplications
+      : INITIAL_CONCESSION_APPLICATIONS
   );
+  const [, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<'active' | 'pending' | 'policy'>('active');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('ALL');
@@ -108,9 +117,15 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
 
   // Action: Sanction
   const handleSanction = (id: string) => {
-    const updated = sanctionConcessionApplication(applications, id, 'Dr. Anita Roy (Principal)');
-    setApplications(updated);
-    toast.success('Fee concession sanctioned successfully and reconciled in Bursar ledger.');
+    startTransition(async () => {
+      const res = await sanctionFeeConcessionAction(id);
+      if (!res.success || !res.applications) {
+        toast.error(res.error || 'Unable to sanction concession.');
+        return;
+      }
+      setApplications(res.applications);
+      toast.success('Fee concession sanctioned successfully and reconciled in Bursar ledger.');
+    });
   };
 
   // Action: Reject via inline modal (replaces native browser prompt)
@@ -122,18 +137,28 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
       toast.error('Please enter a valid official rejection reason.');
       return;
     }
-    const updated = rejectConcessionApplication(applications, rejectTarget.id, trimmed);
-    setApplications(updated);
-    toast.success(`Concession ${rejectTarget.id} rejected with auditor remarks.`);
-    setRejectTarget(null);
-    setRejectReason('');
+    const targetId = rejectTarget.id;
+    startTransition(async () => {
+      const res = await rejectFeeConcessionAction({
+        concessionId: targetId,
+        reason: trimmed,
+      });
+      if (!res.success || !res.applications) {
+        toast.error(res.error || 'Unable to reject concession.');
+        return;
+      }
+      setApplications(res.applications);
+      toast.success(`Concession ${targetId} rejected with auditor remarks.`);
+      setRejectTarget(null);
+      setRejectReason('');
+    });
   };
 
   // Action: New application submit
   const handleApplySubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const newApp = createConcessionApplication({
+    startTransition(async () => {
+      const res = await applyFeeConcessionAction({
         admissionNumber: admNo,
         studentName,
         gradeClass,
@@ -144,14 +169,17 @@ export function FeeConcessionsManager({ viewMode = 'admin' }: FeeConcessionsMana
         autoApprove: viewMode === 'admin',
         sanctionedBy: viewMode === 'admin' ? 'Dr. Anita Roy (Principal)' : undefined,
       });
-
-      setApplications([newApp, ...applications]);
+      if (!res.success || !res.application || !res.applications) {
+        toast.error(res.error || 'Error processing concession');
+        return;
+      }
+      setApplications(res.applications);
       setIsApplyModalOpen(false);
-      setSelectedAppForSlip(newApp);
-      toast.success(`Concession application submitted for ${newApp.studentName} (${newApp.discountPercentage}% discount).`);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Error processing concession');
-    }
+      setSelectedAppForSlip(res.application);
+      toast.success(
+        `Concession application submitted for ${res.application.studentName} (${res.application.discountPercentage}% discount).`
+      );
+    });
   };
 
   return (

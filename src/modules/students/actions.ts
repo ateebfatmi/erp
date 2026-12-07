@@ -5,6 +5,7 @@ import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { assertAuthorized } from '@/lib/permissions/evaluator';
 import { revalidatePath } from 'next/cache';
 import { issueTransferCertificate, TransferCertificateRecord } from './transfer-certificate';
+import type { BehaviorRecord } from './discipline';
 
 export async function createStudentAction(formData: FormData) {
   const auth = await getVerifiedAuthContext();
@@ -92,6 +93,33 @@ export async function revokeTransferCertificateAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to revoke Transfer Certificate.',
+    };
+  }
+}
+
+export async function addBehaviorRecordAction(
+  record: Omit<BehaviorRecord, 'id' | 'studentId' | 'date'>
+): Promise<{ success: boolean; records?: BehaviorRecord[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:edit');
+    if (!record.studentName.trim() || !record.description.trim()) {
+      return { success: false, error: 'Student name and observation details are required.' };
+    }
+    const created: BehaviorRecord = {
+      ...record,
+      id: `beh-${Date.now()}`,
+      studentId: `std-${Date.now()}`,
+      date: new Date().toISOString().split('T')[0],
+    };
+    const records = await repository.addBehaviorRecord(auth.tenantId, created);
+    revalidatePath('/portal/admin/students/discipline');
+    revalidatePath('/portal/admin/students');
+    return { success: true, records };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to save behavior record.',
     };
   }
 }
