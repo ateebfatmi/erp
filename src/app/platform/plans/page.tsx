@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { CreditCard, Check } from 'lucide-react';
@@ -74,9 +75,11 @@ export default function PlatformPlansPage() {
                   </li>
                 ))}
               </ul>
-              <Button size="sm" variant={plan.popular ? 'default' : 'outline'} className="w-full text-xs">
-                Configure Entitlements
-              </Button>
+              <Link href={`/platform/tenants?plan=${plan.slug}`} className="block">
+                <Button size="sm" variant={plan.popular ? 'default' : 'outline'} className="w-full text-xs cursor-pointer">
+                  Configure Entitlements
+                </Button>
+              </Link>
             </CardContent>
           </Card>
         ))}

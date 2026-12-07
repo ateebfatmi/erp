@@ -89,10 +89,14 @@ const INITIAL_TENANTS: TenantAccount[] = [
   },
 ];
 
-export function TenantManager() {
+export function TenantManager({
+  initialPlan = 'ALL',
+}: {
+  initialPlan?: 'ALL' | SaaSPlanTier;
+} = {}) {
   const [tenants, setTenants] = useState<TenantAccount[]>(INITIAL_TENANTS);
   const [searchQuery, setSearchQuery] = useState('');
-  const [planFilter, setPlanFilter] = useState<'ALL' | SaaSPlanTier>('ALL');
+  const [planFilter, setPlanFilter] = useState<'ALL' | SaaSPlanTier>(initialPlan);
   const [showProvisionModal, setShowProvisionModal] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -157,7 +161,7 @@ export function TenantManager() {
     };
 
     setTenants([newTenant, ...tenants]);
-    setFeedback(`School "${newName}" provisioned successfully at https://${newSubdomain}.vidyaos.in!`);
+    setFeedback(`School "${newName}" provisioned successfully at https://${newSubdomain}.vidyaos.app!`);
     setShowProvisionModal(false);
     setNewName('');
     setNewSubdomain('');
@@ -334,7 +338,7 @@ export function TenantManager() {
                           className="text-xs font-mono bg-white rounded-r-none"
                         />
                         <span className="bg-slate-100 border border-l-0 border-slate-200 text-slate-500 text-xs px-2.5 py-1.5 rounded-r-md font-mono">
-                          .vidyaos.in
+                          .vidyaos.app
                         </span>
                       </div>
                     </div>
@@ -419,12 +423,12 @@ export function TenantManager() {
                       <td className="py-3 px-3">
                         <span className="font-semibold text-slate-900 block">{t.name}</span>
                         <a
-                          href={`https://${t.subdomain}.vidyaos.in`}
+                          href={`https://${t.subdomain}.vidyaos.app`}
                           target="_blank"
                           rel="noreferrer"
                           className="text-[10px] font-mono text-indigo-600 hover:underline flex items-center gap-1 mt-0.5"
                         >
-                          https://{t.subdomain}.vidyaos.in
+                          https://{t.subdomain}.vidyaos.app
                           <ExternalLink className="h-2.5 w-2.5" />
                         </a>
                       </td>

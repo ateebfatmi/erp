@@ -44,8 +44,8 @@ export default function MarketingHomePage() {
           <Link href="/demo" className="hover:text-blue-600 transition-colors">
             Book Live Demo
           </Link>
-          <Link href="/docs/PRD.md" className="hover:text-blue-600 transition-colors">
-            Architecture Docs
+          <Link href="/platform" className="hover:text-blue-600 transition-colors">
+            Platform Console
           </Link>
         </div>
 
@@ -244,9 +244,9 @@ export default function MarketingHomePage() {
           <div>
             Built with Next.js 16, Supabase PostgreSQL & Clerk Authentication.
           </div>
-          <div className="flex items-center gap-4 text-slate-600 font-medium">
-            <Link href="/docs/PRIVACY.md" className="hover:underline">DPDP Privacy Policy</Link>
-            <Link href="/docs/SECURITY.md" className="hover:underline">Security Architecture</Link>
+          <div className="flex flex-wrap items-center justify-center gap-4 text-slate-600 font-medium">
+            <Link href="/portal/admin/security" className="hover:underline">DPDP Privacy Policy</Link>
+            <Link href="/platform/audit" className="hover:underline">Security Architecture</Link>
             <Link href="/demo" className="hover:underline">Contact Sales</Link>
           </div>
         </div>

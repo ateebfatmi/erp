@@ -154,7 +154,7 @@ export default async function ReportsPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {STANDARD_REPORTS.map((rep, idx) => (
           <Card key={idx} className="p-4 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Badge variant="outline" className="text-[11px] font-semibold text-blue-700 bg-blue-50">
                 {rep.domain}
               </Badge>
@@ -170,7 +170,7 @@ export default async function ReportsPage() {
             <div className="font-bold text-sm text-slate-900">{rep.title}</div>
             <p className="text-xs text-slate-500 leading-relaxed">{rep.description}</p>
 
-            <div className="pt-2 flex items-center gap-2">
+            <div className="pt-2 flex flex-wrap items-center gap-2">
               <a href={`/api/reports/export?report=${rep.id}&format=xlsx`} download>
                 <Button size="sm" variant="outline" className="text-xs gap-1.5 text-blue-600 cursor-pointer">
                   <FileSpreadsheet className="h-3.5 w-3.5" /> Download Excel
