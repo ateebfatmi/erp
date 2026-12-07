@@ -18,14 +18,14 @@ import {
 import Link from 'next/link';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { repository } from '@/lib/database/repository';
+import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 
 export default async function TeacherDashboardPage() {
   const auth = await getVerifiedAuthContext();
-  const [employees, enrollments] = await Promise.all([
-    repository.getEmployees(auth.tenantId),
+  const [faculty, enrollments] = await Promise.all([
+    resolveActiveFaculty(auth.tenantId),
     repository.getEnrollments(auth.tenantId),
   ]);
-  const faculty = employees.find((e) => e.id === 'emp-002') || employees[0];
   const class10ACount = enrollments.filter(
     (e) => e.class_name === 'Class 10' && e.section_name === 'A'
   ).length;

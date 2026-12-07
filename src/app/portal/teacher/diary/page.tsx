@@ -2,13 +2,12 @@ import React from 'react';
 import { BookOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
-import { repository } from '@/lib/database/repository';
+import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { TeacherDiaryManager } from '@/components/modules/academics/teacher-diary-manager';
 
 export default async function TeacherDiaryPage() {
   const auth = await getVerifiedAuthContext();
-  const employees = await repository.getEmployees(auth.tenantId);
-  const faculty = employees.find((e) => e.id === 'emp-002') || employees[0];
+  const faculty = await resolveActiveFaculty(auth.tenantId);
   const facultyBadge = faculty
     ? `${faculty.full_name} (${faculty.designation_name})`
     : 'Mrs. Sunita Deshmukh (PGT Mathematics)';

@@ -2,13 +2,12 @@ import React from 'react';
 import { CreditCard, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
-import { repository } from '@/lib/database/repository';
+import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { TeacherPayrollManager } from '@/components/modules/payroll/teacher-payroll-manager';
 
 export default async function TeacherPayrollPage() {
   const auth = await getVerifiedAuthContext();
-  const employees = await repository.getEmployees(auth.tenantId);
-  const emp = employees.find((e) => e.id === 'emp-002') || employees[0];
+  const emp = await resolveActiveFaculty(auth.tenantId);
 
   return (
     <div className="space-y-6">

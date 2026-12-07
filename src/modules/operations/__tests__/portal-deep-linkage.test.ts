@@ -6,6 +6,8 @@ import {
   withChildId,
 } from '@/lib/portal/parent-context';
 import { resolvePortalRoleFromPath } from '@/lib/portal/role';
+import { resolveEnrollmentByIdentifier } from '@/lib/portal/enrollment-lookup';
+import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 
 // 1. Certificate Issuance & Request Logic
 interface CertificateRequestPayload {
@@ -172,6 +174,19 @@ describe('Student & Parent Deep Linkage and Demo Suite', () => {
       expect(resolvePortalRoleFromPath('/portal/student/store', 'school_admin')).toBe('student');
       expect(resolvePortalRoleFromPath('/platform/tenants', 'school_admin')).toBe('platform_super_admin');
       expect(resolvePortalRoleFromPath('/portal/admin/fees', 'school_admin')).toBe('school_admin');
+    });
+
+    it('resolves enrollment by encoded admission number and active teacher faculty profile', async () => {
+      const { match } = await resolveEnrollmentByIdentifier(
+        MOCK_TENANT.id,
+        encodeURIComponent('DPGA/2021/1055')
+      );
+      expect(match?.id).toBe('enr-diya');
+      expect(match?.student?.full_name).toBe('Diya Kapoor');
+
+      const faculty = await resolveActiveFaculty(MOCK_TENANT.id);
+      expect(faculty?.id).toBe('emp-002');
+      expect(faculty?.full_name).toBe('Mrs. Sunita Deshmukh');
     });
   });
 });
