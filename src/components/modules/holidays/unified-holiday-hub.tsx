@@ -431,7 +431,7 @@ export function UnifiedHolidayHub({ initialTab = 'calendar' }: UnifiedHolidayHub
       {activeTab === 'attendance-sync' && (
         <div className="space-y-4">
           <Card className="border-slate-200 shadow-xs">
-            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between">
+            <CardHeader className="border-b border-slate-200 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <RefreshCw className="h-4 w-4 text-emerald-600" />
@@ -474,8 +474,8 @@ export function UnifiedHolidayHub({ initialTab = 'calendar' }: UnifiedHolidayHub
       {/* Add Holiday Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200 animate-in fade-in zoom-in-95">
-            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between">
+          <Card className="w-full max-w-md bg-white shadow-xl border-slate-200 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+            <CardHeader className="border-b border-slate-200 pb-3 flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-blue-600" />
                 Add School Holiday

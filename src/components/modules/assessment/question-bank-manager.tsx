@@ -150,7 +150,9 @@ export function QuestionBankManager() {
     setNewQuestionText('');
     setNewAnswerScheme('');
     setActiveTab('bank');
-    setFeedback(`Added ${newType} (${newMarks} marks) from chapter "${newChapter}" to CBSE Question Bank.`);
+    const msg = `Added ${newType} (${newMarks} marks) from chapter "${newChapter}" to CBSE Question Bank.`;
+    setFeedback(msg);
+    toast.success(msg);
     setTimeout(() => setFeedback(null), 5000);
   };
 

@@ -22,10 +22,11 @@ export default async function ParentDashboardPage({
     auth.tenantId,
     resolved.childId
   );
+  const latestAttendanceDate = await repository.getLatestAttendanceDate(auth.tenantId);
   const [feeAllocations, examMarks, todayAttendance] = await Promise.all([
     child ? repository.getFeeAllocations(auth.tenantId, child.id) : Promise.resolve([]),
     child ? repository.getExamMarksByEnrollment(auth.tenantId, child.id) : Promise.resolve([]),
-    repository.getAttendanceByDate(auth.tenantId, '2026-11-24'),
+    repository.getAttendanceByDate(auth.tenantId, latestAttendanceDate),
   ]);
   const unpaidDues = feeAllocations.filter((a) => a.status === 'unpaid' || a.status === 'partially_paid');
   const totalDue = unpaidDues.reduce((acc, a) => acc + (a.due_amount - a.discount_amount - a.paid_amount), 0);
@@ -86,8 +87,8 @@ export default async function ParentDashboardPage({
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
               {wardAttRecord?.remarks
-                ? `${wardAttRecord.remarks} • Logged 24 Nov 2026`
-                : 'Marked at 08:05 AM • 96.2% Annual Attendance'}
+                ? `${wardAttRecord.remarks} • Logged ${latestAttendanceDate}`
+                : `Marked for ${latestAttendanceDate} • 96.2% Annual Attendance`}
             </p>
           </CardContent>
         </Card>

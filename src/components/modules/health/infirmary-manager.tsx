@@ -341,7 +341,7 @@ export function InfirmaryManager() {
       {/* TAB 1: OPD LOG */}
       {activeTab === 'OPD' && (
         <Card className="border-slate-200 shadow-xs">
-          <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-semibold text-slate-900">
                 Daily Clinic Register &amp; Triage Stream
@@ -428,7 +428,7 @@ export function InfirmaryManager() {
       {/* TAB 2: CBSE HEALTH CARDS */}
       {activeTab === 'HEALTH_CARDS' && (
         <Card className="border-slate-200 shadow-xs">
-          <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-semibold text-slate-900">
                 CBSE Mandatory Health &amp; Physical Activity Cards
@@ -563,7 +563,7 @@ export function InfirmaryManager() {
       {/* Modal / Form */}
       {showLogModal && (
         <Card className="border-rose-200 bg-rose-50/20 shadow-xs animate-in slide-in-from-top-2 duration-200">
-          <CardHeader className="p-4 border-b border-rose-100 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-rose-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-semibold text-rose-950 flex items-center gap-2">
                 <Stethoscope className="h-4 w-4 text-rose-600" />
