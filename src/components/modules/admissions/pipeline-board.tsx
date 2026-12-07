@@ -21,7 +21,16 @@ import {
   calculateAdmissionsMetrics,
   transitionLeadStatus,
 } from '@/modules/admissions/crm';
+import { createStudentAction } from '@/modules/students/actions';
 import { formatCurrency } from '@/lib/utils';
+
+function mapTargetClassToIds(targetClass: string): { classId: string; sectionId: string } {
+  const lower = targetClass.toLowerCase();
+  if (lower.includes('9')) return { classId: 'class-9', sectionId: 'sec-9-a' };
+  if (lower.includes('11')) return { classId: 'class-11', sectionId: 'sec-10-a' };
+  if (lower.includes('12')) return { classId: 'class-12', sectionId: 'sec-10-a' };
+  return { classId: 'class-10', sectionId: 'sec-10-a' };
+}
 
 const INITIAL_LEADS: AdmissionLead[] = [
   {
@@ -76,6 +85,7 @@ export function AdmissionsPipelineBoard() {
   const [leads, setLeads] = useState<AdmissionLead[]>(INITIAL_LEADS);
   const [stageFilter, setStageFilter] = useState<'all' | AdmissionLead['status']>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [enrollingId, setEnrollingId] = useState<string | null>(null);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
 
   // New inquiry form fields
@@ -102,24 +112,44 @@ export function AdmissionsPipelineBoard() {
     });
   }, [leads, stageFilter, searchQuery]);
 
-  const handleAdvanceStage = (leadId: string) => {
-    setLeads((prev) =>
-      prev.map((l) => {
-        if (l.id === leadId) {
-          let nextStatus: AdmissionLead['status'] = l.status;
-          if (l.status === 'applied') nextStatus = 'verified';
-          else if (l.status === 'verified') nextStatus = 'approved';
-          else if (l.status === 'approved') nextStatus = 'enrolled';
+  const handleAdvanceStage = async (leadId: string) => {
+    const target = leads.find((l) => l.id === leadId);
+    if (!target) return;
 
-          const valid = transitionLeadStatus(l.status, nextStatus);
-          if (valid.isValid) {
-            toast.success(`Applicant ${l.studentName} advanced to "${nextStatus.toUpperCase()}" stage.`);
-            return { ...l, status: nextStatus };
-          }
-        }
-        return l;
-      })
-    );
+    let nextStatus: AdmissionLead['status'] = target.status;
+    if (target.status === 'applied') nextStatus = 'verified';
+    else if (target.status === 'verified') nextStatus = 'approved';
+    else if (target.status === 'approved') nextStatus = 'enrolled';
+
+    const valid = transitionLeadStatus(target.status, nextStatus);
+    if (!valid.isValid) return;
+
+    if (nextStatus === 'enrolled') {
+      setEnrollingId(leadId);
+      try {
+        const { classId, sectionId } = mapTargetClassToIds(target.targetClass);
+        const fd = new FormData();
+        const leadSerial = 2000 + leads.length + 1;
+        fd.set('fullName', target.studentName);
+        fd.set('admissionNumber', `DPGA/2026/${leadSerial}`);
+        fd.set('dob', '2011-05-15');
+        fd.set('gender', 'male');
+        fd.set('classId', classId);
+        fd.set('sectionId', sectionId);
+        await createStudentAction(fd);
+        toast.success(`Applicant ${target.studentName} enrolled in SIS & fee ledger created.`);
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : 'Failed to enroll student in SIS');
+        setEnrollingId(null);
+        return;
+      } finally {
+        setEnrollingId(null);
+      }
+    } else {
+      toast.success(`Applicant ${target.studentName} advanced to "${nextStatus.toUpperCase()}" stage.`);
+    }
+
+    setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, status: nextStatus } : l)));
   };
 
   const handleAddLead = (e: React.FormEvent) => {
@@ -313,10 +343,13 @@ export function AdmissionsPipelineBoard() {
                         {lead.status !== 'enrolled' ? (
                           <Button
                             size="sm"
+                            disabled={enrollingId === lead.id}
                             onClick={() => handleAdvanceStage(lead.id)}
                             className="h-7 px-2.5 text-[11px] gap-1 bg-slate-900 hover:bg-blue-600 text-white cursor-pointer"
                           >
-                            {lead.status === 'applied'
+                            {enrollingId === lead.id
+                              ? 'Enrolling...'
+                              : lead.status === 'applied'
                               ? 'Verify Docs'
                               : lead.status === 'verified'
                               ? 'Approve Offer'
@@ -340,9 +373,9 @@ export function AdmissionsPipelineBoard() {
 
       {/* New Walk-In Applicant Modal */}
       {isNewModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <Card className="w-full max-w-md bg-white border-slate-200 shadow-2xl">
-            <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <Card className="w-full max-w-md bg-white border-slate-200 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-base font-bold text-slate-900">Register Admission Applicant</CardTitle>
               <button
                 type="button"

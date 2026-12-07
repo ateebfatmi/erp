@@ -8,7 +8,7 @@ import { TeacherDiaryManager } from '@/components/modules/academics/teacher-diar
 export default async function TeacherDiaryPage() {
   const auth = await getVerifiedAuthContext();
   const employees = await repository.getEmployees(auth.tenantId);
-  const faculty = employees[0];
+  const faculty = employees.find((e) => e.id === 'emp-002') || employees[0];
   const facultyBadge = faculty
     ? `${faculty.full_name} (${faculty.designation_name})`
     : 'Mrs. Sunita Deshmukh (PGT Mathematics)';

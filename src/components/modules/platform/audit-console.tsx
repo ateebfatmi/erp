@@ -237,7 +237,7 @@ export function AuditConsole({
       {/* Security Anomalies Panel */}
       {anomalies.length > 0 && (
         <Card className="border-amber-300 bg-amber-50/20 shadow-xs">
-          <CardHeader className="p-4 border-b border-amber-200 flex flex-row items-center justify-between">
+          <CardHeader className="p-4 border-b border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-semibold text-amber-950 flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-amber-600" />

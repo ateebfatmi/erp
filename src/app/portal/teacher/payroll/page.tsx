@@ -8,7 +8,7 @@ import { TeacherPayrollManager } from '@/components/modules/payroll/teacher-payr
 export default async function TeacherPayrollPage() {
   const auth = await getVerifiedAuthContext();
   const employees = await repository.getEmployees(auth.tenantId);
-  const emp = employees[0];
+  const emp = employees.find((e) => e.id === 'emp-002') || employees[0];
 
   return (
     <div className="space-y-6">
