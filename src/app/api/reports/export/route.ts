@@ -18,16 +18,26 @@ const VALID_REPORTS: readonly StandardReportId[] = [
   'student-roster',
 ];
 
+const REPORT_ALIASES: Record<string, StandardReportId> = {
+  attendance: 'attendance-summary',
+  fee_defaulters: 'fee-collection',
+  fees: 'fee-collection',
+  payroll: 'payroll-summary',
+  library: 'library-circulation',
+  students: 'student-roster',
+  admissions: 'student-roster',
+};
+
 export async function GET(request: NextRequest) {
   try {
     const auth = await getVerifiedAuthContext();
     const { searchParams } = new URL(request.url);
-    const rawReport = searchParams.get('report') || 'fee-collection';
+    const rawReport = searchParams.get('report') || searchParams.get('type') || 'fee-collection';
     const rawFormat = searchParams.get('format') || 'xlsx';
 
     const reportId: StandardReportId = VALID_REPORTS.includes(rawReport as StandardReportId)
       ? (rawReport as StandardReportId)
-      : 'fee-collection';
+      : REPORT_ALIASES[rawReport] || 'fee-collection';
     const format: ReportFormat = rawFormat === 'pdf' ? 'pdf' : 'xlsx';
 
     const tenant = (await repository.getTenantBySlug(auth.tenantId)) || MOCK_TENANT;
