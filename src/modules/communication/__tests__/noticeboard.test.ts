@@ -75,7 +75,7 @@ describe('School Noticeboard & Circulars Engine', () => {
   it('persists newly published circulars and deduplicated acknowledgements via repository', async () => {
     const published = await repository.publishNotice(MOCK_TENANT.id, {
       title: 'Winter Uniform Transition Circular',
-      category: 'GENERAL',
+      category: 'REGULATORY',
       targetAudience: 'ALL_SCHOOL',
       summary: 'Blazers and winter trousers mandatory from Dec 15.',
       content: 'All students from Grade 1 to Grade 12 must report in full winter uniform starting Dec 15.',

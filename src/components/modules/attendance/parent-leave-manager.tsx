@@ -133,7 +133,6 @@ export function ParentLeaveManager({
         startDate,
         endDate,
         isHalfDay,
-        totalDays: calculatedDays,
         reason,
       });
 
