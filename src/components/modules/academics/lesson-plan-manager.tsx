@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   BookOpen,
   Sparkles,
@@ -43,6 +43,7 @@ interface Props {
 
 export function LessonPlanManager({ role = 'teacher' }: Props) {
   const [plans, setPlans] = useState<LessonPlan[]>(INITIAL_LESSON_PLANS);
+  const lpSeqRef = useRef(101);
   const [selectedPlanId, setSelectedPlanId] = useState<string>(plans[0]?.id || '');
   const [activeTab, setActiveTab] = useState<'catalog' | 'create'>('catalog');
   const [filterSubject, setFilterSubject] = useState<string>('all');
@@ -188,12 +189,13 @@ export function LessonPlanManager({ role = 'teacher' }: Props) {
     e.preventDefault();
     if (!newChapter.trim()) return;
 
-    const newCode = `LP-2026-${newSubject.slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+    const codeSeq = lpSeqRef.current++;
+    const newCode = `LP-2026-${newSubject.slice(0, 3).toUpperCase()}-${codeSeq}`;
     const createdPlan: LessonPlan = {
       id: `lp-${Date.now()}`,
       code: newCode,
       teacherId: 'EMP-T01',
-      teacherName: role === 'admin' ? 'Dr. Rajesh Sharma' : 'Smt. Ananya Sen',
+      teacherName: role === 'admin' ? 'Dr. Rajeshwar Sharma' : 'Mrs. Sunita Deshmukh',
       subject: newSubject,
       grade: newGrade,
       section: newSection,

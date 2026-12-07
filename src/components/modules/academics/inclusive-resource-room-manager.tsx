@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   HeartHandshake,
   Sparkles,
@@ -40,6 +40,7 @@ interface InclusiveResourceRoomManagerProps {
 
 export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResourceRoomManagerProps) {
   const [specialists] = useState<AlliedSpecialist[]>(INITIAL_SPECIALISTS);
+  const eqSeqRef = useRef(101);
   const [equipment, setEquipment] = useState<SensoryEquipment[]>(INITIAL_EQUIPMENT);
   const [sessions, setSessions] = useState<TherapySessionLog[]>(INITIAL_THERAPY_SESSIONS);
 
@@ -143,11 +144,12 @@ export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResour
     e.preventDefault();
     if (!newEqName) return;
 
+    const serialSeq = eqSeqRef.current++;
     const newDevice: SensoryEquipment = {
       id: `EQ-${Date.now()}`,
       name: newEqName,
       category: newEqCategory,
-      serialNumber: `SN-${Math.floor(100 + Math.random() * 900)}`,
+      serialNumber: `SN-${serialSeq}`,
       storageLocation: newEqLocation,
       status: 'AVAILABLE',
       lastSanitizedAt: new Date().toISOString().split('T')[0],
@@ -660,7 +662,7 @@ export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResour
       {/* MODAL: Check Out Equipment */}
       {showCheckoutModal && selectedEquipmentForCheckout && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <Package className="h-4 w-4 text-teal-600" />
@@ -728,7 +730,7 @@ export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResour
       {/* MODAL: Log Therapy Session */}
       {showAddSessionModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <Activity className="h-4 w-4 text-teal-600" />
@@ -891,7 +893,7 @@ export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResour
       {/* MODAL: Register Assistive Device */}
       {showAddEquipmentModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <Package className="h-4 w-4 text-teal-600" />

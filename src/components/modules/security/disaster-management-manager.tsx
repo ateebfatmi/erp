@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   Flame,
   ShieldAlert,
@@ -49,6 +49,7 @@ export function DisasterManagementManager() {
   const [equipment, setEquipment] = useState<FireSafetyEquipment[]>(INITIAL_FIRE_EQUIPMENT);
   const [drills, setDrills] = useState<EvacuationMockDrill[]>(INITIAL_MOCK_DRILLS);
   const [sdmcMembers] = useState<SDMCMember[]>(INITIAL_SDMC_MEMBERS);
+  const fireEqSeqRef = useRef(101);
 
   const [activeTab, setActiveTab] = useState<'drills' | 'certificates' | 'equipment' | 'sdmc'>('drills');
   const [searchQuery, setSearchQuery] = useState('');
@@ -141,10 +142,11 @@ export function DisasterManagementManager() {
     e.preventDefault();
     if (!eqLocation) return;
 
+    const serialSeq = fireEqSeqRef.current++;
     const newEq: FireSafetyEquipment = {
       id: `EQ-FIRE-${Date.now()}`,
       type: eqType,
-      serialNumber: `FE-${Math.floor(100 + Math.random() * 900)}`,
+      serialNumber: `FE-${serialSeq}`,
       capacityOrRating: eqCapacity,
       locationFloor: eqLocation,
       lastInspectedDate: new Date().toISOString().split('T')[0],

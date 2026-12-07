@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Trophy,
   Award,
@@ -36,6 +36,7 @@ import {
 
 export function SahodayaManager() {
   const [events, setEvents] = useState<SahodayaEvent[]>(INITIAL_SAHODAYA_EVENTS);
+  const eventCodeSeqRef = useRef(101);
   const [activeTab, setActiveTab] = useState<'events' | 'leaderboard' | 'register'>('events');
   const [selectedEventId, setSelectedEventId] = useState<string>(events[0]?.id || '');
   const [showTravelOrder, setShowTravelOrder] = useState<boolean>(false);
@@ -131,9 +132,10 @@ export function SahodayaManager() {
     e.preventDefault();
     if (!newTitle || !newHostSchool || !newVenue) return;
 
+    const codeSeq = eventCodeSeqRef.current++;
     const newEvent: SahodayaEvent = {
       id: `sah-${Date.now().toString().slice(-4)}`,
-      code: `SAH-2026-${Math.floor(100 + Math.random() * 900)}`,
+      code: `SAH-2026-${codeSeq}`,
       title: newTitle,
       clusterName: newCluster,
       hostSchool: newHostSchool,
@@ -932,7 +934,7 @@ export function SahodayaManager() {
       {/* RECORD RESULT MODAL */}
       {showResultModal && selectedEvent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between pb-2 border-b">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Trophy className="h-4 w-4 text-amber-500" />
