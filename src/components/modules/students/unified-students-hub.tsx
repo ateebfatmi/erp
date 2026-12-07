@@ -83,12 +83,12 @@ export function UnifiedStudentsHub({
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
               <GraduationCap className="h-6 w-6 text-blue-600" />
-              Student Lifecycle, Inclusion & Pastoral Care Suite
+              Student Lifecycle, Inclusion &amp; Pastoral Care Suite
             </h1>
-            <Badge variant="default" className="text-[11px] font-semibold py-0.5">
+            <Badge variant="default" className="text-[11px] font-semibold py-0.5 shrink-0">
               NEP 2020 Aligned
             </Badge>
           </div>
@@ -98,7 +98,7 @@ export function UnifiedStudentsHub({
             multi-disciplinary resource room accommodations.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Badge variant="outline" className="text-xs bg-slate-50 border-slate-300 text-slate-700">
             <ShieldCheck className="h-3.5 w-3.5 mr-1 text-emerald-600" />
             UDISE+ PEN &amp; Digilocker Ready

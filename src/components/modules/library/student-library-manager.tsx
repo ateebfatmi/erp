@@ -337,7 +337,7 @@ export function StudentLibraryManager({
                       className="p-4 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition-all shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
                       <div className="space-y-1.5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <h4 className="font-bold text-sm text-slate-900">{loan.bookTitle}</h4>
                           {fineCalc.isOverdue ? (
                             <Badge className="bg-rose-100 text-rose-800 border-rose-200 flex items-center gap-1">
