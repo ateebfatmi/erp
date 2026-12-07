@@ -19,9 +19,13 @@ import {
 
 interface Props {
   role?: 'teacher' | 'admin';
+  teacherName?: string;
 }
 
-export function TeacherDiaryManager({ role = 'teacher' }: Props) {
+export function TeacherDiaryManager({
+  role = 'teacher',
+  teacherName = 'Mrs. Sunita Deshmukh',
+}: Props) {
   const [entries, setEntries] = useState<TeacherDiaryEntry[]>(INITIAL_DIARY_ENTRIES);
   const [selectedWeek, setSelectedWeek] = useState<number>(32);
   const [activeTab, setActiveTab] = useState<'logbook' | 'newEntry' | 'review'>('logbook');
@@ -51,8 +55,8 @@ export function TeacherDiaryManager({ role = 'teacher' }: Props) {
 
     const newEntry: TeacherDiaryEntry = {
       id: `dry-${Date.now()}`,
-      teacherId: 'tch-01',
-      teacherName: 'Mrs. Sunita Deshmukh',
+      teacherId: 'emp-002',
+      teacherName,
       weekNumber: selectedWeek,
       date: newDate,
       periodNo: newPeriod,
@@ -380,7 +384,7 @@ export function TeacherDiaryManager({ role = 'teacher' }: Props) {
               Academic Coordinator / Principal Digital Sign-Off
             </CardTitle>
             <CardDescription className="text-xs text-slate-500">
-              Review Week {selectedWeek} entries for Mrs. Sunita Deshmukh (PGT Math) and append official supervisor remarks.
+              Review Week {selectedWeek} entries for {teacherName} (PGT Math) and append official supervisor remarks.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-4 space-y-4">

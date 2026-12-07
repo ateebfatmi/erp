@@ -36,7 +36,10 @@ export default async function TeacherDiaryPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <TeacherDiaryManager role="teacher" />
+      <TeacherDiaryManager
+        role="teacher"
+        teacherName={faculty?.full_name || 'Mrs. Sunita Deshmukh'}
+      />
     </div>
   );
 }
