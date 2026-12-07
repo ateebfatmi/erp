@@ -1,9 +1,13 @@
 import React from 'react';
 import { LifeBuoy } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { GrievanceManager } from '@/components/modules/communication/grievance-manager';
 
-export default function AdminHelpdeskPage() {
+export default async function AdminHelpdeskPage() {
+  const auth = await getVerifiedAuthContext();
+  const tickets = await repository.getGrievanceTickets(auth.tenantId);
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -25,7 +29,7 @@ export default function AdminHelpdeskPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <GrievanceManager role="admin" />
+      <GrievanceManager role="admin" initialTickets={tickets} />
     </div>
   );
 }

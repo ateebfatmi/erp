@@ -5,11 +5,14 @@ import { LifeBuoy, ShieldAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { GrievanceManager } from './grievance-manager';
 import { PocsoSafetyManager } from '../security/pocso-safety-manager';
+import type { GrievanceTicket } from '@/modules/communication/grievance';
 
 export function ParentHelpdeskClient({
   studentName = 'Aarav Mehta',
+  initialTickets,
 }: {
   studentName?: string;
+  initialTickets?: GrievanceTicket[];
 }) {
   const [activeTab, setActiveTab] = useState<'grievance' | 'pocso-safety'>('grievance');
 
@@ -69,7 +72,7 @@ export function ParentHelpdeskClient({
       </div>
 
       {activeTab === 'grievance' ? (
-        <GrievanceManager role="parent" studentName={studentName} />
+        <GrievanceManager role="parent" studentName={studentName} initialTickets={initialTickets} />
       ) : (
         <PocsoSafetyManager role="parent" />
       )}

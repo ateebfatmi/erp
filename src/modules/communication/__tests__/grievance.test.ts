@@ -6,6 +6,8 @@ import {
   filterGrievanceTickets,
   INITIAL_GRIEVANCE_TICKETS,
 } from '../grievance';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('Statutory Parent Grievance Redressal & Helpdesk Engine', () => {
   it('calculates remaining SLA hours and detects breached response deadlines', () => {
@@ -49,5 +51,38 @@ describe('Statutory Parent Grievance Redressal & Helpdesk Engine', () => {
     const resolvedTickets = filterGrievanceTickets(INITIAL_GRIEVANCE_TICKETS, 'ALL', 'RESOLVED');
     expect(resolvedTickets.length).toBe(1);
     expect(resolvedTickets[0].status).toBe('RESOLVED');
+  });
+
+  it('persists new grievance tickets, replies, escalations, and resolutions across portals', async () => {
+    const created = await repository.createGrievanceTicket(MOCK_TENANT.id, {
+      ...INITIAL_GRIEVANCE_TICKETS[0],
+      id: 'grv-qa-99',
+      ticketNo: 'GRV-2026-099',
+      status: 'OPEN',
+    });
+
+    await repository.replyGrievanceTicket(MOCK_TENANT.id, created.id, {
+      id: 'msg-qa-1',
+      senderRole: 'SCHOOL_ADMIN',
+      senderName: 'Redressal Officer',
+      messageText: 'Investigating transport GPS delay.',
+      timestamp: '2026-12-08 09:00',
+    });
+
+    const escalated = await repository.escalateGrievanceTicket(
+      MOCK_TENANT.id,
+      created.id,
+      'Pending >24h'
+    );
+    expect(escalated?.status).toBe('ESCALATED_TO_PRINCIPAL');
+
+    const resolved = await repository.resolveGrievanceTicketRecord(
+      MOCK_TENANT.id,
+      created.id,
+      'Bus schedule adjusted by 10 minutes.',
+      'Principal Office'
+    );
+    expect(resolved?.status).toBe('RESOLVED');
+    expect(resolved?.messages.some((m) => m.senderRole === 'SCHOOL_ADMIN')).toBe(true);
   });
 });

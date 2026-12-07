@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState, useTransition } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,30 +23,40 @@ import {
   GrievanceStatus,
   INITIAL_GRIEVANCE_TICKETS,
   calculateSlaRemainingHours,
-  escalateTicketToPrincipal,
-  resolveGrievanceTicket,
   filterGrievanceTickets,
 } from '@/modules/communication/grievance';
+import {
+  createGrievanceTicketAction,
+  replyGrievanceTicketAction,
+  escalateGrievanceTicketAction,
+  resolveGrievanceTicketAction,
+} from '@/modules/communication/actions';
 
 interface Props {
   role?: 'parent' | 'admin';
   studentName?: string;
   guardianName?: string;
+  initialTickets?: GrievanceTicket[];
 }
 
 export function GrievanceManager({
   role = 'parent',
   studentName = 'Aarav Mehta',
   guardianName = 'Sanjay Mehta',
+  initialTickets,
 }: Props) {
-  const [tickets, setTickets] = useState<GrievanceTicket[]>(INITIAL_GRIEVANCE_TICKETS);
-  const [selectedTicketId, setSelectedTicketId] = useState<string>(tickets[0].id);
+  const [tickets, setTickets] = useState<GrievanceTicket[]>(
+    initialTickets && initialTickets.length > 0 ? initialTickets : INITIAL_GRIEVANCE_TICKETS
+  );
+  const [selectedTicketId, setSelectedTicketId] = useState<string>(
+    (initialTickets && initialTickets[0]?.id) || INITIAL_GRIEVANCE_TICKETS[0].id
+  );
   const [activeTab, setActiveTab] = useState<'tickets' | 'newTicket'>('tickets');
   const [statusFilter, setStatusFilter] = useState<'ALL' | GrievanceStatus>('ALL');
   const [ticketSearch, setTicketSearch] = useState('');
   const [replyText, setReplyText] = useState('');
   const [resolutionText, setResolutionText] = useState('');
-  const seqRef = useRef(100);
+  const [, startTransition] = useTransition();
 
   // New Ticket State
   const [newCategory, setNewCategory] = useState<GrievanceCategory>('TRANSPORT_ROUTE');
@@ -72,84 +82,85 @@ export function GrievanceManager({
     e.preventDefault();
     if (!newSubject || !newDescription) return;
 
-    const seq = seqRef.current++;
-    const ticketNo = `GRV-2026-${String(tickets.length + 90).padStart(3, '0')}`;
-    const deadlineDate = new Date();
-    deadlineDate.setHours(deadlineDate.getHours() + 48); // 48h SLA
+    startTransition(async () => {
+      const res = await createGrievanceTicketAction({
+        studentId: 'enr-aarav',
+        studentName,
+        parentName: guardianName,
+        category: newCategory,
+        priority: newPriority,
+        subject: newSubject,
+        description: newDescription,
+      });
+      if (!res.success || !res.ticket) {
+        toast.error(res.error || 'Unable to log grievance ticket.');
+        return;
+      }
 
-    const newTicket: GrievanceTicket = {
-      id: `grv-${seq}`,
-      ticketNo,
-      studentId: 'std-101',
-      studentName,
-      parentName: guardianName,
-      parentPhone: '+91 98112 00412',
-      category: newCategory,
-      priority: newPriority,
-      subject: newSubject,
-      description: newDescription,
-      createdAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
-      slaDeadline: deadlineDate.toISOString().replace('T', ' ').substring(0, 16),
-      status: 'OPEN',
-      assignedOfficer: 'Parent Redressal Cell Desk',
-      messages: [
-        {
-          id: `msg-${seq}`,
-          senderRole: 'PARENT',
-          senderName: guardianName,
-          messageText: newDescription,
-          timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
-        },
-      ],
-    };
-
-    setTickets([newTicket, ...tickets]);
-    setSelectedTicketId(newTicket.id);
-    setNewSubject('');
-    setNewDescription('');
-    setActiveTab('tickets');
-    toast.success(`Grievance ${ticketNo} logged. 48-hour statutory SLA activated.`);
+      const newTicket = res.ticket;
+      setTickets((prev) => [newTicket, ...prev]);
+      setSelectedTicketId(newTicket.id);
+      setNewSubject('');
+      setNewDescription('');
+      setActiveTab('tickets');
+      toast.success(`Grievance ${newTicket.ticketNo} logged and synced to Helpdesk.`);
+    });
   };
 
   const handleSendReply = (e: React.FormEvent) => {
     e.preventDefault();
     if (!replyText.trim() || !selectedTicket) return;
 
-    const now = new Date();
-    const timestamp = `${now.toISOString().split('T')[0]} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-    const seq = seqRef.current++;
-
-    const newMsg = {
-      id: `msg-${seq}`,
-      senderRole: (role === 'admin' ? 'SCHOOL_ADMIN' : 'PARENT') as 'SCHOOL_ADMIN' | 'PARENT',
-      senderName: role === 'admin' ? 'Redressal Officer' : `Parent (${guardianName})`,
-      messageText: replyText,
-      timestamp,
-    };
-
-    setTickets((prev) =>
-      prev.map((t) =>
-        t.id === selectedTicket.id ? { ...t, messages: [...t.messages, newMsg] } : t
-      )
-    );
-
-    setReplyText('');
-    toast.success('Reply posted to ticket audit thread.');
+    const targetTicketId = selectedTicket.id;
+    const text = replyText;
+    startTransition(async () => {
+      const res = await replyGrievanceTicketAction({
+        ticketId: targetTicketId,
+        role,
+        senderName: role === 'admin' ? 'Redressal Officer' : `Parent (${guardianName})`,
+        messageText: text,
+      });
+      if (!res.success || !res.ticket) {
+        toast.error(res.error || 'Unable to post reply.');
+        return;
+      }
+      setTickets((prev) => prev.map((t) => (t.id === targetTicketId ? res.ticket! : t)));
+      setReplyText('');
+      toast.success('Reply posted to ticket audit thread.');
+    });
   };
 
   const handleEscalate = () => {
     if (!selectedTicket) return;
-    const escalated = escalateTicketToPrincipal(selectedTicket, 'Parent requested direct Principal review.');
-    setTickets((prev) => prev.map((t) => (t.id === escalated.id ? escalated : t)));
-    toast.success(`Ticket ${selectedTicket.ticketNo} escalated to Principal's docket.`);
+    const targetTicketId = selectedTicket.id;
+    startTransition(async () => {
+      const res = await escalateGrievanceTicketAction(targetTicketId);
+      if (!res.success || !res.ticket) {
+        toast.error(res.error || 'Unable to escalate ticket.');
+        return;
+      }
+      setTickets((prev) => prev.map((t) => (t.id === targetTicketId ? res.ticket! : t)));
+      toast.success(`Ticket ${res.ticket.ticketNo} escalated to Principal's docket.`);
+    });
   };
 
   const handleResolve = () => {
     if (!selectedTicket || !resolutionText) return;
-    const resolved = resolveGrievanceTicket(selectedTicket, resolutionText, 'Head of Redressal Cell');
-    setTickets((prev) => prev.map((t) => (t.id === resolved.id ? resolved : t)));
-    setResolutionText('');
-    toast.success(`Ticket ${selectedTicket.ticketNo} marked RESOLVED with audit closure.`);
+    const targetTicketId = selectedTicket.id;
+    const notes = resolutionText;
+    startTransition(async () => {
+      const res = await resolveGrievanceTicketAction({
+        ticketId: targetTicketId,
+        resolutionNotes: notes,
+      });
+      if (!res.success || !res.ticket) {
+        toast.error(res.error || 'Unable to resolve ticket.');
+        return;
+      }
+      setTickets((prev) => prev.map((t) => (t.id === targetTicketId ? res.ticket! : t)));
+      setResolutionText('');
+      toast.success(`Ticket ${res.ticket.ticketNo} marked RESOLVED with audit closure.`);
+    });
   };
 
   const handleExportCsv = () => {

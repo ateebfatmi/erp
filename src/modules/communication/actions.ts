@@ -5,6 +5,11 @@ import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { assertAuthorized } from '@/lib/permissions/evaluator';
 import { repository } from '@/lib/database/repository';
 import type { NoticeCategory, SchoolNotice, TargetAudience } from './noticeboard';
+import type {
+  GrievanceCategory,
+  GrievancePriority,
+  GrievanceTicket,
+} from './grievance';
 
 export async function publishNoticeAction(payload: {
   title: string;
@@ -70,6 +75,152 @@ export async function acknowledgeNoticeAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to record acknowledgement.',
+    };
+  }
+}
+
+export async function createGrievanceTicketAction(payload: {
+  studentId: string;
+  studentName: string;
+  parentName: string;
+  category: GrievanceCategory;
+  priority: GrievancePriority;
+  subject: string;
+  description: string;
+}): Promise<{ success: boolean; ticket?: GrievanceTicket; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    if (!payload.subject.trim() || !payload.description.trim()) {
+      return { success: false, error: 'Subject and detailed description are required.' };
+    }
+
+    const existing = await repository.getGrievanceTickets(auth.tenantId);
+    const ticketNo = `GRV-2026-${String(existing.length + 90).padStart(3, '0')}`;
+    const now = new Date();
+    const deadlineDate = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+    const stamp = now.toISOString().replace('T', ' ').substring(0, 16);
+
+    const created: GrievanceTicket = {
+      id: `grv-${Date.now()}`,
+      ticketNo,
+      studentId: payload.studentId,
+      studentName: payload.studentName,
+      parentName: payload.parentName,
+      parentPhone: '+91 98112 00412',
+      category: payload.category,
+      priority: payload.priority,
+      subject: payload.subject.trim(),
+      description: payload.description.trim(),
+      createdAt: stamp,
+      slaDeadline: deadlineDate.toISOString().replace('T', ' ').substring(0, 16),
+      status: 'OPEN',
+      assignedOfficer: 'Parent Redressal Cell Desk',
+      messages: [
+        {
+          id: `msg-${Date.now()}`,
+          senderRole: 'PARENT',
+          senderName: payload.parentName,
+          messageText: payload.description.trim(),
+          timestamp: stamp,
+        },
+      ],
+    };
+
+    const ticket = await repository.createGrievanceTicket(auth.tenantId, created);
+    revalidatePath('/portal/admin/helpdesk');
+    revalidatePath('/portal/parent/helpdesk');
+    return { success: true, ticket };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to log grievance ticket.',
+    };
+  }
+}
+
+export async function replyGrievanceTicketAction(payload: {
+  ticketId: string;
+  role: 'parent' | 'admin';
+  senderName: string;
+  messageText: string;
+}): Promise<{ success: boolean; ticket?: GrievanceTicket; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    if (!payload.messageText.trim()) {
+      return { success: false, error: 'Reply message cannot be empty.' };
+    }
+
+    const ticket = await repository.replyGrievanceTicket(auth.tenantId, payload.ticketId, {
+      id: `msg-${Date.now()}`,
+      senderRole: payload.role === 'admin' ? 'SCHOOL_ADMIN' : 'PARENT',
+      senderName: payload.senderName,
+      messageText: payload.messageText.trim(),
+      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+    });
+    if (!ticket) {
+      return { success: false, error: 'Grievance ticket not found.' };
+    }
+
+    revalidatePath('/portal/admin/helpdesk');
+    revalidatePath('/portal/parent/helpdesk');
+    return { success: true, ticket };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to send reply.',
+    };
+  }
+}
+
+export async function escalateGrievanceTicketAction(
+  ticketId: string
+): Promise<{ success: boolean; ticket?: GrievanceTicket; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    const ticket = await repository.escalateGrievanceTicket(
+      auth.tenantId,
+      ticketId,
+      'Parent requested direct Principal review.'
+    );
+    if (!ticket) {
+      return { success: false, error: 'Grievance ticket not found.' };
+    }
+    revalidatePath('/portal/admin/helpdesk');
+    revalidatePath('/portal/parent/helpdesk');
+    return { success: true, ticket };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to escalate ticket.',
+    };
+  }
+}
+
+export async function resolveGrievanceTicketAction(payload: {
+  ticketId: string;
+  resolutionNotes: string;
+}): Promise<{ success: boolean; ticket?: GrievanceTicket; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    if (!payload.resolutionNotes.trim()) {
+      return { success: false, error: 'Resolution notes are required.' };
+    }
+    const ticket = await repository.resolveGrievanceTicketRecord(
+      auth.tenantId,
+      payload.ticketId,
+      payload.resolutionNotes.trim(),
+      'Head of Redressal Cell'
+    );
+    if (!ticket) {
+      return { success: false, error: 'Grievance ticket not found.' };
+    }
+    revalidatePath('/portal/admin/helpdesk');
+    revalidatePath('/portal/parent/helpdesk');
+    return { success: true, ticket };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to resolve ticket.',
     };
   }
 }

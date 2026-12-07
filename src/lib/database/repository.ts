@@ -45,6 +45,13 @@ import {
   SchoolNotice,
   recordNoticeAcknowledgement,
 } from '@/modules/communication/noticeboard';
+import {
+  GrievanceTicket,
+  GrievanceMessage,
+  INITIAL_GRIEVANCE_TICKETS,
+  escalateTicketToPrincipal,
+  resolveGrievanceTicket,
+} from '@/modules/communication/grievance';
 import { AdmissionLead, transitionLeadStatus } from '@/modules/admissions/crm';
 
 export interface PortalHomeworkRecord {
@@ -335,6 +342,8 @@ class ErpRepository {
       },
     },
   ];
+  private grievanceTickets: Array<{ tenantId: string; record: GrievanceTicket }> =
+    INITIAL_GRIEVANCE_TICKETS.map((record) => ({ tenantId: MOCK_TENANT.id, record }));
   private homeworkAssignments: PortalHomeworkRecord[] = [
     {
       id: 'hw-1',
@@ -1261,6 +1270,68 @@ class ErpRepository {
     });
 
     return { request: updatedReq, certificate };
+  }
+
+  // 9h. Grievance Helpdesk Tickets
+  async getGrievanceTickets(tenantId: string): Promise<GrievanceTicket[]> {
+    return this.grievanceTickets
+      .filter((entry) => entry.tenantId === tenantId)
+      .map((entry) => entry.record);
+  }
+
+  async createGrievanceTicket(tenantId: string, ticket: GrievanceTicket): Promise<GrievanceTicket> {
+    this.grievanceTickets.unshift({ tenantId, record: ticket });
+    return ticket;
+  }
+
+  async replyGrievanceTicket(
+    tenantId: string,
+    ticketId: string,
+    message: GrievanceMessage
+  ): Promise<GrievanceTicket | null> {
+    const idx = this.grievanceTickets.findIndex(
+      (entry) => entry.tenantId === tenantId && entry.record.id === ticketId
+    );
+    if (idx < 0) return null;
+    const updated: GrievanceTicket = {
+      ...this.grievanceTickets[idx].record,
+      messages: [...this.grievanceTickets[idx].record.messages, message],
+    };
+    this.grievanceTickets[idx] = { tenantId, record: updated };
+    return updated;
+  }
+
+  async escalateGrievanceTicket(
+    tenantId: string,
+    ticketId: string,
+    reason: string
+  ): Promise<GrievanceTicket | null> {
+    const idx = this.grievanceTickets.findIndex(
+      (entry) => entry.tenantId === tenantId && entry.record.id === ticketId
+    );
+    if (idx < 0) return null;
+    const escalated = escalateTicketToPrincipal(this.grievanceTickets[idx].record, reason);
+    this.grievanceTickets[idx] = { tenantId, record: escalated };
+    return escalated;
+  }
+
+  async resolveGrievanceTicketRecord(
+    tenantId: string,
+    ticketId: string,
+    resolutionNotes: string,
+    officerName: string
+  ): Promise<GrievanceTicket | null> {
+    const idx = this.grievanceTickets.findIndex(
+      (entry) => entry.tenantId === tenantId && entry.record.id === ticketId
+    );
+    if (idx < 0) return null;
+    const resolved = resolveGrievanceTicket(
+      this.grievanceTickets[idx].record,
+      resolutionNotes,
+      officerName
+    );
+    this.grievanceTickets[idx] = { tenantId, record: resolved };
+    return resolved;
   }
 
   // 10. Dashboard Analytics

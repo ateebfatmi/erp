@@ -1,5 +1,6 @@
 import React from 'react';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveParentChildContext } from '@/lib/portal/parent-context';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { ParentHelpdeskClient } from '@/components/modules/communication/parent-helpdesk-client';
@@ -11,10 +12,10 @@ export default async function ParentHelpdeskPage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
-    auth.tenantId,
-    resolved.childId
-  );
+  const [{ child, childrenOptions, childName, classLabel }, tickets] = await Promise.all([
+    resolveParentChildContext(auth.tenantId, resolved.childId),
+    repository.getGrievanceTickets(auth.tenantId),
+  ]);
 
   return (
     <div className="space-y-4">
@@ -27,7 +28,11 @@ export default async function ParentHelpdeskPage({
           selectedChildId={child?.id || ''}
         />
       </div>
-      <ParentHelpdeskClient key={child?.id || 'enr-aarav'} studentName={childName} />
+      <ParentHelpdeskClient
+        key={child?.id || 'enr-aarav'}
+        studentName={childName}
+        initialTickets={tickets}
+      />
     </div>
   );
 }
