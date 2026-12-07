@@ -34,7 +34,7 @@ interface Props {
 export function StockRequisitionManager({
   role = 'teacher',
   userDepartment = 'SCIENCE_LAB',
-  userName = 'Smt. Ananya Sen',
+  userName = 'Mrs. Sunita Deshmukh',
 }: Props) {
   const [requisitions, setRequisitions] = useState<IndentRequisition[]>(INITIAL_REQUISITIONS);
   const [catalog] = useState<StockCatalogItem[]>(INITIAL_STOCK_ITEMS);

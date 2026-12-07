@@ -38,7 +38,7 @@ const INITIAL_WARD_HOMEWORK: WardHomework[] = [
     subject: 'Mathematics Standard',
     subjectCode: '041',
     title: 'Quadratic Equations Exercise 4.3 — Speed & Distance Word Problems',
-    teacherName: 'Smt. Ananya Sen (PGT Math)',
+    teacherName: 'Mrs. Sunita Deshmukh (PGT Math)',
     assignedDate: '2026-11-25',
     dueDate: '2026-11-28',
     maxMarks: 25,

@@ -52,7 +52,7 @@ export function TeacherDiaryManager({ role = 'teacher' }: Props) {
     const newEntry: TeacherDiaryEntry = {
       id: `dry-${Date.now()}`,
       teacherId: 'tch-01',
-      teacherName: 'Smt. Ananya Sen',
+      teacherName: 'Mrs. Sunita Deshmukh',
       weekNumber: selectedWeek,
       date: newDate,
       periodNo: newPeriod,
@@ -108,7 +108,7 @@ export function TeacherDiaryManager({ role = 'teacher' }: Props) {
 
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={activeTab === 'logbook' ? 'default' : 'outline'}
             size="sm"
@@ -380,7 +380,7 @@ export function TeacherDiaryManager({ role = 'teacher' }: Props) {
               Academic Coordinator / Principal Digital Sign-Off
             </CardTitle>
             <CardDescription className="text-xs text-slate-500">
-              Review Week {selectedWeek} entries for Smt. Ananya Sen (PGT Math) and append official supervisor remarks.
+              Review Week {selectedWeek} entries for Mrs. Sunita Deshmukh (PGT Math) and append official supervisor remarks.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-4 space-y-4">

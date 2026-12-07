@@ -37,7 +37,7 @@ const INITIAL_ASSIGNMENTS: StudentAssignment[] = [
     subject: 'Mathematics Standard',
     code: '041',
     title: 'Chapter 4: Quadratic Equations — Exercise 4.3 Word Problems',
-    teacherName: 'Smt. Ananya Sen (PGT Math)',
+    teacherName: 'Mrs. Sunita Deshmukh (PGT Math)',
     dueDate: '2024-11-28',
     maxMarks: 25,
     instructions: 'Solve questions 1 through 8 from NCERT Textbook. Show complete algebraic steps for discriminant calculation (b² - 4ac).',
