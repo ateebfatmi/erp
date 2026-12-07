@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useTransition } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,7 @@ import {
   StudentHealthCard,
   InfirmaryVisitRecord,
 } from '@/modules/health/infirmary';
+import { submitMedicalExemptionAction } from '@/modules/health/actions';
 
 const INITIAL_HEALTH_CARD: StudentHealthCard = {
   studentId: 'stu-01',
@@ -92,6 +93,8 @@ interface Props {
   bloodGroup?: string;
   dob?: string;
   gender?: 'MALE' | 'FEMALE' | 'OTHER';
+  initialHealthCard?: StudentHealthCard;
+  initialVisits?: InfirmaryVisitRecord[];
 }
 
 export function StudentHealthManager({
@@ -103,38 +106,43 @@ export function StudentHealthManager({
   bloodGroup = 'B+',
   dob = '2010-04-14',
   gender = 'MALE',
+  initialHealthCard,
+  initialVisits,
 }: Props) {
   const healthCard = useMemo<StudentHealthCard>(
-    () => ({
-      ...INITIAL_HEALTH_CARD,
-      studentId,
-      studentName,
-      admissionNo,
-      gradeSection,
-      bloodGroup: (bloodGroup as BloodGroup) || INITIAL_HEALTH_CARD.bloodGroup,
-      dob,
-      gender,
-      heightCm: gender === 'FEMALE' ? 152 : 168,
-      weightKg: gender === 'FEMALE' ? 44 : 58,
-      bmi: gender === 'FEMALE' ? 19.0 : 20.5,
-      emergencyContact: {
-        name: `Mr. Rajesh ${studentName.split(' ').slice(1).join(' ') || 'Mehta'} (Father)`,
-        relationship: 'Father',
-        phone: '+91 98101 23456',
+    () =>
+      initialHealthCard || {
+        ...INITIAL_HEALTH_CARD,
+        studentId,
+        studentName,
+        admissionNo,
+        gradeSection,
+        bloodGroup: (bloodGroup as BloodGroup) || INITIAL_HEALTH_CARD.bloodGroup,
+        dob,
+        gender,
+        heightCm: gender === 'FEMALE' ? 152 : 168,
+        weightKg: gender === 'FEMALE' ? 44 : 58,
+        bmi: gender === 'FEMALE' ? 19.0 : 20.5,
+        emergencyContact: {
+          name: `Mr. Rajesh ${studentName.split(' ').slice(1).join(' ') || 'Mehta'} (Father)`,
+          relationship: 'Father',
+          phone: '+91 98101 23456',
+        },
       },
-    }),
-    [studentId, studentName, admissionNo, gradeSection, bloodGroup, dob, gender]
+    [initialHealthCard, studentId, studentName, admissionNo, gradeSection, bloodGroup, dob, gender]
   );
 
   const visits = useMemo<InfirmaryVisitRecord[]>(
     () =>
-      INITIAL_VISITS.map((v) => ({
-        ...v,
-        studentId,
-        studentName,
-        gradeSection,
-      })),
-    [studentId, studentName, gradeSection]
+      initialVisits && initialVisits.length > 0
+        ? initialVisits
+        : INITIAL_VISITS.map((v) => ({
+            ...v,
+            studentId,
+            studentName,
+            gradeSection,
+          })),
+    [initialVisits, studentId, studentName, gradeSection]
   );
 
   const [activeTab, setActiveTab] = useState<'card' | 'visits' | 'exemption'>('card');
@@ -143,15 +151,29 @@ export function StudentHealthManager({
   const [exemptionReason, setExemptionReason] = useState<string>('');
   const [exemptionDuration, setExemptionDuration] = useState<string>('3 days');
   const [exemptionType, setExemptionType] = useState<string>('PE_SPORTS');
+  const [, startTransition] = useTransition();
 
   const handleSubmitExemption = (e: React.FormEvent) => {
     e.preventDefault();
     if (!exemptionReason.trim()) return;
 
-    toast.success(
-      `${role === 'parent' ? 'Parent-authorized ' : ''}Medical Exemption Notice submitted to Physical Education Department for ${healthCard.studentName}.`
-    );
-    setExemptionReason('');
+    startTransition(async () => {
+      const res = await submitMedicalExemptionAction({
+        studentId: healthCard.studentId,
+        studentName: healthCard.studentName,
+        reason: exemptionReason,
+        duration: exemptionDuration,
+        type: exemptionType,
+      });
+      if (!res.success) {
+        toast.error(res.error || 'Unable to submit medical exemption notice.');
+        return;
+      }
+      toast.success(
+        `${role === 'parent' ? 'Parent-authorized ' : ''}Medical Exemption Notice submitted to Physical Education & Clinic for ${healthCard.studentName}.`
+      );
+      setExemptionReason('');
+    });
   };
 
   return (

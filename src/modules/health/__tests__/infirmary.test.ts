@@ -5,6 +5,8 @@ import {
   aggregateSchoolHealthIndicators,
   StudentHealthCard,
 } from '../infirmary';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('VidyaOS Student Health & School Infirmary Engine', () => {
   it('calculates BMI and assigns correct pediatric categories', () => {
@@ -100,5 +102,27 @@ describe('VidyaOS Student Health & School Infirmary Engine', () => {
     expect(stats.healthyWeightPercent).toBe(50);
     expect(stats.spectaclesPercent).toBe(50);
     expect(stats.withAllergiesCount).toBe(1);
+  });
+
+  it('persists infirmary OPD visits and student biometric updates across Clinic, Parent, and Student portals', async () => {
+    const logged = await repository.logInfirmaryVisit(MOCK_TENANT.id, {
+      studentId: 'enr-aarav',
+      complaint: 'Mild fever 101.2F during afternoon science lab',
+      temperatureF: 101.2,
+      pulseRateBpm: 94,
+      firstAidGiven: 'Paracetamol 500mg and cold compress',
+    });
+    expect(logged.visit?.parentNotified).toBe(true);
+
+    const parentRead = await repository.getHealthState(MOCK_TENANT.id, 'enr-aarav');
+    expect(parentRead.visits.some((v) => v.visitId === logged.visit?.visitId)).toBe(true);
+
+    await repository.updateStudentBiometrics(MOCK_TENANT.id, {
+      studentId: 'enr-aarav',
+      heightCm: 170,
+      weightKg: 60,
+    });
+    const updatedCard = await repository.getHealthState(MOCK_TENANT.id, 'enr-aarav');
+    expect(updatedCard.cards[0]?.bmi).toBe(20.8);
   });
 });

@@ -2,9 +2,13 @@ import React from 'react';
 import Link from 'next/link';
 import { HeartPulse, Sparkles, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { InfirmaryManager } from '@/components/modules/health/infirmary-manager';
 
-export default function AdminHealthPage() {
+export default async function AdminHealthPage() {
+  const auth = await getVerifiedAuthContext();
+  const healthState = await repository.getHealthState(auth.tenantId);
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
@@ -26,7 +30,10 @@ export default function AdminHealthPage() {
         </Link>
       </div>
 
-      <InfirmaryManager />
+      <InfirmaryManager
+        initialVisits={healthState.visits}
+        initialHealthCards={healthState.cards}
+      />
     </div>
   );
 }

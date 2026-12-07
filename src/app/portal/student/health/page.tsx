@@ -9,6 +9,8 @@ export default async function StudentHealthPage() {
   const auth = await getVerifiedAuthContext();
   const enrollments = await repository.getEnrollments(auth.tenantId);
   const enr = enrollments[0];
+  const enrollmentId = enr?.id || 'enr-aarav';
+  const healthState = await repository.getHealthState(auth.tenantId, enrollmentId);
 
   return (
     <div className="space-y-6">
@@ -34,13 +36,15 @@ export default async function StudentHealthPage() {
       {/* Main Interactive Suite */}
       <StudentHealthManager
         role="student"
-        studentId={enr?.id || 'enr-aarav'}
+        studentId={enrollmentId}
         studentName={enr?.student?.full_name || 'Aarav Mehta'}
         admissionNo={enr?.student?.admission_number || 'DPGA/2021/1042'}
         gradeSection={`${enr?.class_name || 'Class 10'}-${enr?.section_name || 'A'}`}
         bloodGroup={enr?.student?.blood_group || 'B+'}
         dob={enr?.student?.dob || '2010-04-14'}
         gender={enr?.student?.gender === 'female' ? 'FEMALE' : 'MALE'}
+        initialHealthCard={healthState.cards[0]}
+        initialVisits={healthState.visits}
       />
     </div>
   );

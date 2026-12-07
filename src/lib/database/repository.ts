@@ -82,6 +82,12 @@ import {
   type StoreOrder,
   type UniformSize,
 } from '@/modules/inventory/school-store';
+import {
+  calculateBmiAndCategory,
+  evaluateInfirmaryTriage,
+  type InfirmaryVisitRecord,
+  type StudentHealthCard,
+} from '@/modules/health/infirmary';
 
 export interface PortalHomeworkRecord {
   id: string;
@@ -378,6 +384,146 @@ class ErpRepository {
   private requisitionsByTenant = new Map<string, IndentRequisition[]>();
   private storeCatalogByTenant = new Map<string, StoreItem[]>();
   private storeOrdersByTenant = new Map<string, StoreOrder[]>();
+  private healthCardsByTenant = new Map<string, StudentHealthCard[]>();
+  private infirmaryVisitsByTenant = new Map<string, InfirmaryVisitRecord[]>();
+  private medicalExemptionsByTenant = new Map<
+    string,
+    Array<{ id: string; studentId: string; studentName: string; reason: string; duration: string; type: string; submittedAt: string }>
+  >();
+
+  private ensureHealthState(tenantId: string): {
+    cards: StudentHealthCard[];
+    visits: InfirmaryVisitRecord[];
+  } {
+    let cards = this.healthCardsByTenant.get(tenantId);
+    if (!cards) {
+      cards = [
+        {
+          studentId: 'enr-aarav',
+          studentName: 'Aarav Sharma',
+          admissionNo: 'DPGA/2021/1042',
+          gradeSection: 'Class 10-A',
+          gender: 'MALE',
+          dob: '2010-04-14',
+          bloodGroup: 'O+',
+          heightCm: 165,
+          weightKg: 55,
+          bmi: 20.2,
+          bmiCategory: 'HEALTHY_WEIGHT',
+          visionLeft: '6/6',
+          visionRight: '6/6',
+          wearsGlasses: false,
+          dentalHygiene: 'NORMAL',
+          chronicConditions: ['Mild Seasonal Allergic Rhinitis'],
+          regularMedications: 'None during school hours',
+          emergencyContact: { name: 'Rajesh Sharma (Father)', relationship: 'Father', phone: '+91 98110 12345' },
+          lastCheckedDate: '2026-10-15',
+        },
+        {
+          studentId: 'enr-ananya',
+          studentName: 'Ananya Deshmukh',
+          admissionNo: 'DPGA/2021/1043',
+          gradeSection: 'Class 10-A',
+          gender: 'FEMALE',
+          dob: '2010-08-20',
+          bloodGroup: 'B+',
+          heightCm: 158,
+          weightKg: 48,
+          bmi: 19.2,
+          bmiCategory: 'HEALTHY_WEIGHT',
+          visionLeft: '6/9',
+          visionRight: '6/9',
+          wearsGlasses: true,
+          dentalHygiene: 'NORMAL',
+          chronicConditions: ['Dust Allergy'],
+          regularMedications: 'Cetirizine PRN',
+          emergencyContact: { name: 'Dr. Sunita Deshmukh', relationship: 'Mother', phone: '+91 98220 54321' },
+          lastCheckedDate: '2026-10-15',
+        },
+        {
+          studentId: 'enr-rohan',
+          studentName: 'Rohan Mehra',
+          admissionNo: 'DPGA/2021/1045',
+          gradeSection: 'Class 10-A',
+          gender: 'MALE',
+          dob: '2010-02-14',
+          bloodGroup: 'AB+',
+          heightCm: 170,
+          weightKg: 52,
+          bmi: 18.0,
+          bmiCategory: 'UNDERWEIGHT',
+          visionLeft: '6/6',
+          visionRight: '6/6',
+          wearsGlasses: false,
+          dentalHygiene: 'NORMAL',
+          chronicConditions: ['Asthma (Mild Exercise-Induced)'],
+          regularMedications: 'Salbutamol inhaler SOS',
+          emergencyContact: { name: 'Vikram Mehra (Father)', relationship: 'Father', phone: '+91 98223 45678' },
+          lastCheckedDate: '2026-10-15',
+        },
+      ];
+      this.healthCardsByTenant.set(tenantId, cards);
+    }
+
+    let visits = this.infirmaryVisitsByTenant.get(tenantId);
+    if (!visits) {
+      visits = [
+        {
+          visitId: 'OPD-2026-089',
+          studentId: 'enr-rohan',
+          studentName: 'Rohan Mehra',
+          gradeSection: 'Class 10-A',
+          timestamp: '2026-11-25T10:15:00+05:30',
+          chiefComplaint: 'Mild wheezing after 800m sprint in PE period',
+          temperatureF: 98.6,
+          pulseRateBpm: 88,
+          triageLevel: 'MODERATE_OBSERVATION',
+          firstAidGiven: 'Salbutamol inhaler 2 puffs administered, 30 mins rest in Bed #2',
+          attendingNurse: 'Nurse Sarojini Devi (RN)',
+          bedAssigned: 'Infirmary Bed #2',
+          parentNotified: true,
+          status: 'UNDER_OBSERVATION',
+          dischargeNotes: 'Resting comfortably; vital signs stable.',
+        },
+        {
+          visitId: 'OPD-2026-088',
+          studentId: 'enr-ananya',
+          studentName: 'Ananya Deshmukh',
+          gradeSection: 'Class 10-A',
+          timestamp: '2026-11-25T09:05:00+05:30',
+          chiefComplaint: 'Throbbing frontal headache during math class',
+          temperatureF: 98.4,
+          pulseRateBpm: 76,
+          triageLevel: 'ROUTINE',
+          firstAidGiven: 'Paracetamol 250mg oral, glass of electrolyte water, 20 min rest',
+          attendingNurse: 'Nurse Sarojini Devi (RN)',
+          parentNotified: false,
+          status: 'DISCHARGED_TO_CLASS',
+          dischargeNotes: 'Headache subsided; resumed classroom lectures.',
+        },
+        {
+          visitId: 'OPD-2026-087',
+          studentId: 'enr-aarav',
+          studentName: 'Aarav Sharma',
+          gradeSection: 'Class 10-A',
+          timestamp: '2026-11-12T11:30:00+05:30',
+          chiefComplaint: 'Mild headache and eye strain after computer science lab',
+          temperatureF: 98.6,
+          pulseRateBpm: 76,
+          triageLevel: 'ROUTINE',
+          firstAidGiven: 'Hydration administered (500ml oral rehydration), 25 min quiet rest in Infirmary Bay 2',
+          attendingNurse: 'Sister Rekha (RN)',
+          bedAssigned: 'Bed 2',
+          parentNotified: false,
+          status: 'DISCHARGED_TO_CLASS',
+          dischargeNotes: 'Student felt relieved after rest and hydration; resumed Period 6.',
+        },
+      ];
+      this.infirmaryVisitsByTenant.set(tenantId, visits);
+    }
+
+    return { cards, visits };
+  }
 
   private ensurePtmSlots(tenantId: string): PtmSlot[] {
     let list = this.ptmSlotsByTenant.get(tenantId);
@@ -1612,6 +1758,122 @@ class ErpRepository {
     );
     this.storeCatalogByTenant.set(tenantId, nextCatalog);
     return { catalog: nextCatalog.map((c) => ({ ...c })) };
+  }
+
+  // 9m. Infirmary, Health Cards & Medical Exemptions
+  async getHealthState(
+    tenantId: string,
+    studentId?: string
+  ): Promise<{ cards: StudentHealthCard[]; visits: InfirmaryVisitRecord[] }> {
+    const state = this.ensureHealthState(tenantId);
+    const visits = studentId
+      ? state.visits.filter((v) => v.studentId === studentId)
+      : state.visits;
+    const cards = studentId
+      ? state.cards.filter((c) => c.studentId === studentId)
+      : state.cards;
+    return {
+      cards: cards.map((c) => ({ ...c, chronicConditions: [...c.chronicConditions] })),
+      visits: visits.map((v) => ({ ...v })),
+    };
+  }
+
+  async logInfirmaryVisit(
+    tenantId: string,
+    payload: {
+      studentId: string;
+      complaint: string;
+      temperatureF: number;
+      pulseRateBpm: number;
+      firstAidGiven: string;
+    }
+  ): Promise<{ visit: InfirmaryVisitRecord | null; visits: InfirmaryVisitRecord[] }> {
+    const state = this.ensureHealthState(tenantId);
+    const card = state.cards.find((c) => c.studentId === payload.studentId);
+    if (!card) return { visit: null, visits: state.visits };
+
+    const evalRes = evaluateInfirmaryTriage(
+      payload.complaint,
+      payload.temperatureF,
+      card.chronicConditions
+    );
+    const visit: InfirmaryVisitRecord = {
+      visitId: `OPD-2026-${String(state.visits.length + 100)}`,
+      studentId: card.studentId,
+      studentName: card.studentName,
+      gradeSection: card.gradeSection,
+      timestamp: new Date().toISOString(),
+      chiefComplaint: payload.complaint,
+      temperatureF: payload.temperatureF,
+      pulseRateBpm: payload.pulseRateBpm,
+      triageLevel: evalRes.triage,
+      firstAidGiven: payload.firstAidGiven || 'Rest provided under observation',
+      attendingNurse: 'Nurse Sarojini Devi (RN)',
+      parentNotified: evalRes.requiresImmediateParentCall,
+      status: evalRes.triage === 'ROUTINE' ? 'DISCHARGED_TO_CLASS' : 'UNDER_OBSERVATION',
+    };
+
+    const nextVisits = [visit, ...state.visits];
+    this.infirmaryVisitsByTenant.set(tenantId, nextVisits);
+    return { visit, visits: nextVisits.map((v) => ({ ...v })) };
+  }
+
+  async dischargeInfirmaryVisit(
+    tenantId: string,
+    visitId: string,
+    nextStatus: 'DISCHARGED_TO_CLASS' | 'HOSPITAL_TRANSFERRED'
+  ): Promise<{ visits: InfirmaryVisitRecord[] }> {
+    const state = this.ensureHealthState(tenantId);
+    const nextVisits = state.visits.map((v) =>
+      v.visitId === visitId
+        ? {
+            ...v,
+            status: nextStatus,
+            dischargeNotes:
+              nextStatus === 'DISCHARGED_TO_CLASS'
+                ? 'Vitals stabilized under observation; cleared to resume class.'
+                : 'Referred to partner hospital emergency wing with nurse escort.',
+          }
+        : v
+    );
+    this.infirmaryVisitsByTenant.set(tenantId, nextVisits);
+    return { visits: nextVisits.map((v) => ({ ...v })) };
+  }
+
+  async updateStudentBiometrics(
+    tenantId: string,
+    payload: { studentId: string; heightCm: number; weightKg: number }
+  ): Promise<{ cards: StudentHealthCard[] }> {
+    const state = this.ensureHealthState(tenantId);
+    const bmiRes = calculateBmiAndCategory(payload.weightKg, payload.heightCm);
+    const nextCards = state.cards.map((c) =>
+      c.studentId === payload.studentId
+        ? {
+            ...c,
+            heightCm: payload.heightCm,
+            weightKg: payload.weightKg,
+            bmi: bmiRes.bmi,
+            bmiCategory: bmiRes.category,
+            lastCheckedDate: new Date().toISOString().slice(0, 10),
+          }
+        : c
+    );
+    this.healthCardsByTenant.set(tenantId, nextCards);
+    return { cards: nextCards.map((c) => ({ ...c, chronicConditions: [...c.chronicConditions] })) };
+  }
+
+  async submitMedicalExemption(
+    tenantId: string,
+    payload: { studentId: string; studentName: string; reason: string; duration: string; type: string }
+  ) {
+    const list = this.medicalExemptionsByTenant.get(tenantId) || [];
+    const created = {
+      id: `med-ex-${Date.now()}`,
+      ...payload,
+      submittedAt: new Date().toISOString(),
+    };
+    this.medicalExemptionsByTenant.set(tenantId, [created, ...list]);
+    return created;
   }
 
   // 10. Dashboard Analytics

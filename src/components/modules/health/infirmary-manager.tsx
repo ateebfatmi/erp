@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,10 +19,13 @@ import {
 import {
   StudentHealthCard,
   InfirmaryVisitRecord,
-  calculateBmiAndCategory,
-  evaluateInfirmaryTriage,
   aggregateSchoolHealthIndicators,
 } from '@/modules/health/infirmary';
+import {
+  logInfirmaryVisitAction,
+  dischargeInfirmaryVisitAction,
+  updateStudentBiometricsAction,
+} from '@/modules/health/actions';
 
 const INITIAL_HEALTH_CARDS: StudentHealthCard[] = [
   {
@@ -123,18 +126,34 @@ const INITIAL_VISITS: InfirmaryVisitRecord[] = [
   },
 ];
 
-export function InfirmaryManager() {
+interface InfirmaryManagerProps {
+  initialVisits?: InfirmaryVisitRecord[];
+  initialHealthCards?: StudentHealthCard[];
+}
+
+export function InfirmaryManager({
+  initialVisits,
+  initialHealthCards,
+}: InfirmaryManagerProps = {}) {
   const [activeTab, setActiveTab] = useState<'OPD' | 'HEALTH_CARDS'>('OPD');
-  const [visits, setVisits] = useState<InfirmaryVisitRecord[]>(INITIAL_VISITS);
-  const [healthCards, setHealthCards] = useState<StudentHealthCard[]>(INITIAL_HEALTH_CARDS);
+  const [visits, setVisits] = useState<InfirmaryVisitRecord[]>(
+    initialVisits && initialVisits.length > 0 ? initialVisits : INITIAL_VISITS
+  );
+  const [healthCards, setHealthCards] = useState<StudentHealthCard[]>(
+    initialHealthCards && initialHealthCards.length > 0
+      ? initialHealthCards
+      : INITIAL_HEALTH_CARDS
+  );
   const [showLogModal, setShowLogModal] = useState(false);
   const [editingCard, setEditingCard] = useState<StudentHealthCard | null>(null);
   const [editHeightCm, setEditHeightCm] = useState('165');
   const [editWeightKg, setEditWeightKg] = useState('55');
-  const opdSeqRef = useRef(100);
+  const [, startTransition] = useTransition();
 
   // Form State
-  const [selectedStudentId, setSelectedStudentId] = useState('std-101');
+  const [selectedStudentId, setSelectedStudentId] = useState(
+    (initialHealthCards && initialHealthCards[0]?.studentId) || 'enr-aarav'
+  );
   const [complaint, setComplaint] = useState('');
   const [temperature, setTemperature] = useState('98.6');
   const [pulse, setPulse] = useState('78');
@@ -149,59 +168,50 @@ export function InfirmaryManager() {
     if (!student) return;
 
     const tempNum = parseFloat(temperature) || 98.6;
-    const triageEval = evaluateInfirmaryTriage(complaint, tempNum, student.chronicConditions);
-    const seq = opdSeqRef.current++;
+    const pulseNum = parseInt(pulse) || 75;
 
-    const newVisit: InfirmaryVisitRecord = {
-      visitId: `OPD-2026-${seq}`,
-      studentId: student.studentId,
-      studentName: student.studentName,
-      gradeSection: student.gradeSection,
-      timestamp: new Date().toISOString(),
-      chiefComplaint: complaint,
-      temperatureF: tempNum,
-      pulseRateBpm: parseInt(pulse) || 75,
-      triageLevel: triageEval.triage,
-      firstAidGiven: firstAid || 'Rest provided under observation',
-      attendingNurse: 'Nurse Sarojini Devi (RN)',
-      parentNotified: triageEval.requiresImmediateParentCall,
-      status: triageEval.triage === 'ROUTINE' ? 'DISCHARGED_TO_CLASS' : 'UNDER_OBSERVATION',
-    };
+    startTransition(async () => {
+      const res = await logInfirmaryVisitAction({
+        studentId: student.studentId,
+        complaint,
+        temperatureF: tempNum,
+        pulseRateBpm: pulseNum,
+        firstAidGiven: firstAid || 'Rest provided under observation',
+      });
+      if (!res.success || !res.visit || !res.visits) {
+        toast.error(res.error || 'Unable to log clinic visit.');
+        return;
+      }
 
-    setVisits([newVisit, ...visits]);
-    toast.success(
-      `Infirmary record logged for ${student.studentName}. ${
-        triageEval.requiresImmediateParentCall ? 'Urgent parent intimation dispatched.' : 'Discharged to class.'
-      }`
-    );
-    setShowLogModal(false);
-    setComplaint('');
-    setFirstAid('');
+      setVisits(res.visits);
+      toast.success(
+        `Infirmary record logged for ${student.studentName}. ${
+          res.visit.parentNotified ? 'Urgent parent intimation dispatched.' : 'Discharged to class.'
+        }`
+      );
+      setShowLogModal(false);
+      setComplaint('');
+      setFirstAid('');
+    });
   };
 
   const handleDischargeVisit = (
     visitId: string,
     nextStatus: 'DISCHARGED_TO_CLASS' | 'HOSPITAL_TRANSFERRED'
   ) => {
-    setVisits((prev) =>
-      prev.map((v) =>
-        v.visitId === visitId
-          ? {
-              ...v,
-              status: nextStatus,
-              dischargeNotes:
-                nextStatus === 'DISCHARGED_TO_CLASS'
-                  ? 'Vitals stabilized under observation; cleared to resume class.'
-                  : 'Referred to partner hospital emergency wing with nurse escort.',
-            }
-          : v
-      )
-    );
-    toast.success(
-      nextStatus === 'DISCHARGED_TO_CLASS'
-        ? `OPD case ${visitId} discharged safely to class.`
-        : `OPD case ${visitId} escalated to hospital transfer protocol.`
-    );
+    startTransition(async () => {
+      const res = await dischargeInfirmaryVisitAction({ visitId, nextStatus });
+      if (!res.success || !res.visits) {
+        toast.error(res.error || 'Unable to update OPD discharge status.');
+        return;
+      }
+      setVisits(res.visits);
+      toast.success(
+        nextStatus === 'DISCHARGED_TO_CLASS'
+          ? `OPD case ${visitId} discharged safely to class.`
+          : `OPD case ${visitId} escalated to hospital transfer protocol.`
+      );
+    });
   };
 
   const handleSaveBiometrics = (e: React.FormEvent) => {
@@ -209,25 +219,25 @@ export function InfirmaryManager() {
     if (!editingCard) return;
     const h = Math.max(80, Number(editHeightCm) || editingCard.heightCm);
     const w = Math.max(10, Number(editWeightKg) || editingCard.weightKg);
-    const bmiRes = calculateBmiAndCategory(w, h);
-    setHealthCards((prev) =>
-      prev.map((c) =>
-        c.studentId === editingCard.studentId
-          ? {
-              ...c,
-              heightCm: h,
-              weightKg: w,
-              bmi: bmiRes.bmi,
-              bmiCategory: bmiRes.category,
-              lastCheckedDate: '2026-12-02',
-            }
-          : c
-      )
-    );
-    toast.success(
-      `Updated BMI (${bmiRes.bmi} — ${bmiRes.category.replace('_', ' ')}) for ${editingCard.studentName}.`
-    );
-    setEditingCard(null);
+    const targetCard = editingCard;
+
+    startTransition(async () => {
+      const res = await updateStudentBiometricsAction({
+        studentId: targetCard.studentId,
+        heightCm: h,
+        weightKg: w,
+      });
+      if (!res.success || !res.cards) {
+        toast.error(res.error || 'Unable to update biometrics.');
+        return;
+      }
+      setHealthCards(res.cards);
+      const updated = res.cards.find((c) => c.studentId === targetCard.studentId);
+      toast.success(
+        `Updated BMI (${updated?.bmi ?? ''} — ${updated?.bmiCategory.replace('_', ' ') ?? ''}) for ${targetCard.studentName} across all portals.`
+      );
+      setEditingCard(null);
+    });
   };
 
   return (
