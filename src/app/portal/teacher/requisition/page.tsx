@@ -1,9 +1,14 @@
 import React from 'react';
 import { Boxes, PackageCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { StockRequisitionManager } from '@/components/modules/inventory/stock-requisition-manager';
 
-export default function TeacherRequisitionPage() {
+export default async function TeacherRequisitionPage() {
+  const auth = await getVerifiedAuthContext();
+  const faculty = await resolveActiveFaculty(auth.tenantId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -11,7 +16,7 @@ export default function TeacherRequisitionPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Boxes className="h-5 w-5 text-indigo-600" />
-            Departmental Material Indents & Store Requisitions
+            Departmental Material Indents &amp; Store Requisitions
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Raise supply requisitions for science lab consumables, computer lab accessories, exam stationery, and sports equipment.
@@ -26,7 +31,11 @@ export default function TeacherRequisitionPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <StockRequisitionManager role="teacher" userDepartment="SCIENCE_LAB" userName="Smt. Ananya Sen" />
+      <StockRequisitionManager
+        role="teacher"
+        userDepartment="SCIENCE_LAB"
+        userName={faculty?.full_name || 'Mrs. Sunita Deshmukh'}
+      />
     </div>
   );
 }

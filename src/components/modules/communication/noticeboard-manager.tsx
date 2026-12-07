@@ -113,7 +113,7 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
 
       {/* Navigation Tabs & Summary */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={activeTab === 'circulars' ? 'default' : 'outline'}
             size="sm"
@@ -265,7 +265,7 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
                           Issued by: <span className="font-semibold text-slate-700">{notice.signedBy}</span>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           {notice.acknowledgementRequired && (
                             <>
                               {isAcknowledged ? (
