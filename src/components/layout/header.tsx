@@ -34,44 +34,153 @@ interface CampusNotification {
   read: boolean;
 }
 
-const INITIAL_NOTIFICATIONS: CampusNotification[] = [
-  {
-    id: 'n-1',
-    title: '4 Pending Workflow Approvals',
-    detail: '2 staff leave requests, 1 EWS concession & 1 Science Lab indent awaiting sign-off.',
-    time: '12 mins ago',
-    href: '/portal/admin/approvals',
-    category: 'approval',
-    read: false,
-  },
-  {
-    id: 'n-2',
-    title: 'Morning RFID Absentee SMS Batch',
-    detail: '20 unverified student alerts queued via TRAI DLT carrier gateway.',
-    time: '45 mins ago',
-    href: '/portal/admin/communication/dispatch',
-    category: 'sms',
-    read: false,
-  },
-  {
-    id: 'n-3',
-    title: 'Bus Route 4 — Fitness & GPS Check',
-    detail: 'DL-01-TA-4920 telematics active at Vasant Vihar. Annual RTO fitness due in 18 days.',
-    time: '2 hrs ago',
-    href: '/portal/admin/transport',
-    category: 'fleet',
-    read: false,
-  },
-  {
-    id: 'n-4',
-    title: 'CBSE Class 10 LOC Verification Ready',
-    detail: 'All 78 Class 10 candidates verified with UDISE+ PEN numbers.',
-    time: 'Yesterday',
-    href: '/portal/admin/exams',
-    category: 'compliance',
-    read: true,
-  },
-];
+const ROLE_NOTIFICATIONS: Record<string, CampusNotification[]> = {
+  school_admin: [
+    {
+      id: 'adm-1',
+      title: '4 Pending Workflow Approvals',
+      detail: '2 staff leave requests, 1 EWS concession & 1 Science Lab indent awaiting sign-off.',
+      time: '12 mins ago',
+      href: '/portal/admin/approvals',
+      category: 'approval',
+      read: false,
+    },
+    {
+      id: 'adm-2',
+      title: 'Morning RFID Absentee SMS Batch',
+      detail: 'Scheduled absentee alerts queued via TRAI DLT carrier gateway.',
+      time: '45 mins ago',
+      href: '/portal/admin/communication/dispatch',
+      category: 'sms',
+      read: false,
+    },
+    {
+      id: 'adm-3',
+      title: 'Bus Route 4 — Fitness & GPS Check',
+      detail: 'DL-01-TA-4920 telematics active at Vasant Vihar. Annual RTO fitness due in 18 days.',
+      time: '2 hrs ago',
+      href: '/portal/admin/transport',
+      category: 'fleet',
+      read: false,
+    },
+    {
+      id: 'adm-4',
+      title: 'CBSE Class 10 LOC Verification Ready',
+      detail: 'All Class 10 candidates verified with UDISE+ PEN numbers.',
+      time: 'Yesterday',
+      href: '/portal/admin/exams',
+      category: 'compliance',
+      read: true,
+    },
+  ],
+  teacher: [
+    {
+      id: 'tch-1',
+      title: 'Class 10-A Morning Muster Pending Sync',
+      detail: 'Verify daily roll call and sync absentee summary for Section 10-A.',
+      time: '15 mins ago',
+      href: '/portal/teacher/attendance',
+      category: 'approval',
+      read: false,
+    },
+    {
+      id: 'tch-2',
+      title: 'Mid-Term CBSE Marks Entry Open',
+      detail: 'Update Class 10 Mathematics Standard & Science grades before lock.',
+      time: '1 hr ago',
+      href: '/portal/teacher/marks',
+      category: 'compliance',
+      read: false,
+    },
+    {
+      id: 'tch-3',
+      title: 'Parent-Teacher Meeting (PTM) Slots Booked',
+      detail: '3 guardian appointments scheduled for Class 10-A consultation desk.',
+      time: '3 hrs ago',
+      href: '/portal/teacher/ptm',
+      category: 'sms',
+      read: true,
+    },
+  ],
+  parent: [
+    {
+      id: 'par-1',
+      title: 'Quarter 4 Fee Statement Ready',
+      detail: 'View itemized tuition allocations or download triplicate PDF receipts.',
+      time: '20 mins ago',
+      href: '/portal/parent/fees',
+      category: 'approval',
+      read: false,
+    },
+    {
+      id: 'par-2',
+      title: 'Term Progress Report Card Available',
+      detail: 'Scholastic 9-point grades and co-scholastic evaluation updated.',
+      time: '2 hrs ago',
+      href: '/portal/parent/reports',
+      category: 'compliance',
+      read: false,
+    },
+    {
+      id: 'par-3',
+      title: 'Live School Bus GPS — Route 4',
+      detail: 'Vehicle DL-01-TA-4920 active on Vasant Vihar morning loop.',
+      time: 'Today, 07:45 AM',
+      href: '/portal/parent/transport',
+      category: 'fleet',
+      read: true,
+    },
+  ],
+  student: [
+    {
+      id: 'stu-1',
+      title: 'CBT Practice Test & Assignments Active',
+      detail: 'Submit pending coursework or launch timed Mathematics & Science CBT quiz.',
+      time: '30 mins ago',
+      href: '/portal/student/homework',
+      category: 'approval',
+      read: false,
+    },
+    {
+      id: 'stu-2',
+      title: 'CBSE Term Results & Report Card',
+      detail: 'Latest subject marks and cumulative CGPA summary are ready.',
+      time: '2 hrs ago',
+      href: '/portal/student/results',
+      category: 'compliance',
+      read: false,
+    },
+    {
+      id: 'stu-3',
+      title: 'Board Hall Ticket & Admit Card',
+      detail: 'Download or print your verified candidate admit card for Board Exams.',
+      time: 'Yesterday',
+      href: '/portal/student/admit-card',
+      category: 'compliance',
+      read: true,
+    },
+  ],
+  platform_super_admin: [
+    {
+      id: 'plt-1',
+      title: 'Tenant Cluster & Database Health Optimal',
+      detail: 'All multi-tenant Supabase schemas & regional gateways operational.',
+      time: '10 mins ago',
+      href: '/platform/health',
+      category: 'compliance',
+      read: false,
+    },
+    {
+      id: 'plt-2',
+      title: 'Immutable Audit Trail Active',
+      detail: 'Inspect platform-wide DPDP access, onboarding, and billing events.',
+      time: '1 hr ago',
+      href: '/platform/audit',
+      category: 'approval',
+      read: false,
+    },
+  ],
+};
 
 export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderProps) {
   const router = useRouter();
@@ -79,9 +188,14 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
   const searchParams = useSearchParams();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState<CampusNotification[]>(INITIAL_NOTIFICATIONS);
+  const [readIds, setReadIds] = useState<Record<string, boolean>>({});
 
   const effectiveRole = resolvePortalRoleFromPath(pathname, currentRole);
+  const roleNotifs = ROLE_NOTIFICATIONS[effectiveRole] || ROLE_NOTIFICATIONS.school_admin;
+  const notifications = roleNotifs.map((n) => ({
+    ...n,
+    read: readIds[n.id] ?? n.read,
+  }));
 
   const displayName =
     effectiveRole === 'teacher'
@@ -125,11 +239,15 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
   };
 
   const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    setReadIds((prev) => {
+      const next = { ...prev };
+      for (const n of roleNotifs) next[n.id] = true;
+      return next;
+    });
   };
 
   const markSingleRead = (id: string) => {
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    setReadIds((prev) => ({ ...prev, [id]: true }));
     setNotifOpen(false);
   };
 

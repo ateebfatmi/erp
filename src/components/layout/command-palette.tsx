@@ -211,7 +211,7 @@ export const GLOBAL_COMMANDS: CommandEntry[] = [
   },
   {
     id: 'cmd-rec-staff-1',
-    title: 'Dr. Sunita Deshmukh — PGT Mathematics',
+    title: 'Mrs. Sunita Deshmukh — PGT Mathematics',
     subtitle: 'Class Teacher 10-A • Biometric Present • EPF Active',
     category: 'Campus Record',
     href: '/portal/admin/staff',

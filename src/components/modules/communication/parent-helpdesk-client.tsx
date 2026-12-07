@@ -26,7 +26,7 @@ export function ParentHelpdeskClient({
             Official statutory forum for resolution of academic, fee, and transport concerns, alongside the CBSE POCSO Child Protection Committee.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">
             48-Hour SLA Guaranteed
           </Badge>
