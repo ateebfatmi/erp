@@ -354,7 +354,7 @@ export function UnifiedImportStudio() {
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5 text-blue-600" />
               Excel Data Migration &amp; Bulk Import Studio
@@ -366,7 +366,7 @@ export function UnifiedImportStudio() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <a href={`/api/imports/download-template?domain=${selectedDomain}`} download>
             <Button
               variant="outline"

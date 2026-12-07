@@ -69,9 +69,9 @@ export function UnifiedDispatchHub() {
     setIsSimulating(true);
     setTimeout(() => {
       const mockDefaulters = [
-        { name: 'Shri Rajesh Mehta', phone: '+91 98765 43210', studentName: 'Aarav Mehta', customData: { class_name: 'Class 10-A', amount: '19,500', due_date: '15-Jan-2027', pay_link: 'vidyaos.edu/pay/a10' } },
-        { name: 'Mrs. Sunita Sharma', phone: '+91 98112 23344', studentName: 'Diya Sharma', customData: { class_name: 'Class 6-B', amount: '14,200', due_date: '15-Jan-2027', pay_link: 'vidyaos.edu/pay/d6' } },
-        { name: 'Mr. Arvind Saxena', phone: '+91 98223 34455', studentName: 'Kunal Saxena', customData: { class_name: 'Class 9-A', amount: '16,800', due_date: '15-Jan-2027', pay_link: 'vidyaos.edu/pay/k9' } },
+        { name: 'Shri Rajesh Mehta', phone: '+91 98765 43210', studentName: 'Aarav Mehta', customData: { class_name: 'Class 10-A', amount: '19,500', due_date: '15-Jan-2027', pay_link: 'dpga.vidyaos.app/pay/a10' } },
+        { name: 'Mrs. Sunita Sharma', phone: '+91 98112 23344', studentName: 'Diya Sharma', customData: { class_name: 'Class 6-B', amount: '14,200', due_date: '15-Jan-2027', pay_link: 'dpga.vidyaos.app/pay/d6' } },
+        { name: 'Mr. Arvind Saxena', phone: '+91 98223 34455', studentName: 'Kunal Saxena', customData: { class_name: 'Class 9-A', amount: '16,800', due_date: '15-Jan-2027', pay_link: 'dpga.vidyaos.app/pay/k9' } },
       ];
 
       const newDispatches = triggerAutomatedBatch('FEE_DUE_REMINDER', mockDefaulters);
@@ -220,7 +220,7 @@ export function UnifiedDispatchHub() {
               </div>
 
               {/* Filters & Search */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
                   <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <Input
