@@ -53,6 +53,12 @@ import {
   resolveGrievanceTicket,
 } from '@/modules/communication/grievance';
 import { AdmissionLead, transitionLeadStatus } from '@/modules/admissions/crm';
+import {
+  PtmSlot,
+  generatePtmSlots,
+  bookPtmSlot,
+  cancelPtmSlot,
+} from '@/modules/academics/ptm';
 
 export interface PortalHomeworkRecord {
   id: string;
@@ -344,6 +350,38 @@ class ErpRepository {
   ];
   private grievanceTickets: Array<{ tenantId: string; record: GrievanceTicket }> =
     INITIAL_GRIEVANCE_TICKETS.map((record) => ({ tenantId: MOCK_TENANT.id, record }));
+  private ptmSlotsByTenant = new Map<string, PtmSlot[]>();
+
+  private ensurePtmSlots(tenantId: string): PtmSlot[] {
+    let list = this.ptmSlotsByTenant.get(tenantId);
+    if (!list) {
+      list = generatePtmSlots('2026-12-12', 9, 13, 15, 'Mrs. Sunita Deshmukh');
+      if (list[1]) {
+        list[1] = {
+          ...list[1],
+          isBooked: true,
+          bookedByStudentId: 'enr-ananya',
+          bookedByStudentName: 'Ananya Deshmukh',
+          bookedByParentName: 'Dr. Sunita Deshmukh',
+          studentRollNo: '01',
+          discussionNotes: 'Discussion on advanced calculus questions',
+        };
+      }
+      if (list[3]) {
+        list[3] = {
+          ...list[3],
+          isBooked: true,
+          bookedByStudentId: 'enr-rohan',
+          bookedByStudentName: 'Rohan Mehra',
+          bookedByParentName: 'Rajesh Mehra',
+          studentRollNo: '02',
+          discussionNotes: 'Reviewing attendance & Olympiad preparation',
+        };
+      }
+      this.ptmSlotsByTenant.set(tenantId, list);
+    }
+    return list;
+  }
   private homeworkAssignments: PortalHomeworkRecord[] = [
     {
       id: 'hw-1',
@@ -1332,6 +1370,35 @@ class ErpRepository {
     );
     this.grievanceTickets[idx] = { tenantId, record: resolved };
     return resolved;
+  }
+
+  // 9i. Parent-Teacher Meeting (PTM) Slots
+  async getPtmSlots(tenantId: string): Promise<PtmSlot[]> {
+    return this.ensurePtmSlots(tenantId).map((slot) => ({ ...slot }));
+  }
+
+  async reservePtmSlot(
+    tenantId: string,
+    slotId: string,
+    booking: {
+      studentId: string;
+      studentName: string;
+      parentName: string;
+      studentRollNo: string;
+      discussionNotes?: string;
+    }
+  ): Promise<PtmSlot[]> {
+    const current = this.ensurePtmSlots(tenantId);
+    const updated = bookPtmSlot(current, slotId, booking);
+    this.ptmSlotsByTenant.set(tenantId, updated);
+    return updated.map((slot) => ({ ...slot }));
+  }
+
+  async releasePtmSlot(tenantId: string, slotId: string): Promise<PtmSlot[]> {
+    const current = this.ensurePtmSlots(tenantId);
+    const updated = cancelPtmSlot(current, slotId);
+    this.ptmSlotsByTenant.set(tenantId, updated);
+    return updated.map((slot) => ({ ...slot }));
   }
 
   // 10. Dashboard Analytics

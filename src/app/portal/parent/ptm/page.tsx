@@ -1,7 +1,9 @@
 import React from 'react';
 import { Users } from 'lucide-react';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveParentChildContext } from '@/lib/portal/parent-context';
+import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { PtmScheduler } from '@/components/modules/academics/ptm-scheduler';
 
@@ -12,10 +14,11 @@ export default async function ParentPtmPage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
-    auth.tenantId,
-    resolved.childId
-  );
+  const [{ child, childrenOptions, childName, classLabel }, slots, faculty] = await Promise.all([
+    resolveParentChildContext(auth.tenantId, resolved.childId),
+    repository.getPtmSlots(auth.tenantId),
+    resolveActiveFaculty(auth.tenantId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -42,6 +45,8 @@ export default async function ParentPtmPage({
         studentName={childName}
         studentRollNo={String(child?.roll_number || '14')}
         classLabel={classLabel}
+        teacherName={faculty?.full_name || 'Mrs. Sunita Deshmukh'}
+        initialSlots={slots}
       />
     </div>
   );

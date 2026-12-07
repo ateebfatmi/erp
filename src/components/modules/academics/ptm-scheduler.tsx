@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,16 +17,15 @@ import {
 import {
   PtmSlot,
   generatePtmSlots,
-  bookPtmSlot,
-  cancelPtmSlot,
 } from '@/modules/academics/ptm';
+import { bookPtmSlotAction, cancelPtmSlotAction } from '@/modules/academics/actions';
 
-const BASE_SLOTS = generatePtmSlots('2024-11-30', 9, 13, 15);
+const BASE_SLOTS = generatePtmSlots('2026-12-12', 9, 13, 15);
 // Pre-reserve a few slots for realism
 BASE_SLOTS[1] = {
   ...BASE_SLOTS[1],
   isBooked: true,
-  bookedByStudentId: 'std-102',
+  bookedByStudentId: 'enr-ananya',
   bookedByStudentName: 'Ananya Deshmukh',
   bookedByParentName: 'Dr. Sunita Deshmukh',
   studentRollNo: '01',
@@ -34,11 +34,11 @@ BASE_SLOTS[1] = {
 BASE_SLOTS[3] = {
   ...BASE_SLOTS[3],
   isBooked: true,
-  bookedByStudentId: 'std-105',
-  bookedByStudentName: 'Kabir Khan',
-  bookedByParentName: 'Tariq Khan',
-  studentRollNo: '04',
-  discussionNotes: 'Reviewing physical attendance & sports balancing',
+  bookedByStudentId: 'enr-rohan',
+  bookedByStudentName: 'Rohan Mehra',
+  bookedByParentName: 'Rajesh Mehra',
+  studentRollNo: '02',
+  discussionNotes: 'Reviewing attendance & Olympiad preparation',
 };
 
 interface Props {
@@ -47,6 +47,8 @@ interface Props {
   studentName?: string;
   studentRollNo?: string;
   classLabel?: string;
+  teacherName?: string;
+  initialSlots?: PtmSlot[];
 }
 
 export function PtmScheduler({
@@ -55,15 +57,20 @@ export function PtmScheduler({
   studentName = 'Aarav Mehta',
   studentRollNo = '14',
   classLabel = 'Class 10-A',
+  teacherName = 'Mrs. Sunita Deshmukh',
+  initialSlots,
 }: Props) {
   const surname = studentName.split(' ').slice(1).join(' ') || 'Mehta';
-  const [slots, setSlots] = useState<PtmSlot[]>(BASE_SLOTS);
+  const [slots, setSlots] = useState<PtmSlot[]>(
+    initialSlots && initialSlots.length > 0 ? initialSlots : BASE_SLOTS
+  );
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [parentName, setParentName] = useState(
     studentName === 'Aarav Mehta' ? 'Sanjay Mehta' : `Shri / Smt. ${surname}`
   );
   const [agenda, setAgenda] = useState('Discussion on Academic Progress & Term Preparation');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   // Check if current student holds a booking
   const myBooking = slots.find((s) => s.bookedByStudentId === studentId);
@@ -74,8 +81,10 @@ export function PtmScheduler({
     e.preventDefault();
     if (!selectedSlotId) return;
 
-    try {
-      const updated = bookPtmSlot(slots, selectedSlotId, {
+    const targetSlotId = selectedSlotId;
+    startTransition(async () => {
+      const res = await bookPtmSlotAction({
+        slotId: targetSlotId,
         studentId,
         studentName,
         parentName,
@@ -83,21 +92,35 @@ export function PtmScheduler({
         discussionNotes: agenda,
       });
 
-      setSlots(updated);
-      const booked = updated.find((s) => s.slotId === selectedSlotId);
-      setFeedback(`PTM appointment confirmed for ${studentName} (${booked?.timeRange})! Room: Room 204.`);
+      if (!res.success || !res.slots) {
+        const errMsg = res.error || 'Unable to book slot';
+        setFeedback(`Error: ${errMsg}`);
+        toast.error(errMsg);
+        return;
+      }
+
+      setSlots(res.slots);
+      const booked = res.slots.find((s) => s.slotId === targetSlotId);
+      const msg = `PTM appointment confirmed for ${studentName} (${booked?.timeRange})! Room: Room 204.`;
+      setFeedback(msg);
+      toast.success(msg);
       setSelectedSlotId(null);
-    } catch (err: unknown) {
-      setFeedback(`Error: ${err instanceof Error ? err.message : 'Unable to book slot'}`);
-    }
-    setTimeout(() => setFeedback(null), 5000);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   const handleCancel = (slotId: string) => {
-    const updated = cancelPtmSlot(slots, slotId);
-    setSlots(updated);
-    setFeedback('Appointment cancelled. Slot reopened for other parents.');
-    setTimeout(() => setFeedback(null), 4000);
+    startTransition(async () => {
+      const res = await cancelPtmSlotAction(slotId);
+      if (!res.success || !res.slots) {
+        toast.error(res.error || 'Unable to cancel PTM slot.');
+        return;
+      }
+      setSlots(res.slots);
+      setFeedback('Appointment cancelled. Slot reopened for other parents.');
+      toast.success('Appointment cancelled. Slot reopened.');
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   return (
@@ -126,7 +149,7 @@ export function PtmScheduler({
             </Badge>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Saturday, 30 November 2026 &bull; 09:00 AM – 01:00 PM &bull; {classLabel} (Mrs. Sunita Deshmukh, Room 204)
+            Saturday, 12 December 2026 &bull; 09:00 AM – 01:00 PM &bull; {classLabel} ({teacherName}, Room 204)
           </p>
         </div>
       </div>
@@ -140,7 +163,7 @@ export function PtmScheduler({
             </div>
             <div>
               <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Date &amp; Venue</p>
-              <p className="text-sm font-bold text-slate-900">Sat, 30 Nov 2024</p>
+              <p className="text-sm font-bold text-slate-900">Sat, 12 Dec 2026</p>
               <p className="text-[10px] text-slate-500">Room 204 (Senior Wing)</p>
             </div>
           </CardContent>
@@ -183,7 +206,7 @@ export function PtmScheduler({
                 {myBooking ? myBooking.timeRange : 'Not Reserved Yet'}
               </p>
               <p className="text-[10px] text-slate-500">
-                {myBooking ? 'Confirmed with Mrs. Deshmukh' : 'Select a slot below'}
+                {myBooking ? `Confirmed with ${teacherName}` : 'Select a slot below'}
               </p>
             </div>
           </CardContent>
@@ -246,10 +269,37 @@ export function PtmScheduler({
         <CardContent className="p-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {slots.map((slot) => {
-              const isMine = slot.bookedByStudentId === 'std-101';
+              const isMine = slot.bookedByStudentId === studentId;
               const isSelected = selectedSlotId === slot.slotId;
 
               if (slot.isBooked && !isMine) {
+                if (role === 'teacher') {
+                  return (
+                    <div
+                      key={slot.slotId}
+                      className="p-3 rounded-lg border border-indigo-200 bg-indigo-50/40 text-indigo-950 text-xs flex flex-col justify-between min-h-20 gap-1"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono font-bold text-[11px]">{slot.timeRange}</span>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => handleCancel(slot.slotId)}
+                          className="text-[10px] text-red-600 hover:underline font-medium cursor-pointer"
+                        >
+                          Free
+                        </button>
+                      </div>
+                      <span className="font-semibold text-[11px] truncate">
+                        {slot.bookedByStudentName}
+                      </span>
+                      <span className="text-[10px] text-slate-600 truncate">
+                        {slot.bookedByParentName}
+                      </span>
+                    </div>
+                  );
+                }
+
                 return (
                   <div
                     key={slot.slotId}
@@ -303,7 +353,7 @@ export function PtmScheduler({
                 Reserve Window: {slots.find((s) => s.slotId === selectedSlotId)?.timeRange}
               </CardTitle>
               <CardDescription className="text-xs text-indigo-700">
-                Consultation with Mrs. Sunita Deshmukh ({classLabel}) &bull; Student: {studentName} (Roll {studentRollNo})
+                Consultation with {teacherName} ({classLabel}) &bull; Student: {studentName} (Roll {studentRollNo})
               </CardDescription>
             </div>
             <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setSelectedSlotId(null)}>
@@ -337,9 +387,14 @@ export function PtmScheduler({
                 <Button type="button" variant="outline" size="sm" className="text-xs h-8" onClick={() => setSelectedSlotId(null)}>
                   Cancel
                 </Button>
-                <Button type="submit" size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-8 gap-1.5">
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isPending}
+                  className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs h-8 gap-1.5 cursor-pointer"
+                >
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  Confirm Reservation
+                  {isPending ? 'Booking...' : 'Confirm Reservation'}
                 </Button>
               </div>
             </form>

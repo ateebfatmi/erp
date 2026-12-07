@@ -4,6 +4,8 @@ import {
   bookPtmSlot,
   cancelPtmSlot,
 } from '../ptm';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('VidyaOS PTM Slot Booking Engine', () => {
   it('generates 15-minute consultation slots across session timing', () => {
@@ -63,5 +65,23 @@ describe('VidyaOS PTM Slot Booking Engine', () => {
     slots = cancelPtmSlot(slots, 'SLOT-1');
     expect(slots[0].isBooked).toBe(false);
     expect(slots[0].bookedByStudentId).toBeUndefined();
+  });
+
+  it('persists PTM reservations and cancellations across Teacher and Parent portals', async () => {
+    const initial = await repository.getPtmSlots(MOCK_TENANT.id);
+    const openSlot = initial.find((s) => !s.isBooked);
+    expect(openSlot).toBeDefined();
+
+    const reserved = await repository.reservePtmSlot(MOCK_TENANT.id, openSlot!.slotId, {
+      studentId: 'enr-aarav',
+      studentName: 'Aarav Sharma',
+      parentName: 'Rajesh Sharma',
+      studentRollNo: '14',
+      discussionNotes: 'Review Pre-Board Mathematics strategy',
+    });
+    expect(reserved.find((s) => s.slotId === openSlot!.slotId)?.bookedByStudentId).toBe('enr-aarav');
+
+    const released = await repository.releasePtmSlot(MOCK_TENANT.id, openSlot!.slotId);
+    expect(released.find((s) => s.slotId === openSlot!.slotId)?.isBooked).toBe(false);
   });
 });
