@@ -1,9 +1,13 @@
 import React from 'react';
 import { Bell } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { NoticeboardManager } from '@/components/modules/communication/noticeboard-manager';
 
-export default function AdminNoticesPage() {
+export default async function AdminNoticesPage() {
+  const auth = await getVerifiedAuthContext();
+  const { notices, acknowledgedIds } = await repository.getNotices(auth.tenantId, auth.userId);
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -25,7 +29,11 @@ export default function AdminNoticesPage() {
       </div>
 
       {/* Noticeboard Management Suite */}
-      <NoticeboardManager role="admin" />
+      <NoticeboardManager
+        role="admin"
+        initialNotices={notices}
+        initialAcknowledgedIds={acknowledgedIds}
+      />
     </div>
   );
 }

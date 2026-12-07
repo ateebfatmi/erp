@@ -8,7 +8,10 @@ import { NoticeboardManager } from '@/components/modules/communication/noticeboa
 
 export default async function StudentNoticesPage() {
   const auth = await getVerifiedAuthContext();
-  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const [enrollments, noticeData] = await Promise.all([
+    repository.getEnrollments(auth.tenantId),
+    repository.getNotices(auth.tenantId, auth.userId),
+  ]);
   const enr = enrollments[0];
   const classBadge = `${enr?.class_name || 'Class 10'}-${enr?.section_name || 'A'}`;
   const numericGrade = parseNumericGrade(enr?.class_name);
@@ -35,7 +38,12 @@ export default async function StudentNoticesPage() {
       </div>
 
       {/* Noticeboard dynamically scoped to enrolled class */}
-      <NoticeboardManager role="student" studentGrade={numericGrade} />
+      <NoticeboardManager
+        role="student"
+        studentGrade={numericGrade}
+        initialNotices={noticeData.notices}
+        initialAcknowledgedIds={noticeData.acknowledgedIds}
+      />
     </div>
   );
 }

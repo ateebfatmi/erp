@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -27,22 +27,34 @@ import {
   filterNoticesForAudience,
   searchNotices,
   getCalendarEventsForMonth,
-  recordNoticeAcknowledgement,
 } from '@/modules/communication/noticeboard';
+import {
+  publishNoticeAction,
+  acknowledgeNoticeAction,
+} from '@/modules/communication/actions';
 
 interface Props {
   role?: 'admin' | 'parent' | 'student' | 'teacher';
   studentGrade?: number;
+  initialNotices?: SchoolNotice[];
+  initialAcknowledgedIds?: string[];
 }
 
-export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props) {
+export function NoticeboardManager({
+  role = 'admin',
+  studentGrade = 12,
+  initialNotices = INITIAL_SCHOOL_CIRCULARS,
+  initialAcknowledgedIds = [],
+}: Props) {
   const [activeTab, setActiveTab] = useState<'circulars' | 'calendar' | 'publish'>('circulars');
-  const [notices, setNotices] = useState<SchoolNotice[]>(INITIAL_SCHOOL_CIRCULARS);
+  const [notices, setNotices] = useState<SchoolNotice[]>(initialNotices);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<NoticeCategory | 'ALL'>('ALL');
-  const [acknowledgedNotices, setAcknowledgedNotices] = useState<Record<string, boolean>>({});
+  const [acknowledgedNotices, setAcknowledgedNotices] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(initialAcknowledgedIds.map((id) => [id, true]))
+  );
   const [selectedMonth, setSelectedMonth] = useState<number>(11); // November
-  const idSeqRef = useRef(100);
+  const [isPending, startTransition] = useTransition();
 
   // New Notice Form State (Admin)
   const [newTitle, setNewTitle] = useState('');
@@ -62,45 +74,46 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
   const monthEvents = getCalendarEventsForMonth(STATUTORY_ACADEMIC_CALENDAR, effectiveYear, selectedMonth);
 
   const handleAcknowledge = (notice: SchoolNotice) => {
-    const res = recordNoticeAcknowledgement(notice, 'parent-mehta-01');
-    if (res.success) {
-      setNotices((prev) =>
-        prev.map((n) => (n.id === notice.id ? res.updatedNotice : n))
-      );
+    startTransition(async () => {
+      const res = await acknowledgeNoticeAction(notice.id);
+      if (!res.success || !res.notice) {
+        toast.error(res.error || 'Unable to acknowledge circular.');
+        return;
+      }
+      setNotices((prev) => prev.map((n) => (n.id === notice.id ? res.notice! : n)));
       setAcknowledgedNotices((prev) => ({ ...prev, [notice.id]: true }));
       toast.success(`Circular ${notice.circularNo} acknowledged and digital timestamp logged.`);
-    }
+    });
   };
 
   const handlePublishNotice = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle || !newSummary || !newContent) return;
 
-    const circularNo = `DPGA/CIR/2026-27/${String(notices.length + 85).padStart(3, '0')}`;
-    const seq = idSeqRef.current++;
-    const newNotice: SchoolNotice = {
-      id: `cir-${seq}`,
-      circularNo,
-      title: newTitle,
-      category: newCategory,
-      targetAudience: newAudience,
-      publishDate: new Date().toISOString().split('T')[0],
-      summary: newSummary,
-      content: newContent,
-      signedBy: 'Dr. Kavita Iyer (Principal)',
-      isPinned: newIsPinned,
-      acknowledgementRequired: newAckRequired,
-      readReceiptCount: 0,
-    };
+    startTransition(async () => {
+      const res = await publishNoticeAction({
+        title: newTitle,
+        category: newCategory,
+        targetAudience: newAudience,
+        summary: newSummary,
+        content: newContent,
+        isPinned: newIsPinned,
+        acknowledgementRequired: newAckRequired,
+      });
+      if (!res.success || !res.notice) {
+        toast.error(res.error || 'Unable to broadcast circular.');
+        return;
+      }
 
-    setNotices([newNotice, ...notices]);
-    setNewTitle('');
-    setNewSummary('');
-    setNewContent('');
-    setNewAckRequired(false);
-    setNewIsPinned(false);
-    setActiveTab('circulars');
-    toast.success(`Circular ${circularNo} published to ${newAudience.replace('_', ' ')}.`);
+      setNotices((prev) => [res.notice!, ...prev]);
+      setNewTitle('');
+      setNewSummary('');
+      setNewContent('');
+      setNewAckRequired(false);
+      setNewIsPinned(false);
+      setActiveTab('circulars');
+      toast.success(`Circular ${res.notice.circularNo} published across school portals.`);
+    });
   };
 
   const monthNames = [
@@ -551,9 +564,10 @@ export function NoticeboardManager({ role = 'admin', studentGrade = 12 }: Props)
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                  disabled={isPending}
+                  className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
                 >
-                  Broadcast Circular Instantly
+                  {isPending ? 'Broadcasting...' : 'Broadcast Circular Instantly'}
                 </Button>
               </div>
             </form>

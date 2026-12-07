@@ -40,6 +40,11 @@ import {
   TransferCertificateRecord,
 } from '@/modules/students/transfer-certificate';
 import { LeaveRequest, processLeaveDecision } from '@/modules/attendance/leave';
+import {
+  INITIAL_SCHOOL_CIRCULARS,
+  SchoolNotice,
+  recordNoticeAcknowledgement,
+} from '@/modules/communication/noticeboard';
 
 export interface PortalHomeworkRecord {
   id: string;
@@ -151,6 +156,9 @@ class ErpRepository {
       },
     },
   ];
+  private schoolNotices: Array<{ tenantId: string; record: SchoolNotice }> =
+    INITIAL_SCHOOL_CIRCULARS.map((record) => ({ tenantId: MOCK_TENANT.id, record }));
+  private acknowledgedNoticeKeys = new Set<string>();
   private homeworkAssignments: PortalHomeworkRecord[] = [
     {
       id: 'hw-1',
@@ -890,6 +898,62 @@ class ErpRepository {
     const updated = processLeaveDecision(this.leaveRequests[idx].record, decision, remarks);
     this.leaveRequests[idx] = { tenantId, record: updated };
     return updated;
+  }
+
+  // 9e. School Noticeboard & Acknowledgements
+  async getNotices(
+    tenantId: string,
+    userId = 'default'
+  ): Promise<{ notices: SchoolNotice[]; acknowledgedIds: string[] }> {
+    const notices = this.schoolNotices
+      .filter((entry) => entry.tenantId === tenantId)
+      .map((entry) => entry.record);
+    const prefix = `${tenantId}:${userId}:`;
+    const acknowledgedIds: string[] = [];
+    for (const key of this.acknowledgedNoticeKeys) {
+      if (key.startsWith(prefix)) {
+        acknowledgedIds.push(key.slice(prefix.length));
+      }
+    }
+    return { notices, acknowledgedIds };
+  }
+
+  async publishNotice(
+    tenantId: string,
+    payload: Omit<SchoolNotice, 'id' | 'circularNo' | 'publishDate' | 'readReceiptCount'>
+  ): Promise<SchoolNotice> {
+    const count = this.schoolNotices.filter((entry) => entry.tenantId === tenantId).length;
+    const circularNo = `DPGA/CIR/2026-27/${String(count + 85).padStart(3, '0')}`;
+    const created: SchoolNotice = {
+      ...payload,
+      id: `cir-${Date.now()}`,
+      circularNo,
+      publishDate: new Date().toISOString().split('T')[0],
+      readReceiptCount: 0,
+    };
+    this.schoolNotices.unshift({ tenantId, record: created });
+    return created;
+  }
+
+  async acknowledgeNotice(
+    tenantId: string,
+    noticeId: string,
+    userId = 'default'
+  ): Promise<SchoolNotice | null> {
+    const idx = this.schoolNotices.findIndex(
+      (entry) => entry.tenantId === tenantId && entry.record.id === noticeId
+    );
+    if (idx < 0) return null;
+
+    const dedupeKey = `${tenantId}:${userId}:${noticeId}`;
+    if (this.acknowledgedNoticeKeys.has(dedupeKey)) {
+      return this.schoolNotices[idx].record;
+    }
+
+    const res = recordNoticeAcknowledgement(this.schoolNotices[idx].record, userId);
+    this.schoolNotices[idx] = { tenantId, record: res.updatedNotice };
+    this.acknowledgedNoticeKeys.add(dedupeKey);
+    return res.updatedNotice;
   }
 
   // 10. Dashboard Analytics

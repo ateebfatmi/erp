@@ -7,6 +7,8 @@ import {
   INITIAL_SCHOOL_CIRCULARS,
   STATUTORY_ACADEMIC_CALENDAR,
 } from '../noticeboard';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('School Noticeboard & Circulars Engine', () => {
   it('filters notices correctly by audience role and student class level', () => {
@@ -68,5 +70,29 @@ describe('School Noticeboard & Circulars Engine', () => {
     const nonMandatory = INITIAL_SCHOOL_CIRCULARS[2]; // doesn't require ack
     const res2 = recordNoticeAcknowledgement(nonMandatory, 'parent-001');
     expect(res2.updatedNotice.readReceiptCount).toBe(nonMandatory.readReceiptCount);
+  });
+
+  it('persists newly published circulars and deduplicated acknowledgements via repository', async () => {
+    const published = await repository.publishNotice(MOCK_TENANT.id, {
+      title: 'Winter Uniform Transition Circular',
+      category: 'GENERAL',
+      targetAudience: 'ALL_SCHOOL',
+      summary: 'Blazers and winter trousers mandatory from Dec 15.',
+      content: 'All students from Grade 1 to Grade 12 must report in full winter uniform starting Dec 15.',
+      signedBy: 'Dr. Kavita Iyer (Principal)',
+      isPinned: true,
+      acknowledgementRequired: true,
+    });
+
+    const parentView = await repository.getNotices(MOCK_TENANT.id, 'parent-qa-01');
+    expect(parentView.notices.some((n) => n.id === published.id)).toBe(true);
+
+    const ackedOnce = await repository.acknowledgeNotice(MOCK_TENANT.id, published.id, 'parent-qa-01');
+    const ackedTwice = await repository.acknowledgeNotice(MOCK_TENANT.id, published.id, 'parent-qa-01');
+    expect(ackedOnce?.readReceiptCount).toBe(1);
+    expect(ackedTwice?.readReceiptCount).toBe(1);
+
+    const afterAck = await repository.getNotices(MOCK_TENANT.id, 'parent-qa-01');
+    expect(afterAck.acknowledgedIds).toContain(published.id);
   });
 });
