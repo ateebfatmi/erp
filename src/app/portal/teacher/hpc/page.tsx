@@ -1,9 +1,14 @@
 import React from 'react';
 import { Sparkles, Award } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { HolisticProgressManager } from '@/components/modules/assessment/holistic-progress-manager';
 
-export default function TeacherHpcPage() {
+export default async function TeacherHpcPage() {
+  const auth = await getVerifiedAuthContext();
+  const faculty = await resolveActiveFaculty(auth.tenantId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -17,7 +22,7 @@ export default function TeacherHpcPage() {
             PARAKH framework assessment synthesizing Learner Self-Reflection, Peer Assessment, Class Teacher Anecdotal Records, and Parent Observations.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Badge className="bg-indigo-100 text-indigo-800 border-indigo-200 flex items-center gap-1">
             <Award className="h-3 w-3" />
             PARAKH Certified
@@ -26,7 +31,7 @@ export default function TeacherHpcPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <HolisticProgressManager role="teacher" />
+      <HolisticProgressManager role="teacher" teacherName={faculty?.full_name} />
     </div>
   );
 }

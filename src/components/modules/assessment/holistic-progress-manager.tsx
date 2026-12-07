@@ -31,6 +31,7 @@ interface Props {
   studentName?: string;
   gradeSection?: string;
   admissionNo?: string;
+  teacherName?: string;
 }
 
 export function HolisticProgressManager({
@@ -38,6 +39,7 @@ export function HolisticProgressManager({
   studentName,
   gradeSection,
   admissionNo,
+  teacherName = 'Mrs. Sunita Deshmukh',
 }: Props) {
   const [hpc, setHpc] = useState<HolisticProgressCard>(() => ({
     ...INITIAL_HPC_RECORDS[0],
@@ -83,8 +85,8 @@ export function HolisticProgressManager({
     setHpc((prev) => ({
       ...prev,
       teacherAnecdotal: {
-        teacherId: 'tch-01',
-        teacherName: 'Smt. Ananya Sen (Class Teacher)',
+        teacherId: 'emp-002',
+        teacherName: `${teacherName} (Class Teacher)`,
         classSection: prev.gradeSection,
         anecdotalNotes: teacherNotes,
         keyStrengthsObserved: prev.teacherAnecdotal?.keyStrengthsObserved || [
