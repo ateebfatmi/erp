@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { repository } from '@/lib/database/repository';
-import { MOCK_ATTENDANCE, MOCK_TENANT } from '@/lib/database/mock-data';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 import {
   buildReportDataset,
   generateReportExcelBuffer,
@@ -31,11 +31,13 @@ export async function GET(request: NextRequest) {
     const format: ReportFormat = rawFormat === 'pdf' ? 'pdf' : 'xlsx';
 
     const tenant = (await repository.getTenantBySlug(auth.tenantId)) || MOCK_TENANT;
-    const [enrollments, employees, transactions, libraryBooks] = await Promise.all([
+    const latestAttendanceDate = await repository.getLatestAttendanceDate(auth.tenantId);
+    const [enrollments, employees, transactions, libraryBooks, attendance] = await Promise.all([
       repository.getEnrollments(auth.tenantId),
       repository.getEmployees(auth.tenantId),
       repository.getFeeTransactions(auth.tenantId),
       repository.getLibraryBooks(auth.tenantId),
+      repository.getAttendanceByDate(auth.tenantId, latestAttendanceDate),
     ]);
 
     const dataset = buildReportDataset(reportId, {
@@ -43,7 +45,7 @@ export async function GET(request: NextRequest) {
       enrollments,
       employees,
       transactions,
-      attendance: MOCK_ATTENDANCE.filter((a) => a.tenant_id === auth.tenantId),
+      attendance,
       libraryBooks,
     });
 

@@ -129,7 +129,7 @@ export function UnifiedStudentsHub({
       {/* Tab 2: Transfer Certificate Desk */}
       {activeTab === 'tc' && (
         <div className="space-y-4">
-          <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl text-xs text-blue-800 flex items-center justify-between">
+          <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl text-xs text-blue-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <FileCheck className="h-4 w-4 text-blue-600 shrink-0" />
               <span>
@@ -145,7 +145,7 @@ export function UnifiedStudentsHub({
       {/* Tab 3: No-Dues Clearance Matrix */}
       {activeTab === 'clearance' && (
         <div className="space-y-4">
-          <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-xl text-xs text-emerald-800 flex items-center justify-between">
+          <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-xl text-xs text-emerald-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
               <span>
@@ -161,7 +161,7 @@ export function UnifiedStudentsHub({
       {/* Tab 4: Pastoral Care & Merits */}
       {activeTab === 'discipline' && (
         <div className="space-y-4">
-          <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl text-xs text-amber-800 flex items-center justify-between">
+          <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl text-xs text-amber-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Trophy className="h-4 w-4 text-amber-600 shrink-0" />
               <span>
@@ -177,7 +177,7 @@ export function UnifiedStudentsHub({
       {/* Tab 5: CWSN IEP & Accommodations */}
       {activeTab === 'cwsn' && (
         <div className="space-y-4">
-          <div className="bg-teal-50 border border-teal-200 p-4 rounded-xl text-xs text-teal-800 flex items-center justify-between">
+          <div className="bg-teal-50 border border-teal-200 p-4 rounded-xl text-xs text-teal-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <HeartHandshake className="h-4 w-4 text-teal-600 shrink-0" />
               <span>
@@ -193,7 +193,7 @@ export function UnifiedStudentsHub({
       {/* Tab 6: Inclusive Multi-Disciplinary Resource Room */}
       {activeTab === 'resource-room' && (
         <div className="space-y-4">
-          <div className="bg-purple-50 border border-purple-200 p-4 rounded-xl text-xs text-purple-800 flex items-center justify-between">
+          <div className="bg-purple-50 border border-purple-200 p-4 rounded-xl text-xs text-purple-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Building className="h-4 w-4 text-purple-600 shrink-0" />
               <span>

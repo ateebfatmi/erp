@@ -118,7 +118,7 @@ export default function PlatformDashboardPage() {
 
       {/* Tenant Directory */}
       <Card>
-        <CardHeader className="p-4 border-b border-slate-200 flex flex-row items-center justify-between">
+        <CardHeader className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <CardTitle className="text-sm font-semibold">
             Institutional Tenants & Subscriptions
           </CardTitle>
@@ -144,7 +144,7 @@ export default function PlatformDashboardPage() {
                       {t.name}
                     </td>
                     <td className="py-3 px-3 font-mono text-blue-600">
-                      {t.slug}.platformdomain.com
+                      {t.slug}.vidyaos.app
                     </td>
                     <td className="py-3 px-3">
                       <Badge variant="outline">{t.affiliation}</Badge>
