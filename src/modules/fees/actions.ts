@@ -62,7 +62,9 @@ export async function recordFeePaymentAction(payload: {
     razorpayPaymentId: payload.razorpayPaymentId,
   });
 
+  revalidatePath('/portal/admin');
   revalidatePath('/portal/admin/fees');
+  revalidatePath('/portal/parent');
   revalidatePath('/portal/parent/fees');
   return { success: true, transaction };
 }

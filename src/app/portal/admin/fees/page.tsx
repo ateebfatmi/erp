@@ -294,7 +294,9 @@ export default async function FeesPage({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {transactions.map((tx) => (
+                    {transactions.map((tx) => {
+                      const txEnrollment = enrollments.find((e) => e.id === tx.enrollment_id);
+                      return (
                       <tr key={tx.id} className="hover:bg-slate-50/50">
                         <td className="px-4 py-3 font-mono font-semibold text-slate-900">
                           {tx.receipt_number}
@@ -314,7 +316,14 @@ export default async function FeesPage({
                           {formatCurrency(tx.total_amount)}
                         </td>
                         <td className="px-4 py-3 text-right space-x-2.5 whitespace-nowrap">
-                          <TriplicateReceiptTriggerButton tx={tx} compact />
+                          <TriplicateReceiptTriggerButton
+                            tx={tx}
+                            studentName={txEnrollment?.student?.full_name || tx.student_name}
+                            admissionNumber={txEnrollment?.student?.admission_number || tx.admission_number}
+                            className={txEnrollment?.class_name || 'Class 10'}
+                            sectionName={txEnrollment?.section_name || 'A'}
+                            compact
+                          />
                           <a
                             href={`/api/documents/fee-receipt/${tx.id}`}
                             target="_blank"
@@ -325,7 +334,8 @@ export default async function FeesPage({
                           </a>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -51,6 +52,11 @@ export function ParentFeesClient({
         unpaidAllocations.map((a) => a.id),
         totalDue
       );
+      toast.success(
+        `Fee payment of ${formatCurrency(totalDue)} confirmed for ${child?.student?.full_name || 'student'}. Official receipt issued.`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to process fee payment right now.');
     } finally {
       setPaying(false);
     }
@@ -197,6 +203,8 @@ export function ParentFeesClient({
                           </span>
                           <TriplicateReceiptTriggerButton
                             tx={tx}
+                            studentName={child?.student?.full_name}
+                            admissionNumber={child?.student?.admission_number}
                             className={child?.class_name || 'Class 10'}
                             sectionName={child?.section_name || 'A'}
                             compact={false}
@@ -263,7 +271,7 @@ export function ParentFeesClient({
         <ParentTaxCertificateManager
           key={child?.id || 'enr-aarav'}
           studentName={child?.student?.full_name || 'Aarav Mehta'}
-          admissionNumber={child?.student?.admission_number || 'ADM-2024-001'}
+          admissionNumber={child?.student?.admission_number || 'DPGA/2021/1042'}
           gradeClass={`${child?.class_name || 'Class 10'}${child?.section_name || 'A'}`}
         />
       )}

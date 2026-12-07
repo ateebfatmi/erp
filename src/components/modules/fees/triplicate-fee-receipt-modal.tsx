@@ -136,7 +136,7 @@ export function TriplicateFeeReceiptModal({ receipt, onClose }: TriplicateFeeRec
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
       <div className="w-full max-w-3xl bg-white rounded-xl shadow-2xl border border-slate-200 p-6 my-8 animate-in zoom-in-95 duration-150">
         {/* Action Controls (Hidden on Print) */}
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-200 no-print">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-200 no-print">
           <div className="flex items-center gap-2">
             <CreditCard className="h-5 w-5 text-emerald-600" />
             <div>
@@ -213,14 +213,21 @@ export function buildFeeReceiptFromTransaction(
   const tuitionPart = Math.round(tx.total_amount * 0.75);
   const facilityPart = tx.total_amount - tuitionPart;
 
+  const resolvedStudentName = overrides?.studentName || tx.student_name || 'Aarav Mehta';
+  const surname = resolvedStudentName.trim().split(' ').slice(-1)[0] || 'Mehta';
+  const defaultFatherName =
+    resolvedStudentName === 'Aarav Mehta' || resolvedStudentName === 'Diya Mehta'
+      ? 'Shri Rajesh Mehta'
+      : `Shri ${surname}`;
+
   return {
     receiptNo: tx.receipt_number,
     receiptDate: formatDate(tx.recorded_at),
-    studentName: tx.student_name || 'Aarav Mehta',
-    admissionNo: tx.admission_number || 'DPGA/2021/1042',
+    studentName: resolvedStudentName,
+    admissionNo: overrides?.admissionNo || tx.admission_number || 'DPGA/2021/1042',
     className: 'Class 10',
     sectionName: 'A',
-    fatherName: 'Shri Rajesh Mehta',
+    fatherName: defaultFatherName,
     termName: 'Quarter 4 (AY 2025-26)',
     academicYear: '2025-26',
     paymentMode: PAYMENT_MODE_LABELS[tx.payment_method] || 'UPI',
@@ -239,17 +246,26 @@ export function buildFeeReceiptFromTransaction(
 
 export function TriplicateReceiptTriggerButton({
   tx,
+  studentName,
+  admissionNumber,
   className = 'Class 10',
   sectionName = 'A',
   compact = true,
 }: {
   tx: FeeTransaction;
+  studentName?: string;
+  admissionNumber?: string;
   className?: string;
   sectionName?: string;
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const receipt = buildFeeReceiptFromTransaction(tx, { className, sectionName });
+  const receipt = buildFeeReceiptFromTransaction(tx, {
+    studentName: studentName || tx.student_name,
+    admissionNo: admissionNumber || tx.admission_number,
+    className,
+    sectionName,
+  });
 
   return (
     <>
