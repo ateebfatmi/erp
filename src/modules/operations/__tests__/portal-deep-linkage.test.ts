@@ -8,6 +8,7 @@ import {
 import { resolvePortalRoleFromPath } from '@/lib/portal/role';
 import { resolveEnrollmentByIdentifier } from '@/lib/portal/enrollment-lookup';
 import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
+import { repository } from '@/lib/database/repository';
 
 // 1. Certificate Issuance & Request Logic
 interface CertificateRequestPayload {
@@ -187,6 +188,37 @@ describe('Student & Parent Deep Linkage and Demo Suite', () => {
       const faculty = await resolveActiveFaculty(MOCK_TENANT.id);
       expect(faculty?.id).toBe('emp-002');
       expect(faculty?.full_name).toBe('Mrs. Sunita Deshmukh');
+    });
+
+    it('persists exam marks and attendance updates across repository reads', async () => {
+      const saveRes = await repository.saveExamMarks(MOCK_TENANT.id, [
+        {
+          scheduleId: 'sched-mid-mat',
+          enrollmentId: 'enr-rohan',
+          marksObtained: 77,
+          isAbsent: false,
+          subjectName: 'Mathematics Standard',
+          maxMarks: 80,
+        },
+      ]);
+      expect(saveRes.savedCount).toBe(1);
+
+      const rohanMarks = await repository.getExamMarksByEnrollment(MOCK_TENANT.id, 'enr-rohan');
+      const mathMark = rohanMarks.find((m) => m.schedule_id === 'sched-mid-mat');
+      expect(mathMark?.marks_obtained).toBe(77);
+
+      await repository.markAttendance(MOCK_TENANT.id, [
+        {
+          enrollmentId: 'enr-rohan',
+          attendanceDate: '2026-12-07',
+          status: 'present',
+          remarks: 'Cleared medical fitness',
+        },
+      ]);
+      const latestDate = await repository.getLatestAttendanceDate(MOCK_TENANT.id);
+      expect(latestDate).toBe('2026-12-07');
+      const dayRecords = await repository.getAttendanceByDate(MOCK_TENANT.id, '2026-12-07');
+      expect(dayRecords.find((r) => r.enrollment_id === 'enr-rohan')?.status).toBe('present');
     });
   });
 });

@@ -28,7 +28,7 @@ interface ParentTaxCertificateProps {
 
 export function ParentTaxCertificateManager({
   studentName = 'Aarav Mehta',
-  admissionNumber = 'ADM-2024-001',
+  admissionNumber = 'DPGA/2021/1042',
   gradeClass = 'Class 10A',
 }: ParentTaxCertificateProps) {
   const [financialYear, setFinancialYear] = useState<string>('2026-27');
