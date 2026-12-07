@@ -88,6 +88,20 @@ import {
   type InfirmaryVisitRecord,
   type StudentHealthCard,
 } from '@/modules/health/infirmary';
+import {
+  CANTEEN_MENU,
+  INITIAL_CANTEEN_TRANSACTIONS,
+  INITIAL_STUDENT_WALLET,
+  processCanteenPurchase,
+  rechargeWallet,
+  type CanteenTransaction,
+  type StudentCanteenWallet,
+} from '@/modules/facilities/canteen';
+import {
+  INITIAL_FACILITY_BOOKINGS,
+  createFacilityReservation,
+  type FacilityReservation,
+} from '@/modules/facilities/resource-booking';
 
 export interface PortalHomeworkRecord {
   id: string;
@@ -390,6 +404,9 @@ class ErpRepository {
     string,
     Array<{ id: string; studentId: string; studentName: string; reason: string; duration: string; type: string; submittedAt: string }>
   >();
+  private canteenWalletsByTenant = new Map<string, Map<string, StudentCanteenWallet>>();
+  private canteenTransactionsByTenant = new Map<string, CanteenTransaction[]>();
+  private facilityBookingsByTenant = new Map<string, FacilityReservation[]>();
 
   private ensureHealthState(tenantId: string): {
     cards: StudentHealthCard[];
@@ -1874,6 +1891,144 @@ class ErpRepository {
     };
     this.medicalExemptionsByTenant.set(tenantId, [created, ...list]);
     return created;
+  }
+
+  // 9n. Canteen Smart Wallet & Shared Facility Bookings
+  private ensureCanteenWallet(
+    tenantId: string,
+    studentId = 'enr-aarav',
+    studentName?: string,
+    classSection?: string
+  ): StudentCanteenWallet {
+    let map = this.canteenWalletsByTenant.get(tenantId);
+    if (!map) {
+      map = new Map<string, StudentCanteenWallet>();
+      map.set('enr-aarav', {
+        ...INITIAL_STUDENT_WALLET,
+        studentId: 'enr-aarav',
+        studentName: 'Aarav Sharma',
+        classSection: 'Class 10-A',
+      });
+      this.canteenWalletsByTenant.set(tenantId, map);
+    }
+    let wallet = map.get(studentId);
+    if (!wallet) {
+      wallet = {
+        ...INITIAL_STUDENT_WALLET,
+        studentId,
+        studentName: studentName || 'Aarav Sharma',
+        classSection: classSection || 'Class 10-A',
+      };
+      map.set(studentId, wallet);
+    }
+    return wallet;
+  }
+
+  async getCanteenState(
+    tenantId: string,
+    studentId = 'enr-aarav',
+    studentName?: string,
+    classSection?: string
+  ): Promise<{ wallet: StudentCanteenWallet; transactions: CanteenTransaction[] }> {
+    const wallet = this.ensureCanteenWallet(tenantId, studentId, studentName, classSection);
+    let txns = this.canteenTransactionsByTenant.get(tenantId);
+    if (!txns) {
+      txns = structuredClone(INITIAL_CANTEEN_TRANSACTIONS);
+      this.canteenTransactionsByTenant.set(tenantId, txns);
+    }
+    return {
+      wallet: { ...wallet, allergenAlerts: [...wallet.allergenAlerts] },
+      transactions: txns.map((t) => ({ ...t })),
+    };
+  }
+
+  async rechargeCanteenWallet(
+    tenantId: string,
+    studentId: string,
+    amount: number,
+    studentName?: string,
+    classSection?: string
+  ): Promise<StudentCanteenWallet> {
+    const current = this.ensureCanteenWallet(tenantId, studentId, studentName, classSection);
+    const updated = rechargeWallet(current, amount);
+    this.canteenWalletsByTenant.get(tenantId)!.set(studentId, updated);
+    return { ...updated, allergenAlerts: [...updated.allergenAlerts] };
+  }
+
+  async updateCanteenLimit(
+    tenantId: string,
+    studentId: string,
+    dailySpendLimit: number,
+    studentName?: string,
+    classSection?: string
+  ): Promise<StudentCanteenWallet> {
+    const current = this.ensureCanteenWallet(tenantId, studentId, studentName, classSection);
+    const updated: StudentCanteenWallet = {
+      ...current,
+      dailySpendLimit,
+    };
+    this.canteenWalletsByTenant.get(tenantId)!.set(studentId, updated);
+    return { ...updated, allergenAlerts: [...updated.allergenAlerts] };
+  }
+
+  async checkoutCanteenPurchase(
+    tenantId: string,
+    studentId: string,
+    itemId: string,
+    quantity: number
+  ): Promise<{
+    allowed: boolean;
+    wallet: StudentCanteenWallet;
+    transaction: CanteenTransaction;
+    transactions: CanteenTransaction[];
+    errorMessage?: string;
+  }> {
+    const item = CANTEEN_MENU.find((m) => m.id === itemId) || CANTEEN_MENU[0];
+    const current = this.ensureCanteenWallet(tenantId, studentId);
+    const state = await this.getCanteenState(tenantId, studentId);
+    const res = processCanteenPurchase(current, item, quantity);
+
+    if (res.success) {
+      this.canteenWalletsByTenant.get(tenantId)!.set(studentId, res.updatedWallet);
+    }
+    const nextTxns = [res.transaction, ...state.transactions];
+    this.canteenTransactionsByTenant.set(tenantId, nextTxns);
+    return {
+      allowed: res.success,
+      wallet: { ...res.updatedWallet, allergenAlerts: [...res.updatedWallet.allergenAlerts] },
+      transaction: res.transaction,
+      transactions: nextTxns.map((t) => ({ ...t })),
+      errorMessage: res.errorMessage,
+    };
+  }
+
+  async getFacilityBookings(tenantId: string): Promise<FacilityReservation[]> {
+    let list = this.facilityBookingsByTenant.get(tenantId);
+    if (!list) {
+      list = structuredClone(INITIAL_FACILITY_BOOKINGS);
+      this.facilityBookingsByTenant.set(tenantId, list);
+    }
+    return list.map((b) => ({ ...b }));
+  }
+
+  async bookFacilitySlot(
+    tenantId: string,
+    payload: Omit<FacilityReservation, 'id' | 'status'>
+  ): Promise<{ allowed: boolean; bookings: FacilityReservation[]; errorMessage?: string }> {
+    const current = await this.getFacilityBookings(tenantId);
+    const res = createFacilityReservation(current, {
+      ...payload,
+      id: `res-${Date.now()}`,
+      status: 'CONFIRMED',
+    });
+    if (res.success) {
+      this.facilityBookingsByTenant.set(tenantId, res.updatedBookings);
+    }
+    return {
+      allowed: res.success,
+      bookings: (res.success ? res.updatedBookings : current).map((b) => ({ ...b })),
+      errorMessage: res.errorMessage,
+    };
   }
 
   // 10. Dashboard Analytics

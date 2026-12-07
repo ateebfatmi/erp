@@ -5,6 +5,8 @@ import {
   CANTEEN_MENU,
   INITIAL_STUDENT_WALLET,
 } from '../canteen';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('Campus Canteen Smart Wallet & Meal Token Engine', () => {
   it('successfully processes purchase when balance and daily cap are valid', () => {
@@ -52,5 +54,23 @@ describe('Campus Canteen Smart Wallet & Meal Token Engine', () => {
     const recharged = rechargeWallet(wallet, 500);
 
     expect(recharged.balance).toBe(600);
+  });
+
+  it('persists wallet recharge, spend cap update, and POS transactions across Parent and Admin canteen', async () => {
+    const before = await repository.getCanteenState(MOCK_TENANT.id, 'enr-aarav');
+    const recharged = await repository.rechargeCanteenWallet(MOCK_TENANT.id, 'enr-aarav', 250);
+    expect(recharged.balance).toBe(before.wallet.balance + 250);
+
+    const updatedCap = await repository.updateCanteenLimit(MOCK_TENANT.id, 'enr-aarav', 300);
+    expect(updatedCap.dailySpendLimit).toBe(300);
+
+    const checkout = await repository.checkoutCanteenPurchase(
+      MOCK_TENANT.id,
+      'enr-aarav',
+      CANTEEN_MENU[0].id,
+      1
+    );
+    expect(checkout.allowed).toBe(true);
+    expect(checkout.wallet.balance).toBe(updatedCap.balance - CANTEEN_MENU[0].price);
   });
 });

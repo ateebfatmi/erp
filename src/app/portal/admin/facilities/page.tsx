@@ -1,9 +1,13 @@
 import React from 'react';
 import { Layers, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { ResourceBookingManager } from '@/components/modules/facilities/resource-booking-manager';
 
-export default function AdminFacilitiesDeskPage() {
+export default async function AdminFacilitiesDeskPage() {
+  const auth = await getVerifiedAuthContext();
+  const bookings = await repository.getFacilityBookings(auth.tenantId);
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -26,7 +30,7 @@ export default function AdminFacilitiesDeskPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <ResourceBookingManager role="admin" />
+      <ResourceBookingManager role="admin" initialBookings={bookings} />
     </div>
   );
 }

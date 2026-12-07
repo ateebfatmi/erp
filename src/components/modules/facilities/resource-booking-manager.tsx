@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,26 +21,30 @@ import {
   FacilityReservation,
   INITIAL_CAMPUS_FACILITIES,
   INITIAL_FACILITY_BOOKINGS,
-  createFacilityReservation,
-  checkFacilityCollision,
 } from '@/modules/facilities/resource-booking';
+import { createFacilityReservationAction } from '@/modules/facilities/actions';
 
 interface Props {
   role?: 'teacher' | 'admin';
   currentTeacherId?: string;
   currentTeacherName?: string;
+  initialBookings?: FacilityReservation[];
 }
 
 export function ResourceBookingManager({
   role = 'teacher',
   currentTeacherId = 'emp-002',
   currentTeacherName = 'Mrs. Sunita Deshmukh (PGT Mathematics)',
+  initialBookings,
 }: Props) {
   const [facilities] = useState<CampusFacility[]>(INITIAL_CAMPUS_FACILITIES);
-  const [bookings, setBookings] = useState<FacilityReservation[]>(INITIAL_FACILITY_BOOKINGS);
+  const [bookings, setBookings] = useState<FacilityReservation[]>(
+    initialBookings && initialBookings.length > 0 ? initialBookings : INITIAL_FACILITY_BOOKINGS
+  );
   const [selectedDate, setSelectedDate] = useState<string>('2024-11-29');
   const [activeTab, setActiveTab] = useState<'schedule' | 'newBooking'>('schedule');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
 
   // New Booking Form State
   const [bookingFacilityId, setBookingFacilityId] = useState<string>('fac-01');
@@ -57,30 +62,33 @@ export function ResourceBookingManager({
     const facility = facilities.find((f) => f.id === bookingFacilityId);
     if (!facility) return;
 
-    const newRes: FacilityReservation = {
-      id: `res-${Date.now()}`,
-      facilityId: facility.id,
-      facilityName: facility.name,
-      date: selectedDate,
-      periodNo: bookingPeriod,
-      teacherId: currentTeacherId,
-      teacherName: currentTeacherName,
-      classGrade: bookingClass,
-      section: bookingSection,
-      sessionPurpose: bookingPurpose,
-      status: 'CONFIRMED',
-    };
+    startTransition(async () => {
+      const res = await createFacilityReservationAction({
+        facilityId: facility.id,
+        facilityName: facility.name,
+        date: selectedDate,
+        periodNo: bookingPeriod,
+        teacherId: currentTeacherId,
+        teacherName: currentTeacherName,
+        classGrade: bookingClass,
+        section: bookingSection,
+        sessionPurpose: bookingPurpose,
+      });
 
-    const res = createFacilityReservation(bookings, newRes);
-    if (res.success) {
-      setBookings(res.updatedBookings);
-      setBookingPurpose('');
-      setActiveTab('schedule');
-      setFeedback(`Slot confirmed! ${facility.name} reserved for Period ${bookingPeriod} on ${selectedDate}.`);
-    } else {
-      setFeedback(`Collision Block: ${res.errorMessage}`);
-    }
-    setTimeout(() => setFeedback(null), 5000);
+      if (res.success && res.bookings) {
+        setBookings(res.bookings);
+        setBookingPurpose('');
+        setActiveTab('schedule');
+        const msg = `Slot confirmed! ${facility.name} reserved for Period ${bookingPeriod} on ${selectedDate}.`;
+        setFeedback(msg);
+        toast.success(msg);
+      } else {
+        const msg = `Collision Block: ${res.error}`;
+        setFeedback(msg);
+        toast.error(msg);
+      }
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (

@@ -1,9 +1,13 @@
 import React from 'react';
 import { UtensilsCrossed } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { CanteenManager } from '@/components/modules/facilities/canteen-manager';
 
-export default function AdminCanteenPage() {
+export default async function AdminCanteenPage() {
+  const auth = await getVerifiedAuthContext();
+  const state = await repository.getCanteenState(auth.tenantId, 'enr-aarav');
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -25,7 +29,14 @@ export default function AdminCanteenPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <CanteenManager role="admin" />
+      <CanteenManager
+        role="admin"
+        studentId={state.wallet.studentId}
+        studentName={state.wallet.studentName}
+        classSection={state.wallet.classSection}
+        initialWallet={state.wallet}
+        initialTransactions={state.transactions}
+      />
     </div>
   );
 }

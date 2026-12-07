@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,31 +25,49 @@ import {
   CANTEEN_MENU,
   INITIAL_STUDENT_WALLET,
   INITIAL_CANTEEN_TRANSACTIONS,
-  processCanteenPurchase,
-  rechargeWallet,
 } from '@/modules/facilities/canteen';
+import {
+  rechargeCanteenWalletAction,
+  updateCanteenLimitAction,
+  checkoutCanteenPosAction,
+} from '@/modules/facilities/actions';
 
 interface Props {
   role?: 'parent' | 'admin';
+  studentId?: string;
   studentName?: string;
   classSection?: string;
+  initialWallet?: StudentCanteenWallet;
+  initialTransactions?: CanteenTransaction[];
 }
 
 export function CanteenManager({
   role = 'parent',
+  studentId = 'enr-aarav',
   studentName = 'Aarav Mehta',
   classSection = 'Class 10-A',
+  initialWallet,
+  initialTransactions,
 }: Props) {
-  const [wallet, setWallet] = useState<StudentCanteenWallet>(() => ({
-    ...INITIAL_STUDENT_WALLET,
-    studentName,
-    classSection,
-  }));
-  const [transactions, setTransactions] = useState<CanteenTransaction[]>(INITIAL_CANTEEN_TRANSACTIONS);
+  const [wallet, setWallet] = useState<StudentCanteenWallet>(
+    () =>
+      initialWallet || {
+        ...INITIAL_STUDENT_WALLET,
+        studentId,
+        studentName,
+        classSection,
+      }
+  );
+  const [transactions, setTransactions] = useState<CanteenTransaction[]>(
+    initialTransactions && initialTransactions.length > 0
+      ? initialTransactions
+      : INITIAL_CANTEEN_TRANSACTIONS
+  );
   const [menu] = useState<CanteenMenuItem[]>(CANTEEN_MENU);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [customRecharge, setCustomRecharge] = useState<number>(500);
   const [newLimit, setNewLimit] = useState<number>(wallet.dailySpendLimit);
+  const [, startTransition] = useTransition();
 
   // Admin POS selection
   const [selectedItem, setSelectedItem] = useState<CanteenMenuItem>(menu[0]);
@@ -56,28 +75,69 @@ export function CanteenManager({
 
   const handleUpdateLimit = (e: React.FormEvent) => {
     e.preventDefault();
-    setWallet((prev) => ({ ...prev, dailySpendLimit: Number(newLimit) }));
-    setFeedback(`Daily canteen allowance cap updated to ₹${newLimit} per school day.`);
-    setTimeout(() => setFeedback(null), 4000);
+    startTransition(async () => {
+      const res = await updateCanteenLimitAction({
+        studentId: wallet.studentId,
+        dailySpendLimit: Number(newLimit),
+        studentName: wallet.studentName,
+        classSection: wallet.classSection,
+      });
+      if (!res.success || !res.wallet) {
+        toast.error(res.error || 'Unable to update spend limit.');
+        return;
+      }
+      setWallet(res.wallet);
+      const msg = `Daily canteen allowance cap updated to ₹${res.wallet.dailySpendLimit} per school day.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   const handleRecharge = (amount: number) => {
-    setWallet((prev) => rechargeWallet(prev, amount));
-    setFeedback(`Simulated credit of ₹${amount} loaded to ${wallet.studentName}’s Smart RFID card.`);
-    setTimeout(() => setFeedback(null), 4000);
+    startTransition(async () => {
+      const res = await rechargeCanteenWalletAction({
+        studentId: wallet.studentId,
+        amount,
+        studentName: wallet.studentName,
+        classSection: wallet.classSection,
+      });
+      if (!res.success || !res.wallet) {
+        toast.error(res.error || 'Unable to recharge wallet.');
+        return;
+      }
+      setWallet(res.wallet);
+      const msg = `Credit of ₹${amount} loaded to ${res.wallet.studentName}’s Smart RFID card (New Balance: ₹${res.wallet.balance}).`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   const handlePosCheckout = () => {
-    const res = processCanteenPurchase(wallet, selectedItem, purchaseQty);
-    if (res.success) {
-      setWallet(res.updatedWallet);
-      setTransactions([res.transaction, ...transactions]);
-      setFeedback(`Payment Settled: ₹${res.transaction.totalAmount} deducted for ${res.transaction.itemName}. Token generated.`);
-    } else {
-      setTransactions([res.transaction, ...transactions]);
-      setFeedback(`Transaction Blocked: ${res.errorMessage}`);
-    }
-    setTimeout(() => setFeedback(null), 5000);
+    startTransition(async () => {
+      const res = await checkoutCanteenPosAction({
+        studentId: wallet.studentId,
+        itemId: selectedItem.id,
+        quantity: purchaseQty,
+      });
+      if (!res.success || !res.wallet || !res.transaction || !res.transactions) {
+        toast.error(res.error || 'Checkout failed.');
+        return;
+      }
+      setWallet(res.wallet);
+      setTransactions(res.transactions);
+      if (res.allowed) {
+        const msg = `Payment Settled: ₹${res.transaction.totalAmount} deducted for ${res.transaction.itemName}. Token generated.`;
+        setFeedback(msg);
+        toast.success(msg);
+      } else {
+        const msg = `Transaction Blocked: ${res.errorMessage}`;
+        setFeedback(msg);
+        toast.error(msg);
+      }
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (

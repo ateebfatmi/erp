@@ -5,6 +5,8 @@ import {
   INITIAL_FACILITY_BOOKINGS,
   FacilityReservation,
 } from '../resource-booking';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('Campus Shared Facilities & Special Lab Resource Booking Engine', () => {
   it('detects period collisions when a facility is already reserved', () => {
@@ -74,5 +76,33 @@ describe('Campus Shared Facilities & Special Lab Resource Booking Engine', () =>
 
     expect(success).toBe(false);
     expect(errorMessage).toContain('Facility already reserved for Period 3');
+  });
+
+  it('persists facility bookings and enforces collision blocks across Teacher and Admin desks', async () => {
+    const ok = await repository.bookFacilitySlot(MOCK_TENANT.id, {
+      facilityId: 'fac-02',
+      facilityName: 'Robotics & AI Studio',
+      date: '2024-11-29',
+      periodNo: 6,
+      teacherId: 'emp-002',
+      teacherName: 'Priya Nair',
+      classGrade: 10,
+      section: 'A',
+      sessionPurpose: 'Robotics Sensor Workshop',
+    });
+    expect(ok.allowed).toBe(true);
+
+    const dup = await repository.bookFacilitySlot(MOCK_TENANT.id, {
+      facilityId: 'fac-02',
+      facilityName: 'Robotics & AI Studio',
+      date: '2024-11-29',
+      periodNo: 6,
+      teacherId: 'emp-003',
+      teacherName: 'Rajeshwar Sharma',
+      classGrade: 10,
+      section: 'B',
+      sessionPurpose: 'Duplicate slot test',
+    });
+    expect(dup.allowed).toBe(false);
   });
 });

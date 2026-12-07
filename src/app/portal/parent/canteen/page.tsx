@@ -2,6 +2,7 @@ import React from 'react';
 import { CreditCard, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveParentChildContext } from '@/lib/portal/parent-context';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { CanteenManager } from '@/components/modules/facilities/canteen-manager';
@@ -17,6 +18,8 @@ export default async function ParentCanteenPage({
     auth.tenantId,
     resolved.childId
   );
+  const enrollmentId = child?.id || 'enr-aarav';
+  const state = await repository.getCanteenState(auth.tenantId, enrollmentId, childName, classLabel);
 
   return (
     <div className="space-y-6">
@@ -45,10 +48,13 @@ export default async function ParentCanteenPage({
 
       {/* Main Interactive Suite */}
       <CanteenManager
-        key={child?.id || 'enr-aarav'}
+        key={enrollmentId}
         role="parent"
+        studentId={enrollmentId}
         studentName={childName}
         classSection={classLabel}
+        initialWallet={state.wallet}
+        initialTransactions={state.transactions}
       />
     </div>
   );

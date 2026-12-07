@@ -2,12 +2,16 @@ import React from 'react';
 import { Layers, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { ResourceBookingManager } from '@/components/modules/facilities/resource-booking-manager';
 
 export default async function TeacherFacilitiesBookingPage() {
   const auth = await getVerifiedAuthContext();
-  const faculty = await resolveActiveFaculty(auth.tenantId);
+  const [faculty, bookings] = await Promise.all([
+    resolveActiveFaculty(auth.tenantId),
+    repository.getFacilityBookings(auth.tenantId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -39,6 +43,7 @@ export default async function TeacherFacilitiesBookingPage() {
             ? `${faculty.full_name} (${faculty.designation_name})`
             : 'Mrs. Sunita Deshmukh (PGT Mathematics)'
         }
+        initialBookings={bookings}
       />
     </div>
   );
