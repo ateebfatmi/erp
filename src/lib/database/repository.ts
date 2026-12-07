@@ -575,6 +575,24 @@ class ErpRepository {
     return this.libraryBooks.filter((b) => b.tenant_id === tenantId);
   }
 
+  async adjustLibraryBookCopies(
+    tenantId: string,
+    bookTitleOrId: string,
+    delta: 1 | -1
+  ): Promise<LibraryBook | null> {
+    const normalized = bookTitleOrId.trim().toLowerCase();
+    const book = this.libraryBooks.find(
+      (b) =>
+        b.tenant_id === tenantId &&
+        (b.id === bookTitleOrId ||
+          b.title.toLowerCase() === normalized ||
+          normalized.includes(b.title.toLowerCase().slice(0, 18)))
+    );
+    if (!book) return null;
+    book.available_copies = Math.max(0, Math.min(book.total_copies, book.available_copies + delta));
+    return book;
+  }
+
   // 10. Dashboard Analytics
   async getDashboardAnalytics(tenantId: string) {
     const totalStudents = this.enrollments.filter((e) => e.tenant_id === tenantId).length;

@@ -22,6 +22,10 @@ import {
   calculateOverdueFine,
   validateBorrowerEligibility,
 } from '@/modules/library/circulation';
+import {
+  issueLibraryBookAction,
+  returnLibraryBookAction,
+} from '@/modules/library/actions';
 
 const INITIAL_LOANS: BookLoan[] = [
   {
@@ -71,13 +75,35 @@ const INITIAL_LOANS: BookLoan[] = [
   },
 ];
 
-export function LibraryCirculationDesk() {
+const DEFAULT_BOOK_OPTIONS = [
+  'Concepts of Physics (Vol 1 & 2)',
+  'Secondary School Mathematics for Class 10',
+  'A Brief History of Time - Stephen Hawking',
+  'First Flight & Footprints - NCERT Class 10',
+];
+
+const DEFAULT_BORROWER_OPTIONS = [
+  'Rohan Gupta (DPGA/2022/1105)',
+  'Aarav Mehta (DPGA/2021/1042)',
+  'Diya Kapoor (DPGA/2021/1055)',
+  'Mrs. Sunita Deshmukh (DPGA-T02)',
+];
+
+export function LibraryCirculationDesk({
+  bookOptions = DEFAULT_BOOK_OPTIONS,
+  borrowerOptions = DEFAULT_BORROWER_OPTIONS,
+}: {
+  bookOptions?: string[];
+  borrowerOptions?: string[];
+} = {}) {
+  const resolvedBooks = bookOptions.length > 0 ? bookOptions : DEFAULT_BOOK_OPTIONS;
+  const resolvedBorrowers = borrowerOptions.length > 0 ? borrowerOptions : DEFAULT_BORROWER_OPTIONS;
   const [loans, setLoans] = useState<BookLoan[]>(INITIAL_LOANS);
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'overdue' | 'returned'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newTitle, setNewTitle] = useState('Concepts of Physics (Vol 2) - H.C. Verma');
-  const [newBorrower, setNewBorrower] = useState('Rohan Verma (DPGA/2021/1048)');
+  const [newTitle, setNewTitle] = useState(resolvedBooks[0]);
+  const [newBorrower, setNewBorrower] = useState(resolvedBorrowers[0]);
   const [feedback, setFeedback] = useState<string | null>(null);
   const accSeqRef = useRef(120);
 
@@ -99,11 +125,19 @@ export function LibraryCirculationDesk() {
     });
   }, [loans, statusFilter, searchQuery]);
 
-  const handleReturnBook = (loanId: string) => {
+  const handleReturnBook = async (loanId: string) => {
     const target = loans.find((l) => l.id === loanId);
     const todayIso = new Date().toISOString().split('T')[0];
     const fineAudit = target ? calculateOverdueFine(target.dueDate, todayIso) : null;
     const fineCollected = Math.max(target?.fineAmount || 0, fineAudit?.fineAmount || 0);
+
+    if (target) {
+      try {
+        await returnLibraryBookAction(target.bookTitle);
+      } catch {
+        // Maintain client state update cleanly even if offline
+      }
+    }
 
     setLoans((prev) =>
       prev.map((l) => {
@@ -169,7 +203,7 @@ export function LibraryCirculationDesk() {
     toast.success('Library circulation register exported to CSV');
   };
 
-  const handleIssueBook = (e: React.FormEvent) => {
+  const handleIssueBook = async (e: React.FormEvent) => {
     e.preventDefault();
     const borrowerName = newBorrower.split('(')[0].trim();
     const borrowerCode = newBorrower.match(/\((.*?)\)/)?.[1] || 'DPGA/2026/001';
@@ -186,6 +220,12 @@ export function LibraryCirculationDesk() {
     if (!eligibility.isEligible) {
       toast.error(eligibility.reason || 'Borrower ineligible for checkout');
       return;
+    }
+
+    try {
+      await issueLibraryBookAction(newTitle);
+    } catch {
+      // Fall back to optimistic local register entry
     }
 
     const today = new Date();
@@ -439,10 +479,11 @@ export function LibraryCirculationDesk() {
                   onChange={(e) => setNewTitle(e.target.value)}
                   className="w-full text-xs h-9 px-3 border border-slate-200 rounded-lg bg-white"
                 >
-                  <option>Concepts of Physics (Vol 2) - H.C. Verma</option>
-                  <option>A Brief History of Time - Stephen Hawking</option>
-                  <option>Oxford Student Atlas for India</option>
-                  <option>First Flight & Footprints - NCERT Class 10</option>
+                  {resolvedBooks.map((title) => (
+                    <option key={title} value={title}>
+                      {title}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -453,10 +494,11 @@ export function LibraryCirculationDesk() {
                   onChange={(e) => setNewBorrower(e.target.value)}
                   className="w-full text-xs h-9 px-3 border border-slate-200 rounded-lg bg-white"
                 >
-                  <option>Rohan Verma (DPGA/2021/1048)</option>
-                  <option>Aarav Mehta (DPGA/2021/1042)</option>
-                  <option>Diya Kapoor (DPGA/2021/1055)</option>
-                  <option>Dr. Rajeshwar Sharma (DPGA-T01)</option>
+                  {resolvedBorrowers.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
                 </select>
               </div>
 

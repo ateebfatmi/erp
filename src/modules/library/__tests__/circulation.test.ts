@@ -3,6 +3,8 @@ import {
   calculateOverdueFine,
   validateBorrowerEligibility,
 } from '../circulation';
+import { repository } from '@/lib/database/repository';
+import { MOCK_TENANT } from '@/lib/database/mock-data';
 
 describe('Library Circulation & Overdue Fine Engine', () => {
   it('charges zero fine when returned on or before due date', () => {
@@ -35,5 +37,17 @@ describe('Library Circulation & Overdue Fine Engine', () => {
     // Faculty within limit (4 of 6)
     const f1 = validateBorrowerEligibility('staff', 4, 0);
     expect(f1.isEligible).toBe(true);
+  });
+
+  it('adjusts repository book available copy counts cleanly on issue and return', async () => {
+    const books = await repository.getLibraryBooks(MOCK_TENANT.id);
+    const target = books[0];
+    const startingCopies = target.available_copies;
+
+    const afterIssue = await repository.adjustLibraryBookCopies(MOCK_TENANT.id, target.title, -1);
+    expect(afterIssue?.available_copies).toBe(startingCopies - 1);
+
+    const afterReturn = await repository.adjustLibraryBookCopies(MOCK_TENANT.id, target.id, 1);
+    expect(afterReturn?.available_copies).toBe(startingCopies);
   });
 });

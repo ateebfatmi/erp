@@ -38,6 +38,10 @@ export async function createStaffMemberAction(formData: FormData) {
     basicSalary,
   });
 
+  revalidatePath('/portal/admin');
   revalidatePath('/portal/admin/staff');
+  revalidatePath('/portal/admin/timetable');
+  revalidatePath('/portal/admin/reports');
+  revalidatePath('/portal/admin/fees');
   return { success: true as const, data: created };
 }

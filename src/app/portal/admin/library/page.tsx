@@ -8,7 +8,19 @@ import { LibraryCirculationDesk } from '@/components/modules/library/circulation
 
 export default async function LibraryPage() {
   const auth = await getVerifiedAuthContext();
-  const books = await repository.getLibraryBooks(auth.tenantId);
+  const [books, enrollments, employees] = await Promise.all([
+    repository.getLibraryBooks(auth.tenantId),
+    repository.getEnrollments(auth.tenantId),
+    repository.getEmployees(auth.tenantId),
+  ]);
+
+  const bookOptions = books.map((b) => b.title);
+  const borrowerOptions = [
+    ...enrollments.map(
+      (e) => `${e.student?.full_name || 'Student'} (${e.student?.admission_number || e.id})`
+    ),
+    ...employees.map((emp) => `${emp.full_name} (${emp.employee_code})`),
+  ];
 
   return (
     <div className="space-y-6">
@@ -31,7 +43,10 @@ export default async function LibraryPage() {
 
       {/* Active Circulation Desk & Overdue Management */}
       <div>
-        <LibraryCirculationDesk />
+        <LibraryCirculationDesk
+          bookOptions={bookOptions}
+          borrowerOptions={borrowerOptions}
+        />
       </div>
 
       {/* Books Catalog Table */}
@@ -83,7 +98,9 @@ export default async function LibraryPage() {
                       {b.available_copies}
                     </td>
                     <td className="py-3 px-3">
-                      <Badge variant="success">Available</Badge>
+                      <Badge variant={b.available_copies > 0 ? 'success' : 'destructive'}>
+                        {b.available_copies > 0 ? 'Available' : 'All Copies Issued'}
+                      </Badge>
                     </td>
                   </tr>
                 ))}
