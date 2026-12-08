@@ -142,6 +142,20 @@ import {
   type DepartmentKey,
   type StudentClearanceRecord,
 } from '@/modules/students/no-dues';
+import {
+  INITIAL_STAFF_ATTENDANCE_LOGS,
+  processStaffPunch,
+  type StaffAttendanceRecord,
+  type TerminalType,
+} from '@/modules/staff/biometric-attendance';
+import {
+  INITIAL_CPD_RECORDS,
+  logCpdTraining,
+  verifyCpdTraining,
+  type CpdAgencyType,
+  type CpdTheme,
+  type CpdTrainingRecord,
+} from '@/modules/staff/cpd';
 
 export interface PortalApprovalTask {
   id: string;
@@ -474,6 +488,8 @@ class ErpRepository {
   private visitorPassesByTenant = new Map<string, VisitorPass[]>();
   private earlyGatepassesByTenant = new Map<string, StudentEarlyGatepass[]>();
   private noDuesClearancesByTenant = new Map<string, StudentClearanceRecord[]>();
+  private staffAttendanceByTenant = new Map<string, StaffAttendanceRecord[]>();
+  private cpdRecordsByTenant = new Map<string, CpdTrainingRecord[]>();
 
   private ensureHealthState(tenantId: string): {
     cards: StudentHealthCard[];
@@ -2742,6 +2758,78 @@ class ErpRepository {
     );
     this.noDuesClearancesByTenant.set(tenantId, next);
     return { clearances: next.map((c) => structuredClone(c)) };
+  }
+
+  // 9t. Staff Biometric Attendance & Teacher CPD Tracking
+  async getStaffAttendanceLogs(tenantId: string): Promise<StaffAttendanceRecord[]> {
+    let list = this.staffAttendanceByTenant.get(tenantId);
+    if (!list) {
+      list = structuredClone(INITIAL_STAFF_ATTENDANCE_LOGS);
+      this.staffAttendanceByTenant.set(tenantId, list);
+    }
+    return list.map((l) => ({ ...l }));
+  }
+
+  async recordStaffAttendancePunch(
+    tenantId: string,
+    params: {
+      staffId: string;
+      staffName: string;
+      department: string;
+      designation: string;
+      date: string;
+      punchTime24: string;
+      terminalType: TerminalType;
+      gpsCoords?: { lat: number; lng: number };
+    }
+  ): Promise<{ record: StaffAttendanceRecord; logs: StaffAttendanceRecord[] }> {
+    const current = await this.getStaffAttendanceLogs(tenantId);
+    const record = processStaffPunch(params);
+    const next = [record, ...current.filter((l) => l.staffId !== record.staffId || l.date !== record.date)];
+    this.staffAttendanceByTenant.set(tenantId, next);
+    return { record: { ...record }, logs: next.map((l) => ({ ...l })) };
+  }
+
+  async getCpdRecords(tenantId: string): Promise<CpdTrainingRecord[]> {
+    let list = this.cpdRecordsByTenant.get(tenantId);
+    if (!list) {
+      list = structuredClone(INITIAL_CPD_RECORDS);
+      this.cpdRecordsByTenant.set(tenantId, list);
+    }
+    return list.map((r) => ({ ...r }));
+  }
+
+  async submitCpdRecord(
+    tenantId: string,
+    params: {
+      teacherId: string;
+      teacherName: string;
+      designation: string;
+      programTitle: string;
+      organizingAgency: CpdAgencyType;
+      theme: CpdTheme;
+      completionDate: string;
+      durationHours: number;
+      certificateNumber: string;
+    }
+  ): Promise<{ created: CpdTrainingRecord; records: CpdTrainingRecord[] }> {
+    const current = await this.getCpdRecords(tenantId);
+    const created = logCpdTraining(params);
+    const next = [created, ...current];
+    this.cpdRecordsByTenant.set(tenantId, next);
+    return { created: { ...created }, records: next.map((r) => ({ ...r })) };
+  }
+
+  async verifyCpdRecord(
+    tenantId: string,
+    recordId: string,
+    decision: 'VERIFIED_BY_PRINCIPAL' | 'REJECTED',
+    remarks?: string
+  ): Promise<{ records: CpdTrainingRecord[] }> {
+    const current = await this.getCpdRecords(tenantId);
+    const next = verifyCpdTraining(current, recordId, decision, remarks);
+    this.cpdRecordsByTenant.set(tenantId, next);
+    return { records: next.map((r) => ({ ...r })) };
   }
 
   // 10. Dashboard Analytics

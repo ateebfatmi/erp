@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { repository } from '@/lib/database/repository';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { assertAuthorized } from '@/lib/permissions/evaluator';
+import type { StaffAttendanceRecord, TerminalType } from './biometric-attendance';
+import type { CpdAgencyType, CpdTheme, CpdTrainingRecord } from './cpd';
 
 export async function createStaffMemberAction(formData: FormData) {
   const auth = await getVerifiedAuthContext();
@@ -44,4 +46,88 @@ export async function createStaffMemberAction(formData: FormData) {
   revalidatePath('/portal/admin/reports');
   revalidatePath('/portal/admin/fees');
   return { success: true as const, data: created };
+}
+
+export async function recordStaffPunchAction(params: {
+  staffId: string;
+  staffName: string;
+  department: string;
+  designation: string;
+  date: string;
+  punchTime24: string;
+  terminalType: TerminalType;
+  gpsCoords?: { lat: number; lng: number };
+}): Promise<{
+  success: boolean;
+  record?: StaffAttendanceRecord;
+  logs?: StaffAttendanceRecord[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'attendance:mark');
+    const res = await repository.recordStaffAttendancePunch(auth.tenantId, params);
+    revalidatePath('/portal/admin/staff/attendance');
+    revalidatePath('/portal/admin/staff');
+    revalidatePath('/portal/teacher/my-attendance');
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to record biometric punch.',
+    };
+  }
+}
+
+export async function submitCpdRecordAction(params: {
+  teacherId: string;
+  teacherName: string;
+  designation: string;
+  programTitle: string;
+  organizingAgency: CpdAgencyType;
+  theme: CpdTheme;
+  completionDate: string;
+  durationHours: number;
+  certificateNumber: string;
+}): Promise<{
+  success: boolean;
+  created?: CpdTrainingRecord;
+  records?: CpdTrainingRecord[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'attendance:mark');
+    const res = await repository.submitCpdRecord(auth.tenantId, params);
+    revalidatePath('/portal/teacher/cpd');
+    revalidatePath('/portal/admin/staff/cpd');
+    revalidatePath('/portal/admin/staff');
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to submit CPD training record.',
+    };
+  }
+}
+
+export async function verifyCpdRecordAction(
+  recordId: string,
+  decision: 'VERIFIED_BY_PRINCIPAL' | 'REJECTED',
+  remarks?: string
+): Promise<{ success: boolean; records?: CpdTrainingRecord[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'employees:edit');
+    const res = await repository.verifyCpdRecord(auth.tenantId, recordId, decision, remarks);
+    revalidatePath('/portal/admin/staff/cpd');
+    revalidatePath('/portal/admin/staff');
+    revalidatePath('/portal/teacher/cpd');
+    return { success: true, records: res.records };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to update CPD verification status.',
+    };
+  }
 }

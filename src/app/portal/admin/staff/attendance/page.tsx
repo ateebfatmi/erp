@@ -1,4 +1,6 @@
 import { Metadata } from 'next';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { UnifiedStaffHub } from '@/components/modules/staff/unified-staff-hub';
 
 export const metadata: Metadata = {
@@ -6,6 +8,20 @@ export const metadata: Metadata = {
   description: 'Manage staff biometric clock-ins, mobile geofenced punches, late arrival audits, and monthly payroll muster rolls.',
 };
 
-export default function AdminStaffAttendancePage() {
-  return <UnifiedStaffHub initialTab="attendance" />;
+export default async function AdminStaffAttendancePage() {
+  const auth = await getVerifiedAuthContext();
+  const [employees, staffAttendanceLogs, cpdRecords] = await Promise.all([
+    repository.getEmployees(auth.tenantId),
+    repository.getStaffAttendanceLogs(auth.tenantId),
+    repository.getCpdRecords(auth.tenantId),
+  ]);
+
+  return (
+    <UnifiedStaffHub
+      initialTab="attendance"
+      employees={employees}
+      initialStaffAttendanceLogs={staffAttendanceLogs}
+      initialCpdRecords={cpdRecords}
+    />
+  );
 }

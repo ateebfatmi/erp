@@ -6,6 +6,7 @@ import {
   INITIAL_CPD_RECORDS,
   CpdTrainingRecord,
 } from '../cpd';
+import { repository } from '@/lib/database/repository';
 
 describe('CBSE Continuous Professional Development (CPD) Engine', () => {
   it('should accurately calculate total hours, CBSE/NISHTHA statutory hours, and percentage completion', () => {
@@ -101,5 +102,30 @@ describe('CBSE Continuous Professional Development (CPD) Engine', () => {
     const record = verified.find((r) => r.id === 'CPD-90115');
     expect(record?.status).toBe('VERIFIED_BY_PRINCIPAL');
     expect(record?.principalRemarks).toBe('Certificate verified against CBSE Portal.');
+  });
+
+  it('persists teacher CPD submissions and principal verifications per tenant in repository', async () => {
+    const tenantId = `tenant-cpd-${Date.now()}`;
+    const { created } = await repository.submitCpdRecord(tenantId, {
+      teacherId: 'tch-01',
+      teacherName: 'Smt. Ananya Sen',
+      designation: 'PGT Mathematics',
+      programTitle: 'AI Integration in Classrooms',
+      organizingAgency: 'CBSE_COE_ONLINE',
+      theme: 'CYBER_SAFETY_AND_DIGITAL_LITERACY',
+      completionDate: '2026-12-08',
+      durationHours: 8,
+      certificateNumber: 'CBSE-AI-2026-08',
+    });
+
+    expect(created.status).toBe('SUBMITTED');
+    const verifiedRes = await repository.verifyCpdRecord(
+      tenantId,
+      created.id,
+      'VERIFIED_BY_PRINCIPAL',
+      'Confirmed'
+    );
+    const updated = verifiedRes.records.find((r) => r.id === created.id);
+    expect(updated?.status).toBe('VERIFIED_BY_PRINCIPAL');
   });
 });

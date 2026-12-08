@@ -31,6 +31,8 @@ import { createStaffMemberAction } from '@/modules/staff/actions';
 import { StaffAttendanceManager } from '@/components/modules/staff/staff-attendance-manager';
 import { SubstitutionManager } from '@/components/modules/academics/substitution-manager';
 import { TeacherCpdManager } from '@/components/modules/staff/teacher-cpd-manager';
+import type { StaffAttendanceRecord } from '@/modules/staff/biometric-attendance';
+import type { CpdTrainingRecord } from '@/modules/staff/cpd';
 
 export type StaffTabId = 'directory' | 'attendance' | 'substitution' | 'cpd';
 
@@ -48,6 +50,8 @@ export interface EmployeeRecord {
 interface UnifiedStaffHubProps {
   initialTab?: StaffTabId;
   employees?: EmployeeRecord[];
+  initialStaffAttendanceLogs?: StaffAttendanceRecord[];
+  initialCpdRecords?: CpdTrainingRecord[];
   payrollStats?: {
     gross: number;
     deductions: number;
@@ -57,6 +61,8 @@ interface UnifiedStaffHubProps {
 
 export function UnifiedStaffHub({
   initialTab = 'directory',
+  initialStaffAttendanceLogs,
+  initialCpdRecords,
   employees = [
     {
       id: 'emp-101',
@@ -482,7 +488,7 @@ export function UnifiedStaffHub({
             </div>
             <Badge className="bg-indigo-600 text-white text-[10px]">Real-Time Sync</Badge>
           </div>
-          <StaffAttendanceManager viewMode="admin" />
+          <StaffAttendanceManager viewMode="admin" initialLogs={initialStaffAttendanceLogs} />
         </div>
       )}
 
@@ -514,7 +520,7 @@ export function UnifiedStaffHub({
             </div>
             <Badge className="bg-emerald-600 text-white text-[10px]">Statutory Audit</Badge>
           </div>
-          <TeacherCpdManager role="admin" />
+          <TeacherCpdManager role="admin" initialRecords={initialCpdRecords} />
         </div>
       )}
     </div>

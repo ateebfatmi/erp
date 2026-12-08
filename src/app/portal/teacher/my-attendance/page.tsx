@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
+import { repository } from '@/lib/database/repository';
 import { StaffAttendanceManager } from '@/components/modules/staff/staff-attendance-manager';
 
 export const metadata: Metadata = {
@@ -10,12 +11,16 @@ export const metadata: Metadata = {
 
 export default async function TeacherMyAttendancePage() {
   const auth = await getVerifiedAuthContext();
-  const faculty = await resolveActiveFaculty(auth.tenantId);
+  const [faculty, initialLogs] = await Promise.all([
+    resolveActiveFaculty(auth.tenantId),
+    repository.getStaffAttendanceLogs(auth.tenantId),
+  ]);
 
   return (
     <div className="max-w-7xl mx-auto">
       <StaffAttendanceManager
         viewMode="teacher"
+        initialLogs={initialLogs}
         currentTeacher={{
           staffId: faculty?.employee_code || 'DPGA-T02',
           staffName: faculty?.full_name || 'Mrs. Sunita Deshmukh',

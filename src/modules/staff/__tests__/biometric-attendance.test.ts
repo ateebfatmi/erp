@@ -6,6 +6,7 @@ import {
   compileStaffMusterRoll,
   StaffAttendanceRecord,
 } from '../biometric-attendance';
+import { repository } from '@/lib/database/repository';
 
 describe('Faculty & Staff Daily Biometric Attendance & Muster Engine', () => {
   it('correctly classifies on-time arrival within 10-minute grace period', () => {
@@ -140,5 +141,21 @@ describe('Faculty & Staff Daily Biometric Attendance & Muster Engine', () => {
     expect(muster[0].statutoryClDeductions).toBe(0.5);
     // 3 late + 1 on-time = 4 days - 0.5 CL deduction = 3.5 net payable days
     expect(muster[0].netPayableDays).toBe(3.5);
+  });
+
+  it('persists faculty clock-ins per tenant in repository', async () => {
+    const tenantId = `tenant-staff-att-${Date.now()}`;
+    const { record, logs } = await repository.recordStaffAttendancePunch(tenantId, {
+      staffId: 'EMP-001',
+      staffName: 'Dr. Ramesh Sharma',
+      department: 'Science',
+      designation: 'PGT Physics',
+      date: '2026-12-08',
+      punchTime24: '07:50',
+      terminalType: 'BIOMETRIC_THUMB',
+    });
+
+    expect(record.status).toBe('PRESENT_ON_TIME');
+    expect(logs.some((l) => l.id === record.id && l.date === '2026-12-08')).toBe(true);
   });
 });

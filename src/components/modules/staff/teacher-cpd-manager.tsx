@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -24,14 +24,14 @@ import {
   CpdTrainingRecord,
   INITIAL_CPD_RECORDS,
   calculateCpdProgress,
-  logCpdTraining,
-  verifyCpdTraining,
 } from '@/modules/staff/cpd';
+import { submitCpdRecordAction, verifyCpdRecordAction } from '@/modules/staff/actions';
 
 interface TeacherCpdManagerProps {
   role?: 'teacher' | 'admin';
   currentTeacherId?: string;
   currentTeacherName?: string;
+  initialRecords?: CpdTrainingRecord[];
 }
 
 const AGENCY_THEMES: Record<CpdAgencyType, { label: string; badge: string }> = {
@@ -46,11 +46,13 @@ export function TeacherCpdManager({
   role = 'teacher',
   currentTeacherId = 'tch-01',
   currentTeacherName = 'Smt. Ananya Sen',
+  initialRecords = INITIAL_CPD_RECORDS,
 }: TeacherCpdManagerProps) {
-  const [records, setRecords] = useState<CpdTrainingRecord[]>(INITIAL_CPD_RECORDS);
+  const [records, setRecords] = useState<CpdTrainingRecord[]>(initialRecords);
   const [activeTab, setActiveTab] = useState<'my-training' | 'admin-compliance'>(
     role === 'admin' ? 'admin-compliance' : 'my-training'
   );
+  const [, startTransition] = useTransition();
 
   // New Training Form Modal State
   const [isLoggingModalOpen, setIsLoggingModalOpen] = useState(false);
@@ -68,8 +70,8 @@ export function TeacherCpdManager({
 
   const handleLogTraining = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const newRecord = logCpdTraining({
+    startTransition(async () => {
+      const res = await submitCpdRecordAction({
         teacherId: currentTeacherId,
         teacherName: currentTeacherName,
         designation: 'PGT Mathematics',
@@ -81,21 +83,33 @@ export function TeacherCpdManager({
         certificateNumber: certNo,
       });
 
-      setRecords((prev) => [newRecord, ...prev]);
+      if (!res.success || !res.records) {
+        toast.error(res.error || 'Failed to submit training record');
+        return;
+      }
+
+      setRecords(res.records);
       setIsLoggingModalOpen(false);
       setTitle('');
       setCertNo('');
       setNotification('CPD training log submitted successfully! Awaiting principal endorsement.');
       setTimeout(() => setNotification(null), 4000);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to submit training record');
-    }
+    });
   };
 
   const handleVerify = (recordId: string, decision: 'VERIFIED_BY_PRINCIPAL' | 'REJECTED') => {
-    setRecords((prev) => verifyCpdTraining(prev, recordId, decision));
-    setNotification(`Training record ${recordId} has been ${decision === 'VERIFIED_BY_PRINCIPAL' ? 'verified' : 'rejected'}.`);
-    setTimeout(() => setNotification(null), 3000);
+    startTransition(async () => {
+      const res = await verifyCpdRecordAction(recordId, decision);
+      if (!res.success || !res.records) {
+        toast.error(res.error || 'Failed to verify training record');
+        return;
+      }
+      setRecords(res.records);
+      setNotification(
+        `Training record ${recordId} has been ${decision === 'VERIFIED_BY_PRINCIPAL' ? 'verified' : 'rejected'}.`
+      );
+      setTimeout(() => setNotification(null), 3000);
+    });
   };
 
   const handlePrint = () => {

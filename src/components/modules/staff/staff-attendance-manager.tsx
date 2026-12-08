@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -8,9 +8,9 @@ import {
   TerminalType,
   AttendanceStatus,
   INITIAL_STAFF_ATTENDANCE_LOGS,
-  processStaffPunch,
   compileStaffMusterRoll,
 } from '@/modules/staff/biometric-attendance';
+import { recordStaffPunchAction } from '@/modules/staff/actions';
 import {
   Fingerprint,
   MapPin,
@@ -27,6 +27,7 @@ import {
 
 interface StaffAttendanceManagerProps {
   viewMode?: 'admin' | 'teacher';
+  initialLogs?: StaffAttendanceRecord[];
   currentTeacher?: {
     staffId: string;
     staffName: string;
@@ -94,6 +95,7 @@ const MOCK_FACULTY_ROSTER = [
 
 export function StaffAttendanceManager({
   viewMode = 'admin',
+  initialLogs = INITIAL_STAFF_ATTENDANCE_LOGS,
   currentTeacher = {
     staffId: 'EMP-001',
     staffName: 'Dr. Ramesh Sharma',
@@ -101,11 +103,12 @@ export function StaffAttendanceManager({
     designation: 'PGT Senior Teacher',
   },
 }: StaffAttendanceManagerProps) {
-  const [logs, setLogs] = useState<StaffAttendanceRecord[]>(INITIAL_STAFF_ATTENDANCE_LOGS);
+  const [logs, setLogs] = useState<StaffAttendanceRecord[]>(initialLogs);
   const [activeTab, setActiveTab] = useState<'today' | 'muster'>('today');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
 
   // Clock-in form state
   const [clockInStaffId, setClockInStaffId] = useState(currentTeacher.staffId);
@@ -141,12 +144,12 @@ export function StaffAttendanceManager({
       department: currentTeacher.department,
     };
 
-    try {
-      const gpsCoords = simulateOutOfBounds
-        ? { lat: 28.6200, lng: 77.3000 } // 10 km away
-        : { lat: 28.5701, lng: 77.1902 }; // Inside campus (30m)
+    const gpsCoords = simulateOutOfBounds
+      ? { lat: 28.6200, lng: 77.3000 } // 10 km away
+      : { lat: 28.5701, lng: 77.1902 }; // Inside campus (30m)
 
-      const record = processStaffPunch({
+    startTransition(async () => {
+      const res = await recordStaffPunchAction({
         staffId: faculty.staffId,
         staffName: faculty.staffName,
         department: faculty.department,
@@ -157,14 +160,17 @@ export function StaffAttendanceManager({
         gpsCoords: terminalType === 'MOBILE_GEOFENCE' ? gpsCoords : undefined,
       });
 
-      setLogs([record, ...logs.filter((l) => l.staffId !== record.staffId)]);
+      if (!res.success || !res.record || !res.logs) {
+        toast.error(res.error || 'Error processing punch');
+        return;
+      }
+
+      setLogs(res.logs);
       setFeedback(
-        `Punch registered for ${record.staffName} at ${record.punchInTime} via ${record.terminalType}. Status: ${record.status.replace(/_/g, ' ')}.`
+        `Punch registered for ${res.record.staffName} at ${res.record.punchInTime} via ${res.record.terminalType}. Status: ${res.record.status.replace(/_/g, ' ')}.`
       );
       setTimeout(() => setFeedback(null), 5000);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Error processing punch');
-    }
+    });
   };
 
   return (
