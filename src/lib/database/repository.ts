@@ -136,6 +136,12 @@ import {
   type VisitorPass,
   type VisitorType,
 } from '@/modules/security/gatepass';
+import {
+  initiateNoDuesApplication,
+  updateDepartmentClearance,
+  type DepartmentKey,
+  type StudentClearanceRecord,
+} from '@/modules/students/no-dues';
 
 export interface PortalApprovalTask {
   id: string;
@@ -467,6 +473,7 @@ class ErpRepository {
   private safetyIncidentsByTenant = new Map<string, SafetyIncidentReport[]>();
   private visitorPassesByTenant = new Map<string, VisitorPass[]>();
   private earlyGatepassesByTenant = new Map<string, StudentEarlyGatepass[]>();
+  private noDuesClearancesByTenant = new Map<string, StudentClearanceRecord[]>();
 
   private ensureHealthState(tenantId: string): {
     cards: StudentHealthCard[];
@@ -2576,6 +2583,165 @@ class ErpRepository {
     );
     this.earlyGatepassesByTenant.set(tenantId, next);
     return { gatepasses: next.map((g) => ({ ...g })) };
+  }
+
+  // 9s. Student No-Dues Clearance Matrix
+  async getNoDuesClearances(tenantId: string): Promise<StudentClearanceRecord[]> {
+    let list = this.noDuesClearancesByTenant.get(tenantId);
+    if (!list) {
+      list = [
+        {
+          clearanceId: 'ND-2026-001',
+          studentId: 'enr-aarav',
+          studentName: 'Aarav Sharma',
+          admissionNo: 'DPGA/2021/1042',
+          gradeSection: 'Class 10-A',
+          fatherName: 'Rajesh Sharma',
+          applicationDate: '2026-11-20T10:00:00+05:30',
+          withdrawalReason: 'Parent corporate transfer to Bengaluru HQ',
+          departments: {
+            LIBRARY: {
+              department: 'LIBRARY',
+              departmentName: 'Library Desk',
+              status: 'APPROVED_CLEAR',
+              duesAmountINR: 0,
+              unreturnedItems: [],
+              signatoryStaff: 'Mrs. Neha Chawla',
+              signedAt: '2026-11-21T11:00:00+05:30',
+              remarks: 'All 3 borrowed titles returned; zero library fines.',
+            },
+            ACCOUNTS_FEES: {
+              department: 'ACCOUNTS_FEES',
+              departmentName: 'Fee Accounts',
+              status: 'APPROVED_CLEAR',
+              duesAmountINR: 0,
+              unreturnedItems: [],
+              signatoryStaff: 'Mr. Rajesh Verma',
+              signedAt: '2026-11-22T14:30:00+05:30',
+              remarks: 'All 4 quarters tuition and transport fees cleared.',
+            },
+            LABORATORIES: {
+              department: 'LABORATORIES',
+              departmentName: 'Science Labs',
+              status: 'APPROVED_CLEAR',
+              duesAmountINR: 0,
+              unreturnedItems: [],
+              signatoryStaff: 'Dr. Vivek Saxena',
+              signedAt: '2026-11-22T16:00:00+05:30',
+              remarks: 'Physics/Chemistry optical kits checked; no breakages.',
+            },
+            SPORTS_HOSTEL: {
+              department: 'SPORTS_HOSTEL',
+              departmentName: 'Sports Wing',
+              status: 'APPROVED_CLEAR',
+              duesAmountINR: 0,
+              unreturnedItems: [],
+              signatoryStaff: 'Coach R. Rathore',
+              signedAt: '2026-11-23T09:15:00+05:30',
+              remarks: 'Athletic kit and basketball jersey accounted for.',
+            },
+          },
+          overallStatus: 'CLEARED_READY_FOR_TC',
+          authorizedForTcGeneration: true,
+          tcCertificateNumber: 'TC-CBSE-2026-1042',
+        },
+        {
+          clearanceId: 'ND-2026-002',
+          studentId: 'enr-rohan',
+          studentName: 'Rohan Mehra',
+          admissionNo: 'DPGA/2021/1045',
+          gradeSection: 'Class 10-A',
+          fatherName: 'Deepak Mehra',
+          applicationDate: '2026-11-22T11:30:00+05:30',
+          withdrawalReason: 'Relocation to international schooling',
+          departments: {
+            LIBRARY: {
+              department: 'LIBRARY',
+              departmentName: 'Library Desk',
+              status: 'BLOCKED_WITH_DUES',
+              duesAmountINR: 120,
+              unreturnedItems: ['NCERT Exemplar Class 10 Math'],
+              signatoryStaff: 'Mrs. Neha Chawla',
+              signedAt: '2026-11-23T10:00:00+05:30',
+              remarks: '1 title overdue by 24 days (fine ₹120). Book not yet handed in.',
+            },
+            ACCOUNTS_FEES: {
+              department: 'ACCOUNTS_FEES',
+              departmentName: 'Fee Accounts',
+              status: 'APPROVED_CLEAR',
+              duesAmountINR: 0,
+              unreturnedItems: [],
+              signatoryStaff: 'Mr. Rajesh Verma',
+              signedAt: '2026-11-23T15:00:00+05:30',
+              remarks: 'Tuition paid in full.',
+            },
+            LABORATORIES: {
+              department: 'LABORATORIES',
+              departmentName: 'Science Labs',
+              status: 'PENDING_REVIEW',
+              duesAmountINR: 0,
+              unreturnedItems: [],
+              signatoryStaff: 'Dr. Vivek Saxena',
+              remarks: 'Chemistry locker inspection pending.',
+            },
+            SPORTS_HOSTEL: {
+              department: 'SPORTS_HOSTEL',
+              departmentName: 'Sports Wing',
+              status: 'APPROVED_CLEAR',
+              duesAmountINR: 0,
+              unreturnedItems: [],
+              signatoryStaff: 'Coach R. Rathore',
+              signedAt: '2026-11-24T08:30:00+05:30',
+              remarks: 'No kit outstanding.',
+            },
+          },
+          overallStatus: 'ACTION_REQUIRED_DUES_PENDING',
+          authorizedForTcGeneration: false,
+        },
+      ];
+      this.noDuesClearancesByTenant.set(tenantId, list);
+    }
+    return list.map((c) => structuredClone(c));
+  }
+
+  async initiateNoDuesClearanceRecord(
+    tenantId: string,
+    data: {
+      studentId: string;
+      studentName: string;
+      admissionNo: string;
+      gradeSection: string;
+      fatherName: string;
+      withdrawalReason: string;
+    }
+  ): Promise<{ created: StudentClearanceRecord; clearances: StudentClearanceRecord[] }> {
+    const current = await this.getNoDuesClearances(tenantId);
+    const created = initiateNoDuesApplication(data);
+    const next = [created, ...current];
+    this.noDuesClearancesByTenant.set(tenantId, next);
+    return { created: structuredClone(created), clearances: next.map((c) => structuredClone(c)) };
+  }
+
+  async grantNoDuesDepartmentClearance(
+    tenantId: string,
+    clearanceId: string,
+    dept: DepartmentKey
+  ): Promise<{ clearances: StudentClearanceRecord[] }> {
+    const current = await this.getNoDuesClearances(tenantId);
+    const next = current.map((c) =>
+      c.clearanceId === clearanceId
+        ? updateDepartmentClearance(
+            c,
+            dept,
+            'APPROVED_CLEAR',
+            0,
+            [],
+            'All liabilities cleared and signed off.'
+          )
+        : c
+    );
+    this.noDuesClearancesByTenant.set(tenantId, next);
+    return { clearances: next.map((c) => structuredClone(c)) };
   }
 
   // 10. Dashboard Analytics

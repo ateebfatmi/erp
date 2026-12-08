@@ -5,9 +5,10 @@ import { UnifiedStudentsHub } from '@/components/modules/students/unified-studen
 
 export default async function AdminDisciplinePage() {
   const auth = await getVerifiedAuthContext();
-  const [transferCertificates, behaviorRecords] = await Promise.all([
+  const [transferCertificates, behaviorRecords, noDuesClearances] = await Promise.all([
     repository.getTransferCertificates(auth.tenantId),
     repository.getBehaviorRecords(auth.tenantId),
+    repository.getNoDuesClearances(auth.tenantId),
   ]);
 
   return (
@@ -15,6 +16,7 @@ export default async function AdminDisciplinePage() {
       initialTab="discipline"
       initialTransferCertificates={transferCertificates}
       initialBehaviorRecords={behaviorRecords}
+      initialNoDuesClearances={noDuesClearances}
     />
   );
 }

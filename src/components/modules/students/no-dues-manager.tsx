@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,10 +18,12 @@ import {
 import {
   StudentClearanceRecord,
   DepartmentKey,
-  initiateNoDuesApplication,
-  updateDepartmentClearance,
   verifyTcEligibility,
 } from '@/modules/students/no-dues';
+import {
+  grantDepartmentClearanceAction,
+  initiateNoDuesClearanceAction,
+} from '@/modules/students/actions';
 
 const INITIAL_CLEARANCES: StudentClearanceRecord[] = [
   {
@@ -134,27 +136,33 @@ const INITIAL_CLEARANCES: StudentClearanceRecord[] = [
   },
 ];
 
-export function NoDuesManager() {
-  const [clearances, setClearances] = useState<StudentClearanceRecord[]>(INITIAL_CLEARANCES);
+export function NoDuesManager({
+  initialClearances = INITIAL_CLEARANCES,
+}: {
+  initialClearances?: StudentClearanceRecord[];
+}) {
+  const [clearances, setClearances] = useState<StudentClearanceRecord[]>(initialClearances);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [studentName, setStudentName] = useState('');
   const [admissionNo, setAdmissionNo] = useState('');
   const [gradeSection, setGradeSection] = useState('Grade 9-B');
   const [fatherName, setFatherName] = useState('');
   const [withdrawalReason, setWithdrawalReason] = useState('');
-  const seqRef = useRef(100);
+  const [isPending, startTransition] = useTransition();
 
   const clearedCount = clearances.filter((c) => c.authorizedForTcGeneration).length;
   const pendingCount = clearances.filter((c) => !c.authorizedForTcGeneration).length;
 
   const handleGrantDepartmentClearance = (clearanceId: string, dept: DepartmentKey) => {
-    setClearances((prev) =>
-      prev.map((c) => {
-        if (c.clearanceId !== clearanceId) return c;
-        return updateDepartmentClearance(c, dept, 'APPROVED_CLEAR', 0, [], 'All liabilities cleared and signed off.');
-      })
-    );
-    toast.success(`Department clearance granted for ${dept.replace('_', ' ')}.`);
+    startTransition(async () => {
+      const res = await grantDepartmentClearanceAction(clearanceId, dept);
+      if (!res.success || !res.clearances) {
+        toast.error(res.error || 'Failed to record department clearance.');
+        return;
+      }
+      setClearances(res.clearances);
+      toast.success(`Department clearance granted for ${dept.replace('_', ' ')}.`);
+    });
   };
 
   const handleInitiateClearance = (e: React.FormEvent) => {
@@ -163,21 +171,28 @@ export function NoDuesManager() {
       toast.error('Student name, admission number, and guardian name are required.');
       return;
     }
-    const created = initiateNoDuesApplication({
-      studentId: `std-${seqRef.current++}`,
-      studentName: studentName.trim(),
-      admissionNo: admissionNo.trim(),
-      gradeSection: gradeSection.trim() || 'Grade 10-A',
-      fatherName: fatherName.trim(),
-      withdrawalReason: withdrawalReason.trim() || 'Parent Transfer Request',
+    startTransition(async () => {
+      const res = await initiateNoDuesClearanceAction({
+        studentName: studentName.trim(),
+        admissionNo: admissionNo.trim(),
+        gradeSection: gradeSection.trim() || 'Grade 10-A',
+        fatherName: fatherName.trim(),
+        withdrawalReason: withdrawalReason.trim() || 'Parent Transfer Request',
+      });
+      if (!res.success || !res.created || !res.clearances) {
+        toast.error(res.error || 'Unable to initiate clearance workflow.');
+        return;
+      }
+      setClearances(res.clearances);
+      setIsNewModalOpen(false);
+      setStudentName('');
+      setAdmissionNo('');
+      setFatherName('');
+      setWithdrawalReason('');
+      toast.success(
+        `Initiated 4-department No-Dues workflow (${res.created.clearanceId}) for ${res.created.studentName}.`
+      );
     });
-    setClearances((prev) => [created, ...prev]);
-    setIsNewModalOpen(false);
-    setStudentName('');
-    setAdmissionNo('');
-    setFatherName('');
-    setWithdrawalReason('');
-    toast.success(`Initiated 4-department No-Dues workflow (${created.clearanceId}) for ${created.studentName}.`);
   };
 
   return (
@@ -310,6 +325,7 @@ export function NoDuesManager() {
                               size="sm"
                               variant="outline"
                               className="text-[9px] h-5 px-1 block mx-auto"
+                              disabled={isPending}
                               onClick={() => handleGrantDepartmentClearance(c.clearanceId, 'LIBRARY')}
                             >
                               Sign Off
@@ -329,6 +345,7 @@ export function NoDuesManager() {
                               size="sm"
                               variant="outline"
                               className="text-[9px] h-5 px-1 block mx-auto"
+                              disabled={isPending}
                               onClick={() => handleGrantDepartmentClearance(c.clearanceId, 'ACCOUNTS_FEES')}
                             >
                               Sign Off
@@ -348,6 +365,7 @@ export function NoDuesManager() {
                               size="sm"
                               variant="outline"
                               className="text-[9px] h-5 px-1 block mx-auto"
+                              disabled={isPending}
                               onClick={() => handleGrantDepartmentClearance(c.clearanceId, 'LABORATORIES')}
                             >
                               Sign Off
@@ -367,6 +385,7 @@ export function NoDuesManager() {
                               size="sm"
                               variant="outline"
                               className="text-[9px] h-5 px-1 block mx-auto"
+                              disabled={isPending}
                               onClick={() => handleGrantDepartmentClearance(c.clearanceId, 'SPORTS_HOSTEL')}
                             >
                               Sign Off
@@ -466,7 +485,7 @@ export function NoDuesManager() {
               </div>
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <Button type="button" variant="outline" size="sm" onClick={() => setIsNewModalOpen(false)}>Cancel</Button>
-                <Button type="submit" size="sm" className="bg-amber-600 hover:bg-amber-700 text-white">Initiate Clearance</Button>
+                <Button type="submit" size="sm" disabled={isPending} className="bg-amber-600 hover:bg-amber-700 text-white">Initiate Clearance</Button>
               </div>
             </form>
           </div>

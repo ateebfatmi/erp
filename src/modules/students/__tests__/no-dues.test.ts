@@ -4,6 +4,7 @@ import {
   updateDepartmentClearance,
   verifyTcEligibility,
 } from '../no-dues';
+import { repository } from '@/lib/database/repository';
 
 describe('VidyaOS No Dues Clearance & TC Lock Engine', () => {
   it('initializes a 4-way multi-department clearance record in pending status', () => {
@@ -64,5 +65,33 @@ describe('VidyaOS No Dues Clearance & TC Lock Engine', () => {
     expect(record.overallStatus).toBe('CLEARED_READY_FOR_TC');
     expect(record.authorizedForTcGeneration).toBe(true);
     expect(record.tcCertificateNumber).toMatch(/^TC-CBSE-/);
+  });
+
+  it('persists new No-Dues clearances and department sign-offs in repository per tenant', async () => {
+    const tenantId = `tenant-nodues-${Date.now()}`;
+    const { created, clearances } = await repository.initiateNoDuesClearanceRecord(tenantId, {
+      studentId: 'std-991',
+      studentName: 'Meera Nair',
+      admissionNo: 'DPGA-2026-0991',
+      gradeSection: 'Class 9-B',
+      fatherName: 'Suresh Nair',
+      withdrawalReason: 'Relocation to Pune',
+    });
+
+    expect(clearances.some((c) => c.clearanceId === created.clearanceId)).toBe(true);
+    expect(created.authorizedForTcGeneration).toBe(false);
+
+    await repository.grantNoDuesDepartmentClearance(tenantId, created.clearanceId, 'LIBRARY');
+    await repository.grantNoDuesDepartmentClearance(tenantId, created.clearanceId, 'ACCOUNTS_FEES');
+    await repository.grantNoDuesDepartmentClearance(tenantId, created.clearanceId, 'LABORATORIES');
+    const finalRes = await repository.grantNoDuesDepartmentClearance(
+      tenantId,
+      created.clearanceId,
+      'SPORTS_HOSTEL'
+    );
+
+    const updated = finalRes.clearances.find((c) => c.clearanceId === created.clearanceId);
+    expect(updated?.authorizedForTcGeneration).toBe(true);
+    expect(updated?.overallStatus).toBe('CLEARED_READY_FOR_TC');
   });
 });

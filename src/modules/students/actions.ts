@@ -6,6 +6,7 @@ import { assertAuthorized } from '@/lib/permissions/evaluator';
 import { revalidatePath } from 'next/cache';
 import { issueTransferCertificate, TransferCertificateRecord } from './transfer-certificate';
 import type { BehaviorRecord } from './discipline';
+import type { DepartmentKey, StudentClearanceRecord } from './no-dues';
 
 export async function createStudentAction(formData: FormData) {
   const auth = await getVerifiedAuthContext();
@@ -120,6 +121,74 @@ export async function addBehaviorRecordAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to save behavior record.',
+    };
+  }
+}
+
+export async function initiateNoDuesClearanceAction(data: {
+  studentId?: string;
+  studentName: string;
+  admissionNo: string;
+  gradeSection: string;
+  fatherName: string;
+  withdrawalReason: string;
+}): Promise<{
+  success: boolean;
+  created?: StudentClearanceRecord;
+  clearances?: StudentClearanceRecord[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:edit');
+    if (!data.studentName.trim() || !data.admissionNo.trim() || !data.fatherName.trim()) {
+      return {
+        success: false,
+        error: 'Student name, admission number, and guardian name are required.',
+      };
+    }
+
+    const res = await repository.initiateNoDuesClearanceRecord(auth.tenantId, {
+      studentId: data.studentId?.trim() || `std-${Date.now()}`,
+      studentName: data.studentName.trim(),
+      admissionNo: data.admissionNo.trim(),
+      gradeSection: data.gradeSection.trim() || 'Class 10-A',
+      fatherName: data.fatherName.trim(),
+      withdrawalReason: data.withdrawalReason.trim() || 'Parent Transfer Request',
+    });
+
+    revalidatePath('/portal/admin/students/clearance');
+    revalidatePath('/portal/admin/students/tc');
+    revalidatePath('/portal/admin/students');
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to initiate No-Dues clearance.',
+    };
+  }
+}
+
+export async function grantDepartmentClearanceAction(
+  clearanceId: string,
+  department: DepartmentKey
+): Promise<{ success: boolean; clearances?: StudentClearanceRecord[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:edit');
+    const res = await repository.grantNoDuesDepartmentClearance(
+      auth.tenantId,
+      clearanceId,
+      department
+    );
+    revalidatePath('/portal/admin/students/clearance');
+    revalidatePath('/portal/admin/students/tc');
+    revalidatePath('/portal/admin/students');
+    return { success: true, clearances: res.clearances };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to grant department clearance.',
     };
   }
 }

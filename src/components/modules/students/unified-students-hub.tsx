@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { TcRegistryManager } from '@/components/modules/students/tc-registry-manager';
 import type { TransferCertificateRecord } from '@/modules/students/transfer-certificate';
 import type { BehaviorRecord } from '@/modules/students/discipline';
+import type { StudentClearanceRecord } from '@/modules/students/no-dues';
 import { NoDuesManager } from '@/components/modules/students/no-dues-manager';
 import { DisciplineManager } from '@/components/modules/students/discipline-manager';
 import { CwsnIepManager } from '@/components/modules/academics/cwsn-iep-manager';
@@ -35,6 +36,7 @@ interface UnifiedStudentsHubProps {
   directoryContent?: React.ReactNode;
   initialTransferCertificates?: TransferCertificateRecord[];
   initialBehaviorRecords?: BehaviorRecord[];
+  initialNoDuesClearances?: StudentClearanceRecord[];
 }
 
 export function UnifiedStudentsHub({
@@ -42,6 +44,7 @@ export function UnifiedStudentsHub({
   directoryContent,
   initialTransferCertificates,
   initialBehaviorRecords,
+  initialNoDuesClearances,
 }: UnifiedStudentsHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
@@ -160,7 +163,7 @@ export function UnifiedStudentsHub({
             </div>
             <Badge className="bg-emerald-600 text-white text-[10px]">Auto-Clearance</Badge>
           </div>
-          <NoDuesManager />
+          <NoDuesManager initialClearances={initialNoDuesClearances} />
         </div>
       )}
 
