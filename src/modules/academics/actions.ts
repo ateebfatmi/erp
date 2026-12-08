@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { assertAuthorized } from '@/lib/permissions/evaluator';
 import { repository } from '@/lib/database/repository';
 import type { PtmSlot } from './ptm';
 import type { LessonPlan, SyllabusUnit } from './syllabus';

@@ -3131,7 +3131,11 @@ class ErpRepository {
     }[]
   ): Promise<{ created: DispatchRecord[]; logs: DispatchRecord[] }> {
     const current = await this.getDispatchLogs(tenantId);
-    const created = triggerAutomatedBatch(triggerType, entries);
+    const normalizedEntries = entries.map((entry) => ({
+      ...entry,
+      customData: entry.customData ?? {},
+    }));
+    const created = triggerAutomatedBatch(triggerType, normalizedEntries);
     const next = [...created, ...current];
     this.dispatchLogsByTenant.set(tenantId, next);
     return {
