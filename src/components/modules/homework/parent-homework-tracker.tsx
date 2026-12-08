@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   FileText,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { acknowledgeParentHomeworkAction } from '@/modules/academics/actions';
 
 export interface WardHomework {
   id: string;
@@ -106,22 +108,27 @@ const INITIAL_WARD_HOMEWORK: WardHomework[] = [
 ];
 
 interface ParentHomeworkTrackerProps {
+  childId?: string;
   childName?: string;
   className?: string;
   initialAssignments?: WardHomework[];
+  initialSignedTimestamp?: string | null;
 }
 
 export function ParentHomeworkTracker({
+  childId = 'enr-aarav',
   childName = 'Aarav Mehta',
   className = 'Class 10 - Section A',
   initialAssignments,
+  initialSignedTimestamp = null,
 }: ParentHomeworkTrackerProps) {
   const [homeworkList, setHomeworkList] = useState<WardHomework[]>(
     () => (initialAssignments && initialAssignments.length > 0 ? initialAssignments : INITIAL_WARD_HOMEWORK)
   );
   const [filter, setFilter] = useState<'all' | 'pending' | 'submitted' | 'evaluated'>('all');
-  const [signedToday, setSignedToday] = useState(false);
-  const [signTimestamp, setSignTimestamp] = useState<string | null>(null);
+  const [signedToday, setSignedToday] = useState(Boolean(initialSignedTimestamp));
+  const [signTimestamp, setSignTimestamp] = useState<string | null>(initialSignedTimestamp);
+  const [, startTransition] = useTransition();
 
   const filteredTasks = homeworkList.filter((item) => {
     if (filter === 'all') return true;
@@ -143,16 +150,30 @@ export function ParentHomeworkTracker({
   const avgGradePercent = maxEvaluatedMarks > 0 ? Math.round((totalEvaluatedMarks / maxEvaluatedMarks) * 100) : 0;
 
   const handleGuardianSignOff = () => {
-    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    setSignedToday(true);
-    setSignTimestamp(`Today at ${time}`);
-    setHomeworkList((prev) => prev.map((h) => ({ ...h, parentAcknowledged: true })));
+    startTransition(async () => {
+      const res = await acknowledgeParentHomeworkAction(childId);
+      if (!res.success) {
+        toast.error(res.error || 'Failed to save guardian sign-off.');
+        return;
+      }
+      setSignedToday(true);
+      setSignTimestamp(res.signedAt || 'Verified');
+      setHomeworkList((prev) => prev.map((h) => ({ ...h, parentAcknowledged: true })));
+      toast.success('Daily homework diary signed and synced.');
+    });
   };
 
   const handleAcknowledgeSingle = (id: string) => {
-    setHomeworkList((prev) =>
-      prev.map((h) => (h.id === id ? { ...h, parentAcknowledged: true } : h))
-    );
+    startTransition(async () => {
+      const res = await acknowledgeParentHomeworkAction(childId, id);
+      if (!res.success) {
+        toast.error(res.error || 'Failed to save acknowledgement.');
+        return;
+      }
+      setHomeworkList((prev) =>
+        prev.map((h) => (h.id === id ? { ...h, parentAcknowledged: true } : h))
+      );
+    });
   };
 
   return (

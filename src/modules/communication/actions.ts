@@ -11,6 +11,11 @@ import type {
   GrievanceTicket,
 } from './grievance';
 import type { StudentConsentRecord } from './consent';
+import type {
+  DispatchChannel,
+  DispatchRecord,
+  DispatchTriggerType,
+} from './automated-dispatch';
 
 export async function publishNoticeAction(payload: {
   title: string;
@@ -258,6 +263,69 @@ export async function recordParentalConsentAction(payload: {
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to save parental consent decision.',
+    };
+  }
+}
+
+export async function sendManualDispatchAction(payload: {
+  channel: DispatchChannel;
+  recipientPhone: string;
+  recipientName: string;
+  studentName: string;
+  content: string;
+}): Promise<{
+  success: boolean;
+  created?: DispatchRecord;
+  logs?: DispatchRecord[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'announcements:broadcast');
+    if (!payload.content.trim() || !payload.recipientPhone.trim()) {
+      return { success: false, error: 'Recipient phone number and message content are required.' };
+    }
+    const res = await repository.sendManualDispatchRecord(auth.tenantId, payload);
+    revalidatePath('/portal/admin/communication/dispatch');
+    revalidatePath('/portal/admin/communication');
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to send dispatch message.',
+    };
+  }
+}
+
+export async function triggerAutomatedDispatchAction(
+  triggerType: DispatchTriggerType,
+  entries: {
+    name: string;
+    phone: string;
+    studentName: string;
+    customData?: Record<string, string>;
+  }[]
+): Promise<{
+  success: boolean;
+  created?: DispatchRecord[];
+  logs?: DispatchRecord[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'announcements:broadcast');
+    const res = await repository.triggerAutomatedDispatchBatch(
+      auth.tenantId,
+      triggerType,
+      entries
+    );
+    revalidatePath('/portal/admin/communication/dispatch');
+    revalidatePath('/portal/admin/communication');
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to execute automated dispatch batch.',
     };
   }
 }

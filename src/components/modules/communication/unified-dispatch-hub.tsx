@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   Send,
   MessageSquare,
@@ -20,17 +21,25 @@ import {
   DispatchRecord,
   APPROVED_TEMPLATES,
   INITIAL_DISPATCH_LOGS,
-  triggerAutomatedBatch,
   DispatchChannel,
 } from '@/modules/communication/automated-dispatch';
+import {
+  sendManualDispatchAction,
+  triggerAutomatedDispatchAction,
+} from '@/modules/communication/actions';
 
-export function UnifiedDispatchHub() {
+export function UnifiedDispatchHub({
+  initialLogs = INITIAL_DISPATCH_LOGS,
+}: {
+  initialLogs?: DispatchRecord[];
+}) {
   const [activeTab, setActiveTab] = useState<string>('logs');
-  const [logs, setLogs] = useState<DispatchRecord[]>(INITIAL_DISPATCH_LOGS);
+  const [logs, setLogs] = useState<DispatchRecord[]>(initialLogs);
   const [searchQuery, setSearchQuery] = useState('');
   const [channelFilter, setChannelFilter] = useState<'ALL' | 'SMS' | 'WHATSAPP'>('ALL');
   const [isSimulating, setIsSimulating] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
 
   // Manual Compose State
   const [composeChannel, setComposeChannel] = useState<DispatchChannel>('SMS');
@@ -49,63 +58,69 @@ export function UnifiedDispatchHub() {
 
   const handleSimulateAbsenteeBatch = () => {
     setIsSimulating(true);
-    setTimeout(() => {
-      const mockAbsentees = [
-        { name: 'Dr. Vivek Sengupta', phone: '+91 98334 45566', studentName: 'Kabir Sengupta', customData: { class_name: 'Class 10-A' } },
-        { name: 'Mrs. Neha Bansal', phone: '+91 98445 56677', studentName: 'Tanvi Bansal', customData: { class_name: 'Class 8-B' } },
-        { name: 'Mr. Alok Tandon', phone: '+91 98556 67788', studentName: 'Kushagra Tandon', customData: { class_name: 'Class 11-Science' } },
-        { name: 'Mrs. Rekha Joshi', phone: '+91 98667 78899', studentName: 'Nikhil Joshi', customData: { class_name: 'Class 9-C' } },
-      ];
-
-      const newDispatches = triggerAutomatedBatch('RFID_GATE_ABSENTEE', mockAbsentees);
-      setLogs((prev) => [...newDispatches, ...prev]);
+    const mockAbsentees = [
+      { name: 'Dr. Vivek Sengupta', phone: '+91 98334 45566', studentName: 'Kabir Sengupta', customData: { class_name: 'Class 10-A' } },
+      { name: 'Mrs. Neha Bansal', phone: '+91 98445 56677', studentName: 'Tanvi Bansal', customData: { class_name: 'Class 8-B' } },
+      { name: 'Mr. Alok Tandon', phone: '+91 98556 67788', studentName: 'Kushagra Tandon', customData: { class_name: 'Class 11-Science' } },
+      { name: 'Mrs. Rekha Joshi', phone: '+91 98667 78899', studentName: 'Nikhil Joshi', customData: { class_name: 'Class 9-C' } },
+    ];
+    startTransition(async () => {
+      const res = await triggerAutomatedDispatchAction('RFID_GATE_ABSENTEE', mockAbsentees);
       setIsSimulating(false);
-      setToastMessage(`Automated Morning RFID Absentee Batch: 4 guardian SMS alerts dispatched with DLT carrier stamp.`);
+      if (!res.success || !res.logs) {
+        toast.error(res.error || 'Failed to dispatch absentee alerts.');
+        return;
+      }
+      setLogs(res.logs);
+      setToastMessage(
+        `Automated Morning RFID Absentee Batch: ${res.created?.length || 4} guardian SMS alerts dispatched with DLT carrier stamp.`
+      );
       setTimeout(() => setToastMessage(null), 6000);
-    }, 1200);
+    });
   };
 
   const handleSimulateFeeReminders = () => {
     setIsSimulating(true);
-    setTimeout(() => {
-      const mockDefaulters = [
-        { name: 'Shri Rajesh Mehta', phone: '+91 98765 43210', studentName: 'Aarav Mehta', customData: { class_name: 'Class 10-A', amount: '19,500', due_date: '15-Jan-2027', pay_link: 'dpga.vidyaos.app/pay/a10' } },
-        { name: 'Mrs. Sunita Sharma', phone: '+91 98112 23344', studentName: 'Diya Sharma', customData: { class_name: 'Class 6-B', amount: '14,200', due_date: '15-Jan-2027', pay_link: 'dpga.vidyaos.app/pay/d6' } },
-        { name: 'Mr. Arvind Saxena', phone: '+91 98223 34455', studentName: 'Kunal Saxena', customData: { class_name: 'Class 9-A', amount: '16,800', due_date: '15-Jan-2027', pay_link: 'dpga.vidyaos.app/pay/k9' } },
-      ];
-
-      const newDispatches = triggerAutomatedBatch('FEE_DUE_REMINDER', mockDefaulters);
-      setLogs((prev) => [...newDispatches, ...prev]);
+    const mockDefaulters = [
+      { name: 'Shri Rajesh Mehta', phone: '+91 98765 43210', studentName: 'Aarav Mehta', customData: { class_name: 'Class 10-A', amount: '19,500', due_date: '15-Jan-2027', pay_link: 'dpga.vidyaos.app/pay/a10' } },
+      { name: 'Mrs. Sunita Sharma', phone: '+91 98112 23344', studentName: 'Diya Sharma', customData: { class_name: 'Class 6-B', amount: '14,200', due_date: '15-Jan-2027', pay_link: 'dpga.vidyaos.app/pay/d6' } },
+      { name: 'Mr. Arvind Saxena', phone: '+91 98223 34455', studentName: 'Kunal Saxena', customData: { class_name: 'Class 9-A', amount: '16,800', due_date: '15-Jan-2027', pay_link: 'dpga.vidyaos.app/pay/k9' } },
+    ];
+    startTransition(async () => {
+      const res = await triggerAutomatedDispatchAction('FEE_DUE_REMINDER', mockDefaulters);
       setIsSimulating(false);
-      setToastMessage(`Fee Reminder Campaign: 3 personalized WhatsApp notices dispatched with encrypted pay links.`);
+      if (!res.success || !res.logs) {
+        toast.error(res.error || 'Failed to execute fee reminder batch.');
+        return;
+      }
+      setLogs(res.logs);
+      setToastMessage(
+        `Fee Reminder Campaign: ${res.created?.length || 3} personalized WhatsApp notices dispatched with encrypted pay links.`
+      );
       setTimeout(() => setToastMessage(null), 6000);
-    }, 1300);
+    });
   };
 
   const handleManualSend = (e: React.FormEvent) => {
     e.preventDefault();
     if (!composeMessage.trim()) return;
 
-    const now = new Date();
-    const timeStr = `${now.toISOString().split('T')[0]} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-
-    const newRecord: DispatchRecord = {
-      id: `manual-${Date.now()}`,
-      triggerType: 'EMERGENCY_WEATHER_CLOSURE',
-      channel: composeChannel,
-      recipientName: composeRecipient,
-      recipientPhone: composePhone,
-      studentName: composeStudent,
-      content: composeMessage,
-      dltTemplateId: 'DLT-TE-MANUAL-TRANSACTIONAL',
-      status: 'DELIVERED',
-      dispatchedAt: timeStr,
-      deliveryLatencyMs: 910,
-    };
-
-    setLogs([newRecord, ...logs]);
-    setToastMessage(`Direct ${composeChannel} successfully dispatched to ${composePhone}.`);
-    setTimeout(() => setToastMessage(null), 5000);
+    startTransition(async () => {
+      const res = await sendManualDispatchAction({
+        channel: composeChannel,
+        recipientPhone: composePhone,
+        recipientName: composeRecipient,
+        studentName: composeStudent,
+        content: composeMessage,
+      });
+      if (!res.success || !res.logs) {
+        toast.error(res.error || 'Failed to send manual message.');
+        return;
+      }
+      setLogs(res.logs);
+      setToastMessage(`Direct ${composeChannel} successfully dispatched to ${composePhone}.`);
+      setTimeout(() => setToastMessage(null), 5000);
+    });
   };
 
   const filteredLogs = logs.filter((log) => {

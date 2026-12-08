@@ -23,6 +23,7 @@ export default async function ParentHomeworkPage({
     repository.getHomeworkAssignments(auth.tenantId),
   ]);
   const childId = child?.id || 'enr-aarav';
+  const signOffState = await repository.getHomeworkSignOffState(auth.tenantId, childId);
 
   const mapped: WardHomework[] = hwRecords.map((r) => {
     const sub = r.submissions_by_enrollment[childId];
@@ -40,7 +41,9 @@ export default async function ParentHomeworkPage({
       submissionDate: sub?.submitted_at,
       instructions: r.description,
       teacherFeedback: sub?.feedback,
-      parentAcknowledged: Boolean(sub?.status && sub.status !== 'pending'),
+      parentAcknowledged:
+        signOffState.acknowledgedIds.includes(r.id) ||
+        Boolean(sub?.status && sub.status !== 'pending'),
     };
   });
 
@@ -57,9 +60,11 @@ export default async function ParentHomeworkPage({
       </div>
       <ParentHomeworkTracker
         key={child?.id || 'enr-aarav'}
+        childId={childId}
         childName={childName}
         className={classLabel}
         initialAssignments={mapped}
+        initialSignedTimestamp={signOffState.signedAt}
       />
     </div>
   );

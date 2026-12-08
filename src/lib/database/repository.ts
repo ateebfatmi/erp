@@ -176,6 +176,13 @@ import {
   SAMPLE_CBSE_EXAM,
   type CbtEvaluationResult,
 } from '@/modules/assessment/cbt-engine';
+import {
+  INITIAL_DISPATCH_LOGS,
+  triggerAutomatedBatch,
+  type DispatchChannel,
+  type DispatchRecord,
+  type DispatchTriggerType,
+} from '@/modules/communication/automated-dispatch';
 
 export interface PortalApprovalTask {
   id: string;
@@ -515,6 +522,11 @@ class ErpRepository {
   private nightRollCallByTenant = new Map<string, NightRollCallRecord[]>();
   private questionBankByTenant = new Map<string, BankQuestion[]>();
   private cbtAttemptsByTenant = new Map<string, Map<string, CbtEvaluationResult>>();
+  private dispatchLogsByTenant = new Map<string, DispatchRecord[]>();
+  private homeworkSignOffsByTenant = new Map<
+    string,
+    Map<string, { signedAt: string | null; acknowledgedIds: string[] }>
+  >();
 
   private ensureHealthState(tenantId: string): {
     cards: StudentHealthCard[];
@@ -3042,6 +3054,114 @@ class ErpRepository {
     }
     map.set(studentKey, structuredClone(result));
     return structuredClone(result);
+  }
+
+  // 9w. Automated SMS/WhatsApp Dispatch Gateway & Parent Homework Sign-Offs
+  async getDispatchLogs(tenantId: string): Promise<DispatchRecord[]> {
+    let list = this.dispatchLogsByTenant.get(tenantId);
+    if (!list) {
+      list = structuredClone(INITIAL_DISPATCH_LOGS);
+      this.dispatchLogsByTenant.set(tenantId, list);
+    }
+    return list.map((d) => ({ ...d }));
+  }
+
+  async sendManualDispatchRecord(
+    tenantId: string,
+    payload: {
+      channel: DispatchChannel;
+      recipientPhone: string;
+      recipientName: string;
+      studentName: string;
+      content: string;
+    }
+  ): Promise<{ created: DispatchRecord; logs: DispatchRecord[] }> {
+    const current = await this.getDispatchLogs(tenantId);
+    const now = new Date();
+    const timeStr = `${now.toISOString().split('T')[0]} ${now.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    })}`;
+    const created: DispatchRecord = {
+      id: `manual-${Date.now()}`,
+      triggerType: 'EMERGENCY_WEATHER_CLOSURE',
+      channel: payload.channel,
+      recipientName: payload.recipientName.trim() || 'Guardian',
+      recipientPhone: payload.recipientPhone.trim(),
+      studentName: payload.studentName.trim() || 'Student',
+      content: payload.content.trim(),
+      dltTemplateId: 'DLT-TE-MANUAL-TRANSACTIONAL',
+      status: 'DELIVERED',
+      dispatchedAt: timeStr,
+      deliveryLatencyMs: 910,
+    };
+    const next = [created, ...current];
+    this.dispatchLogsByTenant.set(tenantId, next);
+    return { created: { ...created }, logs: next.map((d) => ({ ...d })) };
+  }
+
+  async triggerAutomatedDispatchBatch(
+    tenantId: string,
+    triggerType: DispatchTriggerType,
+    entries: {
+      name: string;
+      phone: string;
+      studentName: string;
+      customData?: Record<string, string>;
+    }[]
+  ): Promise<{ created: DispatchRecord[]; logs: DispatchRecord[] }> {
+    const current = await this.getDispatchLogs(tenantId);
+    const created = triggerAutomatedBatch(triggerType, entries);
+    const next = [...created, ...current];
+    this.dispatchLogsByTenant.set(tenantId, next);
+    return {
+      created: created.map((d) => ({ ...d })),
+      logs: next.map((d) => ({ ...d })),
+    };
+  }
+
+  async getHomeworkSignOffState(
+    tenantId: string,
+    childId: string
+  ): Promise<{ signedAt: string | null; acknowledgedIds: string[] }> {
+    const map = this.homeworkSignOffsByTenant.get(tenantId);
+    const existing = map?.get(childId);
+    if (!existing) {
+      return { signedAt: null, acknowledgedIds: [] };
+    }
+    return {
+      signedAt: existing.signedAt,
+      acknowledgedIds: [...existing.acknowledgedIds],
+    };
+  }
+
+  async acknowledgeParentHomework(
+    tenantId: string,
+    childId: string,
+    homeworkId?: string
+  ): Promise<{ signedAt: string | null; acknowledgedIds: string[] }> {
+    let map = this.homeworkSignOffsByTenant.get(tenantId);
+    if (!map) {
+      map = new Map<string, { signedAt: string | null; acknowledgedIds: string[] }>();
+      this.homeworkSignOffsByTenant.set(tenantId, map);
+    }
+    const existing = map.get(childId) || { signedAt: null, acknowledgedIds: [] };
+    if (homeworkId) {
+      const nextIds = Array.from(new Set([...existing.acknowledgedIds, homeworkId]));
+      const updated = { signedAt: existing.signedAt, acknowledgedIds: nextIds };
+      map.set(childId, updated);
+      return { signedAt: updated.signedAt, acknowledgedIds: [...updated.acknowledgedIds] };
+    }
+
+    const hwIds = (await this.getHomeworkAssignments(tenantId)).map((h) => h.id);
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const signedAt = `Today at ${time}`;
+    const updated = {
+      signedAt,
+      acknowledgedIds: Array.from(new Set([...existing.acknowledgedIds, ...hwIds])),
+    };
+    map.set(childId, updated);
+    return { signedAt: updated.signedAt, acknowledgedIds: [...updated.acknowledgedIds] };
   }
 
   // 10. Dashboard Analytics

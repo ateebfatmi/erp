@@ -133,3 +133,29 @@ export async function approveLessonPlanAction(planId: string): Promise<{
     };
   }
 }
+
+export async function acknowledgeParentHomeworkAction(
+  childId: string,
+  homeworkId?: string
+): Promise<{
+  success: boolean;
+  signedAt?: string | null;
+  acknowledgedIds?: string[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    const state = await repository.acknowledgeParentHomework(
+      auth.tenantId,
+      childId || 'enr-aarav',
+      homeworkId
+    );
+    revalidatePath('/portal/parent/homework');
+    return { success: true, ...state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to record guardian homework sign-off.',
+    };
+  }
+}
