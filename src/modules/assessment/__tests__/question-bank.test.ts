@@ -7,6 +7,7 @@ import {
   serializeAnswerKeyCsv,
   validateExamBlueprint,
 } from '../question-bank';
+import { repository } from '@/lib/database/repository';
 
 describe('CBSE Question Bank & Auto Exam Blueprint Generator', () => {
   it('calculates cognitive weightage distribution per Bloom taxonomy guidelines', () => {
@@ -83,5 +84,21 @@ describe('CBSE Question Bank & Auto Exam Blueprint Generator', () => {
     const csv = serializeAnswerKeyCsv(setB, 'B');
     expect(csv).toContain('Set,Section,Q.No,Chapter,Type,Marks,Marking Scheme');
     expect(csv).toContain('B,"Section A');
+  });
+
+  it('persists new bank questions across teacher and admin desks per tenant', async () => {
+    const tenantId = `tenant-qbank-${Date.now()}`;
+    const { created, questions } = await repository.addBankQuestion(tenantId, {
+      chapter: 'Vector Algebra',
+      questionType: 'SA',
+      cognitiveLevel: 'APPLYING',
+      questionText: 'Find unit vector along a + b',
+      answerScheme: 'Compute sum, divide by magnitude (3 marks)',
+      marks: 3,
+    });
+
+    expect(questions.some((q) => q.id === created.id && q.chapter === 'Vector Algebra')).toBe(true);
+    const otherTenantBank = await repository.getQuestionBank(`other-${tenantId}`);
+    expect(otherTenantBank.some((q) => q.id === created.id)).toBe(false);
   });
 });

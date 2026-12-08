@@ -165,6 +165,17 @@ import {
   type HostelWing,
   type NightRollCallRecord,
 } from '@/modules/facilities/hostel';
+import {
+  INITIAL_QUESTION_BANK,
+  type BankQuestion,
+  type CognitiveLevel,
+  type QuestionType,
+} from '@/modules/assessment/question-bank';
+import {
+  evaluateCbtSubmission,
+  SAMPLE_CBSE_EXAM,
+  type CbtEvaluationResult,
+} from '@/modules/assessment/cbt-engine';
 
 export interface PortalApprovalTask {
   id: string;
@@ -502,6 +513,8 @@ class ErpRepository {
   private hostelWingsByTenant = new Map<string, HostelWing[]>();
   private dormRoomsByTenant = new Map<string, DormRoom[]>();
   private nightRollCallByTenant = new Map<string, NightRollCallRecord[]>();
+  private questionBankByTenant = new Map<string, BankQuestion[]>();
+  private cbtAttemptsByTenant = new Map<string, Map<string, CbtEvaluationResult>>();
 
   private ensureHealthState(tenantId: string): {
     cards: StudentHealthCard[];
@@ -2960,6 +2973,75 @@ class ErpRepository {
       rooms: nextRooms.map((r) => structuredClone(r)),
       rollCall: nextRollCall.map((rc) => ({ ...rc })),
     };
+  }
+
+  // 9v. CBSE Question Bank & Student CBT Attempts
+  async getQuestionBank(tenantId: string): Promise<BankQuestion[]> {
+    let list = this.questionBankByTenant.get(tenantId);
+    if (!list) {
+      list = structuredClone(INITIAL_QUESTION_BANK);
+      this.questionBankByTenant.set(tenantId, list);
+    }
+    return list.map((q) => structuredClone(q));
+  }
+
+  async addBankQuestion(
+    tenantId: string,
+    payload: {
+      subjectCode?: string;
+      subjectName?: string;
+      grade?: number;
+      chapter: string;
+      questionType: QuestionType;
+      cognitiveLevel: CognitiveLevel;
+      questionText: string;
+      answerScheme: string;
+      marks: number;
+    }
+  ): Promise<{ created: BankQuestion; questions: BankQuestion[] }> {
+    const current = await this.getQuestionBank(tenantId);
+    const created: BankQuestion = {
+      id: `q-${Date.now()}`,
+      subjectCode: payload.subjectCode || '041',
+      subjectName: payload.subjectName || 'Mathematics Standard',
+      grade: payload.grade ?? 12,
+      chapter: payload.chapter.trim(),
+      questionType: payload.questionType,
+      cognitiveLevel: payload.cognitiveLevel,
+      questionText: payload.questionText.trim(),
+      answerScheme: payload.answerScheme.trim(),
+      marks: payload.marks,
+    };
+    const next = [...current, created];
+    this.questionBankByTenant.set(tenantId, next);
+    return {
+      created: structuredClone(created),
+      questions: next.map((q) => structuredClone(q)),
+    };
+  }
+
+  async getLatestCbtResult(
+    tenantId: string,
+    studentKey: string
+  ): Promise<CbtEvaluationResult | null> {
+    const map = this.cbtAttemptsByTenant.get(tenantId);
+    const existing = map?.get(studentKey);
+    return existing ? structuredClone(existing) : null;
+  }
+
+  async submitCbtAttempt(
+    tenantId: string,
+    studentKey: string,
+    answers: Record<string, string>
+  ): Promise<CbtEvaluationResult> {
+    const result = evaluateCbtSubmission(SAMPLE_CBSE_EXAM, answers);
+    let map = this.cbtAttemptsByTenant.get(tenantId);
+    if (!map) {
+      map = new Map<string, CbtEvaluationResult>();
+      this.cbtAttemptsByTenant.set(tenantId, map);
+    }
+    map.set(studentKey, structuredClone(result));
+    return structuredClone(result);
   }
 
   // 10. Dashboard Analytics

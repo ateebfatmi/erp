@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -32,9 +32,14 @@ import {
   serializeAnswerKeyCsv,
   validateExamBlueprint,
 } from '@/modules/assessment/question-bank';
+import { addBankQuestionAction } from '@/modules/assessment/actions';
 
-export function QuestionBankManager() {
-  const [bank, setBank] = useState<BankQuestion[]>(INITIAL_QUESTION_BANK);
+export function QuestionBankManager({
+  initialQuestions = INITIAL_QUESTION_BANK,
+}: {
+  initialQuestions?: BankQuestion[];
+}) {
+  const [bank, setBank] = useState<BankQuestion[]>(initialQuestions);
   const [activeTab, setActiveTab] = useState<'bank' | 'blueprint' | 'generate' | 'newQuestion'>('bank');
   const [selectedType, setSelectedType] = useState<QuestionType | 'ALL'>('ALL');
   const [selectedCognitive, setSelectedCognitive] = useState<CognitiveLevel | 'ALL'>('ALL');
@@ -43,7 +48,7 @@ export function QuestionBankManager() {
   const [activeSetCode, setActiveSetCode] = useState<PaperSetCode>('A');
   const [showPaperAnswerKey, setShowPaperAnswerKey] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const qSeqRef = useRef(100);
+  const [, startTransition] = useTransition();
 
   // Blueprint State
   const [easyPct, setEasyPct] = useState<number>(30);
@@ -130,30 +135,32 @@ export function QuestionBankManager() {
 
   const handleAddQuestion = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newQuestionText || !newAnswerScheme) return;
-    qSeqRef.current += 1;
+    if (!newQuestionText.trim() || !newAnswerScheme.trim()) return;
 
-    const newQ: BankQuestion = {
-      id: `q-${qSeqRef.current}`,
-      subjectCode: '041',
-      subjectName: 'Mathematics Standard',
-      grade: 12,
-      chapter: newChapter,
-      questionType: newType,
-      cognitiveLevel: newCognitive,
-      questionText: newQuestionText,
-      answerScheme: newAnswerScheme,
-      marks: newMarks,
-    };
+    startTransition(async () => {
+      const res = await addBankQuestionAction({
+        chapter: newChapter,
+        questionType: newType,
+        cognitiveLevel: newCognitive,
+        questionText: newQuestionText,
+        answerScheme: newAnswerScheme,
+        marks: newMarks,
+      });
 
-    setBank([...bank, newQ]);
-    setNewQuestionText('');
-    setNewAnswerScheme('');
-    setActiveTab('bank');
-    const msg = `Added ${newType} (${newMarks} marks) from chapter "${newChapter}" to CBSE Question Bank.`;
-    setFeedback(msg);
-    toast.success(msg);
-    setTimeout(() => setFeedback(null), 5000);
+      if (!res.success || !res.questions) {
+        toast.error(res.error || 'Failed to add question to bank.');
+        return;
+      }
+
+      setBank(res.questions);
+      setNewQuestionText('');
+      setNewAnswerScheme('');
+      setActiveTab('bank');
+      const msg = `Added ${newType} (${newMarks} marks) from chapter "${newChapter}" to CBSE Question Bank.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (

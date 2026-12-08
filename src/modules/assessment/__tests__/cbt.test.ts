@@ -3,6 +3,7 @@ import {
   evaluateCbtSubmission,
   SAMPLE_CBSE_EXAM,
 } from '../cbt-engine';
+import { repository } from '@/lib/database/repository';
 
 describe('Online CBT Examination & Auto-Grading Engine', () => {
   it('correctly calculates 100% score for all correct answers and awards A1 grade', () => {
@@ -63,5 +64,21 @@ describe('Online CBT Examination & Auto-Grading Engine', () => {
     expect(res.netScore).toBe(4);
     expect(res.percentage).toBe(20);
     expect(res.isPassed).toBe(false);
+  });
+
+  it('persists latest evaluated CBT score per student and tenant in repository', async () => {
+    const tenantId = `tenant-cbt-${Date.now()}`;
+    const saved = await repository.submitCbtAttempt(tenantId, 'enr-aarav', {
+      q1: 'CaCO3',
+      q2: 'Between F and Center of Curvature (C)',
+      q3: 'True',
+      q4: 'Salivary Amylase',
+      q5: 'True',
+    });
+
+    expect(saved.netScore).toBe(20);
+    const fetched = await repository.getLatestCbtResult(tenantId, 'enr-aarav');
+    expect(fetched?.cbseGrade).toBe('A1');
+    expect(await repository.getLatestCbtResult(`other-${tenantId}`, 'enr-aarav')).toBeNull();
   });
 });

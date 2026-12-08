@@ -1,9 +1,13 @@
 import React from 'react';
 import { BookOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { QuestionBankManager } from '@/components/modules/assessment/question-bank-manager';
 
-export default function TeacherQuestionBankPage() {
+export default async function TeacherQuestionBankPage() {
+  const auth = await getVerifiedAuthContext();
+  const initialQuestions = await repository.getQuestionBank(auth.tenantId);
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -25,7 +29,7 @@ export default function TeacherQuestionBankPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <QuestionBankManager />
+      <QuestionBankManager initialQuestions={initialQuestions} />
     </div>
   );
 }

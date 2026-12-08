@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,21 +18,35 @@ import {
   evaluateCbtSubmission,
   CbtEvaluationResult,
 } from '@/modules/assessment/cbt-engine';
+import { submitCbtExamAction } from '@/modules/assessment/actions';
 
-export function CbtExamRunner() {
+export function CbtExamRunner({
+  studentKey = 'enr-aarav',
+  initialResult = null,
+}: {
+  studentKey?: string;
+  initialResult?: CbtEvaluationResult | null;
+}) {
   const [exam] = useState(SAMPLE_CBSE_EXAM);
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const answersRef = useRef<Record<string, string>>(answers);
   const [timeLeft, setTimeLeft] = useState(15 * 60); // 15 mins
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [result, setResult] = useState<CbtEvaluationResult | null>(null);
+  const [isSubmitted, setIsSubmitted] = useState(Boolean(initialResult));
+  const [result, setResult] = useState<CbtEvaluationResult | null>(initialResult);
 
   const handleSubmit = useCallback(() => {
-    const res = evaluateCbtSubmission(exam, answersRef.current);
-    setResult(res);
+    const localEval = evaluateCbtSubmission(exam, answersRef.current);
+    setResult(localEval);
     setIsSubmitted(true);
-  }, [exam]);
+    void submitCbtExamAction(studentKey, answersRef.current).then((res) => {
+      if (res.success && res.result) {
+        setResult(res.result);
+      } else if (!res.success && res.error) {
+        toast.error(res.error);
+      }
+    });
+  }, [exam, studentKey]);
 
   useEffect(() => {
     answersRef.current = answers;

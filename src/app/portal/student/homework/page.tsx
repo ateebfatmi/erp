@@ -14,6 +14,7 @@ export default async function StudentHomeworkPage() {
   ]);
   const enr = enrollments[0];
   const enrollmentId = enr?.id || 'enr-aarav';
+  const latestCbtResult = await repository.getLatestCbtResult(auth.tenantId, enrollmentId);
   const classBadge = enr ? `${enr.class_name || 'Class 10'}-${enr.section_name || 'A'}` : 'Class 10-A';
 
   const mappedAssignments = hwRecords.map((r) => {
@@ -80,7 +81,7 @@ export default async function StudentHomeworkPage() {
           <Sparkles className="h-4 w-4 text-amber-500" />
           Scheduled Computer-Based Practice Exam (CBT)
         </h2>
-        <CbtExamRunner />
+        <CbtExamRunner studentKey={enrollmentId} initialResult={latestCbtResult} />
       </div>
     </div>
   );

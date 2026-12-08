@@ -1,6 +1,10 @@
 import React from 'react';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { UnifiedExamHub } from '@/components/modules/assessment/unified-exam-hub';
 
-export default function AdminQuestionBankPage() {
-  return <UnifiedExamHub initialTab="question-bank" />;
+export default async function AdminQuestionBankPage() {
+  const auth = await getVerifiedAuthContext();
+  const initialQuestions = await repository.getQuestionBank(auth.tenantId);
+  return <UnifiedExamHub initialTab="question-bank" initialQuestions={initialQuestions} />;
 }
