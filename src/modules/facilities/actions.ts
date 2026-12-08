@@ -2,9 +2,11 @@
 
 import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { assertAuthorized } from '@/lib/permissions/evaluator';
 import { repository } from '@/lib/database/repository';
 import type { CanteenTransaction, StudentCanteenWallet } from './canteen';
 import type { FacilityReservation } from './resource-booking';
+import type { DormRoom, HostelWing, NightRollCallRecord } from './hostel';
 
 export async function rechargeCanteenWalletAction(payload: {
   studentId: string;
@@ -120,6 +122,69 @@ export async function createFacilityReservationAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to reserve facility slot.',
+    };
+  }
+}
+
+export async function updateHostelRollCallAction(
+  recordId: string,
+  status: NightRollCallRecord['status']
+): Promise<{
+  success: boolean;
+  rollCall?: NightRollCallRecord[];
+  updatedName?: string;
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'inventory:manage');
+    const res = await repository.updateHostelRollCallRecord(auth.tenantId, recordId, status);
+    revalidatePath('/portal/admin/hostel');
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to update hostel night roll call.',
+    };
+  }
+}
+
+export async function allotHostelBedAction(payload: {
+  studentName: string;
+  classSection: string;
+  roomId: string;
+}): Promise<{
+  success: boolean;
+  bedNumber?: number;
+  roomNumber?: string;
+  wings?: HostelWing[];
+  rooms?: DormRoom[];
+  rollCall?: NightRollCallRecord[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'inventory:manage');
+    if (!payload.studentName.trim()) {
+      return { success: false, error: 'Student name is required for bed allotment.' };
+    }
+    const res = await repository.allotHostelBedRecord(auth.tenantId, payload);
+    if (!res.allowed) {
+      return { success: false, error: res.errorMessage || 'Room is at full capacity.' };
+    }
+    revalidatePath('/portal/admin/hostel');
+    return {
+      success: true,
+      bedNumber: res.bedNumber,
+      roomNumber: res.roomNumber,
+      wings: res.wings,
+      rooms: res.rooms,
+      rollCall: res.rollCall,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to allot hostel bed.',
     };
   }
 }

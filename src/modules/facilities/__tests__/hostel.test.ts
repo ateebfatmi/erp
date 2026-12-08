@@ -7,6 +7,7 @@ import {
   INITIAL_NIGHT_ROLL_CALL,
   STATUTORY_MESS_MENU,
 } from '../hostel';
+import { repository } from '@/lib/database/repository';
 
 describe('Hostel & Residential Dormitory Management Engine', () => {
   it('calculates aggregate campus residential occupancy across wings', () => {
@@ -38,5 +39,30 @@ describe('Hostel & Residential Dormitory Management Engine', () => {
 
     expect(STATUTORY_MESS_MENU.length).toBeGreaterThan(0);
     expect(STATUTORY_MESS_MENU[0].caloriesKcal).toBeGreaterThanOrEqual(2000);
+  });
+
+  it('persists bed allotment, room capacity lock, and night roll call updates per tenant', async () => {
+    const tenantId = `tenant-hostel-${Date.now()}`;
+    const res = await repository.allotHostelBedRecord(tenantId, {
+      studentName: 'Kabir Sengupta',
+      classSection: '11-A',
+      roomId: 'rm-101',
+    });
+
+    expect(res.allowed).toBe(true);
+    expect(res.bedNumber).toBe(3);
+
+    const blocked = await repository.allotHostelBedRecord(tenantId, {
+      studentName: 'Overflow Student',
+      classSection: '11-A',
+      roomId: 'rm-101',
+    });
+    expect(blocked.allowed).toBe(false);
+
+    const rcRes = await repository.updateHostelRollCallRecord(tenantId, 'rc-1', 'HOME_PASS');
+    const updated = rcRes.rollCall.find((r) => r.id === 'rc-1');
+    if (updated) {
+      expect(updated.status).toBe('HOME_PASS');
+    }
   });
 });

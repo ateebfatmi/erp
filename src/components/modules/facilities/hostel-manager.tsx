@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -27,13 +27,25 @@ import {
   calculateHostelOccupancy,
   canAllotBedInRoom,
 } from '@/modules/facilities/hostel';
+import { allotHostelBedAction, updateHostelRollCallAction } from '@/modules/facilities/actions';
 
-export function HostelManager() {
-  const [wings, setWings] = useState<HostelWing[]>(INITIAL_HOSTEL_WINGS);
-  const [rooms, setRooms] = useState<DormRoom[]>(INITIAL_DORM_ROOMS);
-  const [rollCall, setRollCall] = useState<NightRollCallRecord[]>(INITIAL_NIGHT_ROLL_CALL);
+interface HostelManagerProps {
+  initialWings?: HostelWing[];
+  initialRooms?: DormRoom[];
+  initialRollCall?: NightRollCallRecord[];
+}
+
+export function HostelManager({
+  initialWings = INITIAL_HOSTEL_WINGS,
+  initialRooms = INITIAL_DORM_ROOMS,
+  initialRollCall = INITIAL_NIGHT_ROLL_CALL,
+}: HostelManagerProps) {
+  const [wings, setWings] = useState<HostelWing[]>(initialWings);
+  const [rooms, setRooms] = useState<DormRoom[]>(initialRooms);
+  const [rollCall, setRollCall] = useState<NightRollCallRecord[]>(initialRollCall);
   const [activeTab, setActiveTab] = useState<'wings' | 'rollCall' | 'mess' | 'allot'>('wings');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
 
   // Allot Bed Form State
   const [allotStudentName, setAllotStudentName] = useState('');
@@ -43,25 +55,21 @@ export function HostelManager() {
   const occupancy = calculateHostelOccupancy(wings);
 
   const handleUpdateRollCall = (recordId: string, status: NightRollCallRecord['status']) => {
-    setRollCall((prev) =>
-      prev.map((r) =>
-        r.id === recordId
-          ? {
-              ...r,
-              status,
-              checkInTime: status === 'PRESENT' ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—',
-            }
-          : r
-      )
-    );
-    const item = rollCall.find((r) => r.id === recordId);
-    setFeedback(`Night roll call updated for ${item?.studentName}: ${status}`);
-    setTimeout(() => setFeedback(null), 3000);
+    startTransition(async () => {
+      const res = await updateHostelRollCallAction(recordId, status);
+      if (!res.success || !res.rollCall) {
+        toast.error(res.error || 'Failed to update night roll call.');
+        return;
+      }
+      setRollCall(res.rollCall);
+      setFeedback(`Night roll call updated for ${res.updatedName || recordId}: ${status}`);
+      setTimeout(() => setFeedback(null), 3000);
+    });
   };
 
   const handleAllotBed = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!allotStudentName) return;
+    if (!allotStudentName.trim()) return;
 
     const targetRoom = rooms.find((r) => r.id === allotRoomId);
     if (!targetRoom || !canAllotBedInRoom(targetRoom)) {
@@ -69,45 +77,26 @@ export function HostelManager() {
       return;
     }
 
-    const nextBedNumber = targetRoom.allottedStudents.length + 1;
-    const newStudent = {
-      studentId: `std-${Date.now()}`,
-      studentName: allotStudentName,
-      classSection: allotClass,
-      bedNumber: nextBedNumber,
-    };
-
-    setRooms((prev) =>
-      prev.map((r) =>
-        r.id === allotRoomId
-          ? { ...r, allottedStudents: [...r.allottedStudents, newStudent] }
-          : r
-      )
-    );
-
-    // Update Wing occupied count
-    setWings((prev) =>
-      prev.map((w) =>
-        w.id === targetRoom.wingId ? { ...w, occupiedBeds: w.occupiedBeds + 1 } : w
-      )
-    );
-
-    // Add to night roll call
-    const newRollCall: NightRollCallRecord = {
-      id: `rc-${Date.now()}`,
-      date: new Date().toISOString().split('T')[0],
-      studentId: newStudent.studentId,
-      studentName: newStudent.studentName,
-      roomNumber: targetRoom.roomNumber,
-      status: 'PRESENT',
-      checkInTime: '21:00',
-    };
-    setRollCall([newRollCall, ...rollCall]);
-
-    setAllotStudentName('');
-    setActiveTab('wings');
-    setFeedback(`Bed #${nextBedNumber} in Room ${targetRoom.roomNumber} allotted to ${newStudent.studentName}.`);
-    setTimeout(() => setFeedback(null), 5000);
+    startTransition(async () => {
+      const res = await allotHostelBedAction({
+        studentName: allotStudentName,
+        classSection: allotClass,
+        roomId: allotRoomId,
+      });
+      if (!res.success || !res.wings || !res.rooms || !res.rollCall) {
+        toast.warning(res.error || 'Unable to allot bed in room.');
+        return;
+      }
+      setRooms(res.rooms);
+      setWings(res.wings);
+      setRollCall(res.rollCall);
+      setAllotStudentName('');
+      setActiveTab('wings');
+      setFeedback(
+        `Bed #${res.bedNumber} in Room ${res.roomNumber} allotted to ${allotStudentName.trim()}.`
+      );
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (

@@ -1,9 +1,13 @@
 import React from 'react';
 import { Bed } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { HostelManager } from '@/components/modules/facilities/hostel-manager';
 
-export default function AdminHostelPage() {
+export default async function AdminHostelPage() {
+  const auth = await getVerifiedAuthContext();
+  const state = await repository.getHostelState(auth.tenantId);
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -25,7 +29,11 @@ export default function AdminHostelPage() {
       </div>
 
       {/* Main Interactive Hostel Suite */}
-      <HostelManager />
+      <HostelManager
+        initialWings={state.wings}
+        initialRooms={state.rooms}
+        initialRollCall={state.rollCall}
+      />
     </div>
   );
 }

@@ -156,6 +156,15 @@ import {
   type CpdTheme,
   type CpdTrainingRecord,
 } from '@/modules/staff/cpd';
+import {
+  INITIAL_HOSTEL_WINGS,
+  INITIAL_DORM_ROOMS,
+  INITIAL_NIGHT_ROLL_CALL,
+  canAllotBedInRoom,
+  type DormRoom,
+  type HostelWing,
+  type NightRollCallRecord,
+} from '@/modules/facilities/hostel';
 
 export interface PortalApprovalTask {
   id: string;
@@ -490,6 +499,9 @@ class ErpRepository {
   private noDuesClearancesByTenant = new Map<string, StudentClearanceRecord[]>();
   private staffAttendanceByTenant = new Map<string, StaffAttendanceRecord[]>();
   private cpdRecordsByTenant = new Map<string, CpdTrainingRecord[]>();
+  private hostelWingsByTenant = new Map<string, HostelWing[]>();
+  private dormRoomsByTenant = new Map<string, DormRoom[]>();
+  private nightRollCallByTenant = new Map<string, NightRollCallRecord[]>();
 
   private ensureHealthState(tenantId: string): {
     cards: StudentHealthCard[];
@@ -2830,6 +2842,124 @@ class ErpRepository {
     const next = verifyCpdTraining(current, recordId, decision, remarks);
     this.cpdRecordsByTenant.set(tenantId, next);
     return { records: next.map((r) => ({ ...r })) };
+  }
+
+  // 9u. Hostel Boarding, Bed Allocations & Night Curfew Roll Call
+  async getHostelState(tenantId: string): Promise<{
+    wings: HostelWing[];
+    rooms: DormRoom[];
+    rollCall: NightRollCallRecord[];
+  }> {
+    let wings = this.hostelWingsByTenant.get(tenantId);
+    if (!wings) {
+      wings = structuredClone(INITIAL_HOSTEL_WINGS);
+      this.hostelWingsByTenant.set(tenantId, wings);
+    }
+    let rooms = this.dormRoomsByTenant.get(tenantId);
+    if (!rooms) {
+      rooms = structuredClone(INITIAL_DORM_ROOMS);
+      this.dormRoomsByTenant.set(tenantId, rooms);
+    }
+    let rollCall = this.nightRollCallByTenant.get(tenantId);
+    if (!rollCall) {
+      rollCall = structuredClone(INITIAL_NIGHT_ROLL_CALL);
+      this.nightRollCallByTenant.set(tenantId, rollCall);
+    }
+    return {
+      wings: wings.map((w) => ({ ...w })),
+      rooms: rooms.map((r) => structuredClone(r)),
+      rollCall: rollCall.map((rc) => ({ ...rc })),
+    };
+  }
+
+  async updateHostelRollCallRecord(
+    tenantId: string,
+    recordId: string,
+    status: NightRollCallRecord['status']
+  ): Promise<{ rollCall: NightRollCallRecord[]; updatedName?: string }> {
+    const state = await this.getHostelState(tenantId);
+    let updatedName: string | undefined;
+    const next = state.rollCall.map((r) => {
+      if (r.id !== recordId) return r;
+      updatedName = r.studentName;
+      return {
+        ...r,
+        status,
+        checkInTime:
+          status === 'PRESENT'
+            ? new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : '—',
+      };
+    });
+    this.nightRollCallByTenant.set(tenantId, next);
+    return { rollCall: next.map((rc) => ({ ...rc })), updatedName };
+  }
+
+  async allotHostelBedRecord(
+    tenantId: string,
+    payload: {
+      studentName: string;
+      classSection: string;
+      roomId: string;
+    }
+  ): Promise<{
+    allowed: boolean;
+    errorMessage?: string;
+    bedNumber?: number;
+    roomNumber?: string;
+    wings: HostelWing[];
+    rooms: DormRoom[];
+    rollCall: NightRollCallRecord[];
+  }> {
+    const state = await this.getHostelState(tenantId);
+    const targetRoom = state.rooms.find((r) => r.id === payload.roomId);
+    if (!targetRoom || !canAllotBedInRoom(targetRoom)) {
+      return {
+        allowed: false,
+        errorMessage: 'Selected room is already at full capacity.',
+        ...state,
+      };
+    }
+
+    const nextBedNumber = targetRoom.allottedStudents.length + 1;
+    const newStudent = {
+      studentId: `std-${Date.now()}`,
+      studentName: payload.studentName.trim(),
+      classSection: payload.classSection.trim() || '11-A',
+      bedNumber: nextBedNumber,
+    };
+
+    const nextRooms = state.rooms.map((r) =>
+      r.id === payload.roomId
+        ? { ...r, allottedStudents: [...r.allottedStudents, newStudent] }
+        : r
+    );
+    const nextWings = state.wings.map((w) =>
+      w.id === targetRoom.wingId ? { ...w, occupiedBeds: w.occupiedBeds + 1 } : w
+    );
+    const newRollCall: NightRollCallRecord = {
+      id: `rc-${Date.now()}`,
+      date: new Date().toISOString().split('T')[0],
+      studentId: newStudent.studentId,
+      studentName: newStudent.studentName,
+      roomNumber: targetRoom.roomNumber,
+      status: 'PRESENT',
+      checkInTime: '21:00',
+    };
+    const nextRollCall = [newRollCall, ...state.rollCall];
+
+    this.dormRoomsByTenant.set(tenantId, nextRooms);
+    this.hostelWingsByTenant.set(tenantId, nextWings);
+    this.nightRollCallByTenant.set(tenantId, nextRollCall);
+
+    return {
+      allowed: true,
+      bedNumber: nextBedNumber,
+      roomNumber: targetRoom.roomNumber,
+      wings: nextWings.map((w) => ({ ...w })),
+      rooms: nextRooms.map((r) => structuredClone(r)),
+      rollCall: nextRollCall.map((rc) => ({ ...rc })),
+    };
   }
 
   // 10. Dashboard Analytics
