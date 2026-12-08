@@ -10,6 +10,7 @@ import {
   calculateLeaveDays,
   validateLeaveRequest,
 } from './leave';
+import type { HardwarePunchEvent } from './rfid-gate';
 
 export async function markClassAttendanceAction(payload: {
   attendanceDate: string;
@@ -123,6 +124,33 @@ export async function decideLeaveRequestAction(payload: {
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to process leave decision.',
+    };
+  }
+}
+
+export async function recordRfidGatePunchAction(payload: {
+  machineId: string;
+  badgeUid: string;
+  person: { id: string; name: string; type: 'student' | 'staff'; roleOrClass: string };
+  direction: 'IN' | 'OUT';
+}): Promise<{
+  success: boolean;
+  accepted?: boolean;
+  rejectReason?: string;
+  event?: HardwarePunchEvent;
+  punches?: HardwarePunchEvent[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'attendance:mark');
+    const res = await repository.recordRfidGatePunch(auth.tenantId, payload);
+    revalidatePath('/portal/admin/attendance');
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to process gate turnstile swipe.',
     };
   }
 }

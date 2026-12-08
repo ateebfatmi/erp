@@ -1,8 +1,12 @@
 import React from 'react';
 import { Settings } from 'lucide-react';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { SchoolSettingsManager } from '@/components/modules/settings/school-settings-manager';
 
-export default function SchoolSettingsPage() {
+export default async function SchoolSettingsPage() {
+  const auth = await getVerifiedAuthContext();
+  const initialSettings = await repository.getSchoolSettings(auth.tenantId);
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -19,7 +23,7 @@ export default function SchoolSettingsPage() {
       </div>
 
       {/* Main Interactive Settings Suite */}
-      <SchoolSettingsManager />
+      <SchoolSettingsManager initialSettings={initialSettings} />
     </div>
   );
 }

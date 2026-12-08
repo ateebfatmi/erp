@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,9 +16,9 @@ import {
 } from 'lucide-react';
 import {
   HardwarePunchEvent,
-  processGatePunch,
   computeCampusMusterRoll,
 } from '@/modules/attendance/rfid-gate';
+import { recordRfidGatePunchAction } from '@/modules/attendance/actions';
 
 const PRESET_PERSONS = [
   { id: 'stu-01', name: 'Aarav Mehta', type: 'student' as const, roleOrClass: 'Class 10A', uid: 'E2:80:68:5A' },
@@ -69,37 +70,47 @@ const INITIAL_PUNCHES: HardwarePunchEvent[] = [
   },
 ];
 
-export function RfidGateSimulator() {
-  const [punches, setPunches] = useState<HardwarePunchEvent[]>(INITIAL_PUNCHES);
+export function RfidGateSimulator({
+  initialPunches = INITIAL_PUNCHES,
+}: {
+  initialPunches?: HardwarePunchEvent[];
+}) {
+  const [punches, setPunches] = useState<HardwarePunchEvent[]>(initialPunches);
   const [selectedPerson, setSelectedPerson] = useState(PRESET_PERSONS[2]); // Rohan Verma
   const [direction, setDirection] = useState<'IN' | 'OUT'>('IN');
   const [turnstileState, setTurnstileState] = useState<'LOCKED' | 'UNLOCKED' | 'REJECTED'>('LOCKED');
   const [alertMsg, setAlertMsg] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
 
   const musterRoll = computeCampusMusterRoll(punches);
 
   const handleTapBadge = () => {
-    const nowIso = new Date().toISOString();
-    const result = processGatePunch(
-      'GATE-NORTH-TURNSTILE-01',
-      selectedPerson.uid,
-      selectedPerson,
-      direction,
-      nowIso,
-      punches
-    );
+    startTransition(async () => {
+      const res = await recordRfidGatePunchAction({
+        machineId: 'GATE-NORTH-TURNSTILE-01',
+        badgeUid: selectedPerson.uid,
+        person: selectedPerson,
+        direction,
+      });
 
-    if (result.accepted) {
-      setPunches([result.event, ...punches]);
-      setTurnstileState('UNLOCKED');
-      setAlertMsg(`Turnstile UNLOCKED: ${selectedPerson.name} checked ${direction} (${result.event.punctualityStatus})`);
-      setTimeout(() => setTurnstileState('LOCKED'), 3000);
-    } else {
-      setPunches([result.event, ...punches]);
-      setTurnstileState('REJECTED');
-      setAlertMsg(result.rejectReason || 'Passback Violation');
-      setTimeout(() => setTurnstileState('LOCKED'), 3500);
-    }
+      if (!res.success || !res.punches || !res.event) {
+        toast.error(res.error || 'Failed to record RFID gate punch.');
+        return;
+      }
+
+      setPunches(res.punches);
+      if (res.accepted) {
+        setTurnstileState('UNLOCKED');
+        setAlertMsg(
+          `Turnstile UNLOCKED: ${selectedPerson.name} checked ${direction} (${res.event.punctualityStatus})`
+        );
+        setTimeout(() => setTurnstileState('LOCKED'), 3000);
+      } else {
+        setTurnstileState('REJECTED');
+        setAlertMsg(res.rejectReason || 'Passback Violation');
+        setTimeout(() => setTurnstileState('LOCKED'), 3500);
+      }
+    });
   };
 
   return (

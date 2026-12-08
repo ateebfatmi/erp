@@ -17,7 +17,7 @@ export default async function AttendancePage({
   const selectedDate =
     resolved.date || (await repository.getLatestAttendanceDate(auth.tenantId));
 
-  const [classes, sections, enrollments, attendanceList] = await Promise.all([
+  const [classes, sections, enrollments, attendanceList, rfidPunches] = await Promise.all([
     repository.getClasses(auth.tenantId),
     repository.getSections(auth.tenantId),
     repository.getEnrollments(
@@ -29,6 +29,7 @@ export default async function AttendancePage({
       selectedDate,
       selectedSectionId === 'all' ? undefined : selectedSectionId
     ),
+    repository.getRfidPunches(auth.tenantId),
   ]);
 
   return (
@@ -73,7 +74,7 @@ export default async function AttendancePage({
           <Radio className="h-4 w-4 text-emerald-600 animate-pulse" />
           Physical Gate Turnstiles &amp; Biometric RFID Stream
         </h2>
-        <RfidGateSimulator />
+        <RfidGateSimulator initialPunches={rfidPunches} />
       </div>
     </div>
   );

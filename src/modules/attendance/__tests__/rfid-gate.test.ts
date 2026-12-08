@@ -5,6 +5,7 @@ import {
   computeCampusMusterRoll,
   HardwarePunchEvent,
 } from '../rfid-gate';
+import { repository } from '@/lib/database/repository';
 
 describe('Biometric RFID Turnstile & Gate Telemetry Engine', () => {
   it('correctly classifies punctuality based on school opening bell (08:00 AM)', () => {
@@ -126,5 +127,28 @@ describe('Biometric RFID Turnstile & Gate Telemetry Engine', () => {
     expect(muster.studentsInside).toBe(1);
     expect(muster.staffInside).toBe(1);
     expect(muster.totalInside).toBe(2);
+  });
+
+  it('persists RFID turnstile swipes and enforces anti-passback across requests per tenant', async () => {
+    const tenantId = `tenant-rfid-${Date.now()}`;
+    const tap1 = await repository.recordRfidGatePunch(tenantId, {
+      machineId: 'GATE-01',
+      badgeUid: 'ZZ:99:11:22',
+      person: { id: 'stu-901', name: 'Kabir Sen', type: 'student', roleOrClass: '10A' },
+      direction: 'IN',
+      timestamp: new Date().toISOString(),
+    });
+    expect(tap1.accepted).toBe(true);
+    expect(tap1.punches[0].badgeUid).toBe('ZZ:99:11:22');
+
+    const tap2 = await repository.recordRfidGatePunch(tenantId, {
+      machineId: 'GATE-01',
+      badgeUid: 'ZZ:99:11:22',
+      person: { id: 'stu-901', name: 'Kabir Sen', type: 'student', roleOrClass: '10A' },
+      direction: 'IN',
+      timestamp: new Date().toISOString(),
+    });
+    expect(tap2.accepted).toBe(false);
+    expect(tap2.rejectReason).toContain('Anti-Passback Block');
   });
 });

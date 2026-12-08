@@ -159,3 +159,29 @@ export async function acknowledgeParentHomeworkAction(
     };
   }
 }
+
+export async function saveSchoolSettingsAction(patch: {
+  schoolName?: string;
+  affiliation?: string;
+  affiliationNo?: string;
+  schoolCode?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  principalName?: string;
+  motto?: string;
+  lastRolloverSummary?: import('./promotion').SessionRolloverSummary | null;
+}) {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'tenant:manage');
+    const settings = await repository.saveSchoolSettings(auth.tenantId, patch);
+    revalidatePath('/portal/admin/settings');
+    return { success: true as const, settings };
+  } catch (err: unknown) {
+    return {
+      success: false as const,
+      error: err instanceof Error ? err.message : 'Unable to save school settings.',
+    };
+  }
+}

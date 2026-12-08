@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,8 @@ import {
   executeSessionRollover,
   SessionRolloverSummary,
 } from '@/modules/academics/promotion';
+import { saveSchoolSettingsAction } from '@/modules/academics/actions';
+import type { PortalSchoolSettings } from '@/lib/database/repository';
 
 const MOCK_PROMOTION_COHORT: PromotionCandidate[] = [
   { enrollmentId: 'e1', studentId: 's1', studentName: 'Aarav Mehta', currentClass: 'Class 10', currentSection: 'Section A', rollNo: '14', academicPercentage: 92.0, failedSubjectsCount: 0, attendancePercentage: 94.1, hasMedicalCondonation: false },
@@ -29,35 +32,80 @@ const MOCK_PROMOTION_COHORT: PromotionCandidate[] = [
   { enrollmentId: 'e6', studentId: 's6', studentName: 'Sanya Gupta', currentClass: 'Class 10', currentSection: 'Section A', rollNo: '05', academicPercentage: 73.0, failedSubjectsCount: 0, attendancePercentage: 85.0, hasMedicalCondonation: false },
 ];
 
-export function SchoolSettingsManager() {
+export function SchoolSettingsManager({
+  initialSettings,
+}: {
+  initialSettings?: PortalSchoolSettings;
+}) {
   const [activeTab, setActiveTab] = useState<'IDENTITY' | 'ROLLOVER' | 'CAMPUSES' | 'POLICIES'>('IDENTITY');
+  const [, startTransition] = useTransition();
 
   // Form State
-  const [schoolName, setSchoolName] = useState('Delhi Public Global Academy');
-  const [affiliation, setAffiliation] = useState('CBSE (Central Board of Secondary Education)');
-  const [affiliationNo, setAffiliationNo] = useState('2130842');
-  const [schoolCode, setSchoolCode] = useState('08412');
-  const [email, setEmail] = useState('contact@dpga.edu.in');
-  const [phone, setPhone] = useState('+91 11 4982 0000');
-  const [address, setAddress] = useState('Sector 4, Vasant Kunj, Institutional Area, New Delhi - 110070');
-  const [principalName, setPrincipalName] = useState('Dr. Rajeshwar Sharma, Ph.D.');
-  const [motto, setMotto] = useState('Service Before Self • तमसो मा ज्योतिर्गमय');
+  const [schoolName, setSchoolName] = useState(
+    initialSettings?.schoolName || 'Delhi Public Global Academy'
+  );
+  const [affiliation, setAffiliation] = useState(
+    initialSettings?.affiliation || 'CBSE (Central Board of Secondary Education)'
+  );
+  const [affiliationNo, setAffiliationNo] = useState(
+    initialSettings?.affiliationNo || '2130842'
+  );
+  const [schoolCode, setSchoolCode] = useState(initialSettings?.schoolCode || '08412');
+  const [email, setEmail] = useState(initialSettings?.email || 'contact@dpga.edu.in');
+  const [phone, setPhone] = useState(initialSettings?.phone || '+91 11 4982 0000');
+  const [address, setAddress] = useState(
+    initialSettings?.address || 'Sector 4, Vasant Kunj, Institutional Area, New Delhi - 110070'
+  );
+  const [principalName, setPrincipalName] = useState(
+    initialSettings?.principalName || 'Dr. Rajeshwar Sharma, Ph.D.'
+  );
+  const [motto, setMotto] = useState(
+    initialSettings?.motto || 'Service Before Self • तमसो मा ज्योतिर्गमय'
+  );
 
   // Rollover state
-  const [rolloverSummary, setRolloverSummary] = useState<SessionRolloverSummary | null>(null);
+  const [rolloverSummary, setRolloverSummary] = useState<SessionRolloverSummary | null>(
+    initialSettings?.lastRolloverSummary ?? null
+  );
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    setFeedback('Institutional profile and affiliation parameters updated successfully.');
-    setTimeout(() => setFeedback(null), 5000);
+    startTransition(async () => {
+      const res = await saveSchoolSettingsAction({
+        schoolName,
+        affiliation,
+        affiliationNo,
+        schoolCode,
+        email,
+        phone,
+        address,
+        principalName,
+        motto,
+      });
+      if (!res.success) {
+        toast.error(res.error || 'Failed to save institutional settings.');
+        return;
+      }
+      setFeedback('Institutional profile and affiliation parameters updated successfully.');
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   const handleRunRollover = () => {
     const summary = executeSessionRollover(MOCK_PROMOTION_COHORT, '2024-2025', '2025-2026');
     setRolloverSummary(summary);
-    setFeedback(`Annual Session Rollover simulated for ${summary.totalCandidates} candidates! ${summary.promotedCount} Promoted, ${summary.compartmentCount} Compartment.`);
-    setTimeout(() => setFeedback(null), 6000);
+    startTransition(async () => {
+      const res = await saveSchoolSettingsAction({ lastRolloverSummary: summary });
+      if (!res.success) {
+        toast.error(res.error || 'Failed to save session rollover log.');
+        return;
+      }
+      setFeedback(
+        `Annual Session Rollover simulated for ${summary.totalCandidates} candidates! ${summary.promotedCount} Promoted, ${summary.compartmentCount} Compartment.`
+      );
+      setTimeout(() => setFeedback(null), 6000);
+    });
   };
 
   return (

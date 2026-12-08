@@ -4,6 +4,7 @@ import {
   executeSessionRollover,
   PromotionCandidate,
 } from '../promotion';
+import { repository } from '@/lib/database/repository';
 
 describe('VidyaOS Annual Promotion & Session Rollover Engine', () => {
   it('promotes an eligible Class 10 student to Class 11', () => {
@@ -142,5 +143,17 @@ describe('VidyaOS Annual Promotion & Session Rollover Engine', () => {
     expect(summary.graduatedCount).toBe(1);
     expect(summary.compartmentCount).toBe(1);
     expect(summary.detainedCount).toBe(1);
+  });
+
+  it('persists institutional identity and last session rollover summary per tenant', async () => {
+    const tenantId = `tenant-settings-${Date.now()}`;
+    const updated = await repository.saveSchoolSettings(tenantId, {
+      schoolName: 'VidyaOS International School',
+      affiliationNo: '9911002',
+    });
+
+    expect(updated.schoolName).toBe('VidyaOS International School');
+    const fetched = await repository.getSchoolSettings(tenantId);
+    expect(fetched.affiliationNo).toBe('9911002');
   });
 });

@@ -183,6 +183,11 @@ import {
   type DispatchRecord,
   type DispatchTriggerType,
 } from '@/modules/communication/automated-dispatch';
+import {
+  processGatePunch,
+  type HardwarePunchEvent,
+} from '@/modules/attendance/rfid-gate';
+import type { SessionRolloverSummary } from '@/modules/academics/promotion';
 
 export interface PortalApprovalTask {
   id: string;
@@ -200,6 +205,19 @@ export interface PortalApprovalTask {
   status: 'pending' | 'approved' | 'rejected';
   decisionRemarks?: string;
   decidedAt?: string;
+}
+
+export interface PortalSchoolSettings {
+  schoolName: string;
+  affiliation: string;
+  affiliationNo: string;
+  schoolCode: string;
+  email: string;
+  phone: string;
+  address: string;
+  principalName: string;
+  motto: string;
+  lastRolloverSummary?: SessionRolloverSummary | null;
 }
 
 export interface PortalHomeworkRecord {
@@ -527,6 +545,8 @@ class ErpRepository {
     string,
     Map<string, { signedAt: string | null; acknowledgedIds: string[] }>
   >();
+  private schoolSettingsByTenant = new Map<string, PortalSchoolSettings>();
+  private rfidPunchesByTenant = new Map<string, HardwarePunchEvent[]>();
 
   private ensureHealthState(tenantId: string): {
     cards: StudentHealthCard[];
@@ -3162,6 +3182,122 @@ class ErpRepository {
     };
     map.set(childId, updated);
     return { signedAt: updated.signedAt, acknowledgedIds: [...updated.acknowledgedIds] };
+  }
+
+  // 9x. Institutional Profile Settings & RFID Campus Gate Stream
+  async getSchoolSettings(tenantId: string): Promise<PortalSchoolSettings> {
+    let settings = this.schoolSettingsByTenant.get(tenantId);
+    if (!settings) {
+      const tenant = this.tenants.find((t) => t.id === tenantId || t.slug === tenantId);
+      settings = {
+        schoolName: tenant?.name || 'Delhi Public Global Academy',
+        affiliation: 'CBSE (Central Board of Secondary Education)',
+        affiliationNo: '2130842',
+        schoolCode: '08412',
+        email: 'contact@dpga.edu.in',
+        phone: '+91 11 4982 0000',
+        address: 'Sector 4, Vasant Kunj, Institutional Area, New Delhi - 110070',
+        principalName: 'Dr. Rajeshwar Sharma, Ph.D.',
+        motto: 'Service Before Self • तमसो मा ज्योतिर्गमय',
+        lastRolloverSummary: null,
+      };
+      this.schoolSettingsByTenant.set(tenantId, settings);
+    }
+    return structuredClone(settings);
+  }
+
+  async saveSchoolSettings(
+    tenantId: string,
+    patch: Partial<PortalSchoolSettings>
+  ): Promise<PortalSchoolSettings> {
+    const current = await this.getSchoolSettings(tenantId);
+    const updated: PortalSchoolSettings = {
+      ...current,
+      ...patch,
+    };
+    this.schoolSettingsByTenant.set(tenantId, updated);
+    return structuredClone(updated);
+  }
+
+  async getRfidPunches(tenantId: string): Promise<HardwarePunchEvent[]> {
+    let list = this.rfidPunchesByTenant.get(tenantId);
+    if (!list) {
+      list = [
+        {
+          id: 'p-1',
+          machineId: 'GATE-NORTH-TURNSTILE-01',
+          badgeUid: 'E2:80:68:5A',
+          personId: 'stu-01',
+          personName: 'Aarav Mehta',
+          personType: 'student',
+          roleOrClass: 'Class 10A',
+          direction: 'IN',
+          timestamp: '2026-11-24T07:48:12',
+          punctualityStatus: 'ON_TIME',
+          isDuplicatePassback: false,
+        },
+        {
+          id: 'p-2',
+          machineId: 'GATE-NORTH-TURNSTILE-02',
+          badgeUid: 'D1:44:88:99',
+          personId: 'emp-001',
+          personName: 'Dr. Rajeshwar Sharma',
+          personType: 'staff',
+          roleOrClass: 'Senior PGT Physics',
+          direction: 'IN',
+          timestamp: '2026-11-24T07:35:40',
+          punctualityStatus: 'ON_TIME',
+          isDuplicatePassback: false,
+        },
+        {
+          id: 'p-3',
+          machineId: 'GATE-NORTH-TURNSTILE-01',
+          badgeUid: 'A4:19:92:B1',
+          personId: 'stu-02',
+          personName: 'Diya Kapoor',
+          personType: 'student',
+          roleOrClass: 'Class 10B',
+          direction: 'IN',
+          timestamp: '2026-11-24T08:04:15',
+          punctualityStatus: 'LATE',
+          isDuplicatePassback: false,
+        },
+      ];
+      this.rfidPunchesByTenant.set(tenantId, list);
+    }
+    return list.map((p) => ({ ...p }));
+  }
+
+  async recordRfidGatePunch(
+    tenantId: string,
+    payload: {
+      machineId: string;
+      badgeUid: string;
+      person: { id: string; name: string; type: 'student' | 'staff'; roleOrClass: string };
+      direction: 'IN' | 'OUT';
+      timestamp?: string;
+    }
+  ): Promise<{
+    event: HardwarePunchEvent;
+    accepted: boolean;
+    rejectReason?: string;
+    punches: HardwarePunchEvent[];
+  }> {
+    const current = await this.getRfidPunches(tenantId);
+    const result = processGatePunch(
+      payload.machineId,
+      payload.badgeUid,
+      payload.person,
+      payload.direction,
+      payload.timestamp || new Date().toISOString(),
+      current
+    );
+    const next = [result.event, ...current];
+    this.rfidPunchesByTenant.set(tenantId, next);
+    return {
+      ...result,
+      punches: next.map((p) => ({ ...p })),
+    };
   }
 
   // 10. Dashboard Analytics
