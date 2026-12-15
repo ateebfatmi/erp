@@ -296,22 +296,28 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
           </div>
 
-          {/* Rapid Portal & Role Switcher */}
-          <div className="flex items-center gap-1.5 bg-blue-50/90 border border-blue-200 rounded-xl px-2.5 py-1.5 text-xs text-blue-900 shadow-2xs">
-            <ShieldCheck className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-            <span className="font-medium text-[11px] text-blue-700 hidden md:inline">Role:</span>
-            <select
-              value={effectiveRole}
-              onChange={(e) => handleRoleChange(e.target.value)}
-              className="bg-transparent font-bold text-blue-900 text-xs cursor-pointer focus:outline-none"
-            >
-              <option value="school_admin">School Admin</option>
-              <option value="teacher">Teacher Portal</option>
-              <option value="parent">Parent Portal</option>
-              <option value="student">Student Portal</option>
-              <option value="platform_super_admin">Platform Super Admin</option>
-            </select>
-          </div>
+          {/* Portal & Role Switcher (visible only to privileged school/platform operators) */}
+          {(currentRole === 'school_admin' ||
+            currentRole === 'platform_super_admin' ||
+            currentRole === 'principal') && (
+            <div className="flex items-center gap-1.5 bg-blue-50/90 border border-blue-200 rounded-xl px-2.5 py-1.5 text-xs text-blue-900 shadow-2xs">
+              <ShieldCheck className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+              <span className="font-medium text-[11px] text-blue-700 hidden md:inline">Role:</span>
+              <select
+                value={effectiveRole}
+                onChange={(e) => handleRoleChange(e.target.value)}
+                className="bg-transparent font-bold text-blue-900 text-xs cursor-pointer focus:outline-none"
+              >
+                <option value="school_admin">School Admin</option>
+                <option value="teacher">Teacher Portal</option>
+                <option value="parent">Parent Portal</option>
+                <option value="student">Student Portal</option>
+                {currentRole === 'platform_super_admin' && (
+                  <option value="platform_super_admin">Platform Super Admin</option>
+                )}
+              </select>
+            </div>
+          )}
 
           {/* Notification Bell & Popover */}
           <div className="relative">
