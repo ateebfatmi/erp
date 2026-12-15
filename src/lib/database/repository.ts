@@ -35,6 +35,7 @@ import {
   LibraryBook,
 } from './types';
 import { createAdminSupabase } from './supabase';
+import { loadPersistedDomain, savePersistedDomain } from './domain-persistence';
 import {
   INITIAL_TC_REGISTRY,
   TransferCertificateRecord,
@@ -521,7 +522,7 @@ class ErpRepository {
     string,
     Array<{ id: string; studentId: string; studentName: string; reason: string; duration: string; type: string; submittedAt: string }>
   >();
-  private canteenWalletsByTenant = new Map<string, Map<string, StudentCanteenWallet>>();
+  private canteenWalletsByTenant = new Map<string, Record<string, StudentCanteenWallet>>();
   private canteenTransactionsByTenant = new Map<string, CanteenTransaction[]>();
   private facilityBookingsByTenant = new Map<string, FacilityReservation[]>();
   private concessionsByTenant = new Map<string, FeeConcessionApplication[]>();
@@ -539,22 +540,91 @@ class ErpRepository {
   private dormRoomsByTenant = new Map<string, DormRoom[]>();
   private nightRollCallByTenant = new Map<string, NightRollCallRecord[]>();
   private questionBankByTenant = new Map<string, BankQuestion[]>();
-  private cbtAttemptsByTenant = new Map<string, Map<string, CbtEvaluationResult>>();
+  private cbtAttemptsByTenant = new Map<string, Record<string, CbtEvaluationResult>>();
   private dispatchLogsByTenant = new Map<string, DispatchRecord[]>();
   private homeworkSignOffsByTenant = new Map<
     string,
-    Map<string, { signedAt: string | null; acknowledgedIds: string[] }>
+    Record<string, { signedAt: string | null; acknowledgedIds: string[] }>
   >();
   private schoolSettingsByTenant = new Map<string, PortalSchoolSettings>();
   private rfidPunchesByTenant = new Map<string, HardwarePunchEvent[]>();
 
-  private ensureHealthState(tenantId: string): {
+  private async hydrateDomain<T>(
+    map: Map<string, T>,
+    tenantId: string,
+    domainKey: string,
+    seed: () => NoInfer<T>
+  ): Promise<T> {
+    let value = map.get(tenantId);
+    if (value === undefined) {
+      const persisted = await loadPersistedDomain<T>(tenantId, domainKey);
+      value = persisted !== null ? persisted : seed();
+      map.set(tenantId, value);
+    }
+    return value;
+  }
+
+  private async commitDomain<T>(
+    map: Map<string, T>,
+    tenantId: string,
+    domainKey: string,
+    value: T
+  ): Promise<void> {
+    map.set(tenantId, value);
+    await savePersistedDomain(tenantId, domainKey, value);
+  }
+
+  /**
+   * Clears in-memory tenant domain caches inside tests so cold-start DB hydration can be verified.
+   */
+  clearMemoryCacheForTests(): void {
+    if (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true') {
+      throw new Error('clearMemoryCacheForTests is restricted to automated test runs.');
+    }
+    [
+      this.ptmSlotsByTenant,
+      this.consentRecordsByTenant,
+      this.requisitionsByTenant,
+      this.storeCatalogByTenant,
+      this.storeOrdersByTenant,
+      this.healthCardsByTenant,
+      this.infirmaryVisitsByTenant,
+      this.medicalExemptionsByTenant,
+      this.canteenWalletsByTenant,
+      this.canteenTransactionsByTenant,
+      this.facilityBookingsByTenant,
+      this.concessionsByTenant,
+      this.behaviorRecordsByTenant,
+      this.approvalTasksByTenant,
+      this.syllabusUnitsByTenant,
+      this.lessonPlansByTenant,
+      this.safetyIncidentsByTenant,
+      this.visitorPassesByTenant,
+      this.earlyGatepassesByTenant,
+      this.noDuesClearancesByTenant,
+      this.staffAttendanceByTenant,
+      this.cpdRecordsByTenant,
+      this.hostelWingsByTenant,
+      this.dormRoomsByTenant,
+      this.nightRollCallByTenant,
+      this.questionBankByTenant,
+      this.cbtAttemptsByTenant,
+      this.dispatchLogsByTenant,
+      this.homeworkSignOffsByTenant,
+      this.schoolSettingsByTenant,
+      this.rfidPunchesByTenant,
+    ].forEach((m) => m.clear());
+  }
+
+  private async ensureHealthState(tenantId: string): Promise<{
     cards: StudentHealthCard[];
     visits: InfirmaryVisitRecord[];
-  } {
-    let cards = this.healthCardsByTenant.get(tenantId);
-    if (!cards) {
-      cards = [
+  }> {
+    const cards = await this.hydrateDomain(
+      this.healthCardsByTenant,
+      tenantId,
+      'health_cards',
+      (): StudentHealthCard[] => [
         {
           studentId: 'enr-aarav',
           studentName: 'Aarav Sharma',
@@ -618,13 +688,14 @@ class ErpRepository {
           emergencyContact: { name: 'Vikram Mehra (Father)', relationship: 'Father', phone: '+91 98223 45678' },
           lastCheckedDate: '2026-10-15',
         },
-      ];
-      this.healthCardsByTenant.set(tenantId, cards);
-    }
+      ]
+    );
 
-    let visits = this.infirmaryVisitsByTenant.get(tenantId);
-    if (!visits) {
-      visits = [
+    const visits = await this.hydrateDomain(
+      this.infirmaryVisitsByTenant,
+      tenantId,
+      'infirmary_visits',
+      (): InfirmaryVisitRecord[] => [
         {
           visitId: 'OPD-2026-089',
           studentId: 'enr-rohan',
@@ -675,17 +746,15 @@ class ErpRepository {
           status: 'DISCHARGED_TO_CLASS',
           dischargeNotes: 'Student felt relieved after rest and hydration; resumed Period 6.',
         },
-      ];
-      this.infirmaryVisitsByTenant.set(tenantId, visits);
-    }
+      ]
+    );
 
     return { cards, visits };
   }
 
-  private ensurePtmSlots(tenantId: string): PtmSlot[] {
-    let list = this.ptmSlotsByTenant.get(tenantId);
-    if (!list) {
-      list = generatePtmSlots('2026-12-12', 9, 13, 15, 'Mrs. Sunita Deshmukh');
+  private async ensurePtmSlots(tenantId: string): Promise<PtmSlot[]> {
+    return this.hydrateDomain(this.ptmSlotsByTenant, tenantId, 'ptm_slots', () => {
+      const list = generatePtmSlots('2026-12-12', 9, 13, 15, 'Mrs. Sunita Deshmukh');
       if (list[1]) {
         list[1] = {
           ...list[1],
@@ -708,9 +777,8 @@ class ErpRepository {
           discussionNotes: 'Reviewing attendance & Olympiad preparation',
         };
       }
-      this.ptmSlotsByTenant.set(tenantId, list);
-    }
-    return list;
+      return list;
+    });
   }
   private homeworkAssignments: PortalHomeworkRecord[] = [
     {
@@ -1704,7 +1772,8 @@ class ErpRepository {
 
   // 9i. Parent-Teacher Meeting (PTM) Slots
   async getPtmSlots(tenantId: string): Promise<PtmSlot[]> {
-    return this.ensurePtmSlots(tenantId).map((slot) => ({ ...slot }));
+    const list = await this.ensurePtmSlots(tenantId);
+    return list.map((slot) => ({ ...slot }));
   }
 
   async reservePtmSlot(
@@ -1718,26 +1787,27 @@ class ErpRepository {
       discussionNotes?: string;
     }
   ): Promise<PtmSlot[]> {
-    const current = this.ensurePtmSlots(tenantId);
+    const current = await this.ensurePtmSlots(tenantId);
     const updated = bookPtmSlot(current, slotId, booking);
-    this.ptmSlotsByTenant.set(tenantId, updated);
+    await this.commitDomain(this.ptmSlotsByTenant, tenantId, 'ptm_slots', updated);
     return updated.map((slot) => ({ ...slot }));
   }
 
   async releasePtmSlot(tenantId: string, slotId: string): Promise<PtmSlot[]> {
-    const current = this.ensurePtmSlots(tenantId);
+    const current = await this.ensurePtmSlots(tenantId);
     const updated = cancelPtmSlot(current, slotId);
-    this.ptmSlotsByTenant.set(tenantId, updated);
+    await this.commitDomain(this.ptmSlotsByTenant, tenantId, 'ptm_slots', updated);
     return updated.map((slot) => ({ ...slot }));
   }
 
   // 9j. Parental Excursion & Medical Consent
   async getConsentRecords(tenantId: string): Promise<StudentConsentRecord[]> {
-    let list = this.consentRecordsByTenant.get(tenantId);
-    if (!list) {
-      list = structuredClone(INITIAL_STUDENT_CONSENTS);
-      this.consentRecordsByTenant.set(tenantId, list);
-    }
+    const list = await this.hydrateDomain(
+      this.consentRecordsByTenant,
+      tenantId,
+      'consent_records',
+      () => structuredClone(INITIAL_STUDENT_CONSENTS)
+    );
     return list.map((rec) => ({ ...rec }));
   }
 
@@ -1789,17 +1859,18 @@ class ErpRepository {
           },
         ];
 
-    this.consentRecordsByTenant.set(tenantId, updated);
+    await this.commitDomain(this.consentRecordsByTenant, tenantId, 'consent_records', updated);
     return updated.map((rec) => ({ ...rec }));
   }
 
   // 9k. Departmental Stock Requisitions
   async getRequisitions(tenantId: string): Promise<IndentRequisition[]> {
-    let list = this.requisitionsByTenant.get(tenantId);
-    if (!list) {
-      list = structuredClone(INITIAL_REQUISITIONS);
-      this.requisitionsByTenant.set(tenantId, list);
-    }
+    const list = await this.hydrateDomain(
+      this.requisitionsByTenant,
+      tenantId,
+      'requisitions',
+      () => structuredClone(INITIAL_REQUISITIONS)
+    );
     return list.map((r) => ({ ...r }));
   }
 
@@ -1822,7 +1893,7 @@ class ErpRepository {
       sequence: current.length + 90,
     });
     const next = [requisition, ...current];
-    this.requisitionsByTenant.set(tenantId, next);
+    await this.commitDomain(this.requisitionsByTenant, tenantId, 'requisitions', next);
     return { requisition, requisitions: next.map((r) => ({ ...r })) };
   }
 
@@ -1839,24 +1910,27 @@ class ErpRepository {
       newStatus,
       remarks
     );
-    this.requisitionsByTenant.set(tenantId, updatedRecords);
+    await this.commitDomain(this.requisitionsByTenant, tenantId, 'requisitions', updatedRecords);
     return { updatedItem: updatedItem || undefined, requisitions: updatedRecords.map((r) => ({ ...r })) };
   }
 
   // 9l. Campus Bookstore & Uniform Store
   async getStoreState(tenantId: string): Promise<{ catalog: StoreItem[]; orders: StoreOrder[] }> {
-    let catalog = this.storeCatalogByTenant.get(tenantId);
-    if (!catalog) {
-      catalog = structuredClone(INITIAL_STORE_CATALOG);
-      this.storeCatalogByTenant.set(tenantId, catalog);
-    }
-    let orders = this.storeOrdersByTenant.get(tenantId);
-    if (!orders) {
-      orders = structuredClone(INITIAL_STORE_ORDERS).map((o, idx) =>
-        idx === 0 ? { ...o, admissionNo: 'DPGA/2021/1042', studentName: 'Aarav Sharma' } : o
-      );
-      this.storeOrdersByTenant.set(tenantId, orders);
-    }
+    const catalog = await this.hydrateDomain(
+      this.storeCatalogByTenant,
+      tenantId,
+      'store_catalog',
+      () => structuredClone(INITIAL_STORE_CATALOG)
+    );
+    const orders = await this.hydrateDomain(
+      this.storeOrdersByTenant,
+      tenantId,
+      'store_orders',
+      () =>
+        structuredClone(INITIAL_STORE_ORDERS).map((o, idx) =>
+          idx === 0 ? { ...o, admissionNo: 'DPGA/2021/1042', studentName: 'Aarav Sharma' } : o
+        )
+    );
     return {
       catalog: catalog.map((c) => ({ ...c })),
       orders: orders.map((o) => ({ ...o, items: [...o.items] })),
@@ -1883,8 +1957,10 @@ class ErpRepository {
       pickupSlot: 'Counter B (Ground Floor - Main Atrium) • Ready for Collection',
     });
     const nextOrders = [result.order, ...state.orders];
-    this.storeCatalogByTenant.set(tenantId, result.updatedCatalog);
-    this.storeOrdersByTenant.set(tenantId, nextOrders);
+    await Promise.all([
+      this.commitDomain(this.storeCatalogByTenant, tenantId, 'store_catalog', result.updatedCatalog),
+      this.commitDomain(this.storeOrdersByTenant, tenantId, 'store_orders', nextOrders),
+    ]);
     return {
       order: result.order,
       catalog: result.updatedCatalog.map((c) => ({ ...c })),
@@ -1898,7 +1974,7 @@ class ErpRepository {
   ): Promise<{ orders: StoreOrder[] }> {
     const state = await this.getStoreState(tenantId);
     const updatedOrders = markOrderCollected(state.orders, orderId);
-    this.storeOrdersByTenant.set(tenantId, updatedOrders);
+    await this.commitDomain(this.storeOrdersByTenant, tenantId, 'store_orders', updatedOrders);
     return { orders: updatedOrders.map((o) => ({ ...o, items: [...o.items] })) };
   }
 
@@ -1913,7 +1989,7 @@ class ErpRepository {
         ? { ...item, availableStock: Math.max(0, item.availableStock + delta) }
         : item
     );
-    this.storeCatalogByTenant.set(tenantId, nextCatalog);
+    await this.commitDomain(this.storeCatalogByTenant, tenantId, 'store_catalog', nextCatalog);
     return { catalog: nextCatalog.map((c) => ({ ...c })) };
   }
 
@@ -1922,7 +1998,7 @@ class ErpRepository {
     tenantId: string,
     studentId?: string
   ): Promise<{ cards: StudentHealthCard[]; visits: InfirmaryVisitRecord[] }> {
-    const state = this.ensureHealthState(tenantId);
+    const state = await this.ensureHealthState(tenantId);
     const visits = studentId
       ? state.visits.filter((v) => v.studentId === studentId)
       : state.visits;
@@ -1945,7 +2021,7 @@ class ErpRepository {
       firstAidGiven: string;
     }
   ): Promise<{ visit: InfirmaryVisitRecord | null; visits: InfirmaryVisitRecord[] }> {
-    const state = this.ensureHealthState(tenantId);
+    const state = await this.ensureHealthState(tenantId);
     const card = state.cards.find((c) => c.studentId === payload.studentId);
     if (!card) return { visit: null, visits: state.visits };
 
@@ -1971,7 +2047,7 @@ class ErpRepository {
     };
 
     const nextVisits = [visit, ...state.visits];
-    this.infirmaryVisitsByTenant.set(tenantId, nextVisits);
+    await this.commitDomain(this.infirmaryVisitsByTenant, tenantId, 'infirmary_visits', nextVisits);
     return { visit, visits: nextVisits.map((v) => ({ ...v })) };
   }
 
@@ -1980,7 +2056,7 @@ class ErpRepository {
     visitId: string,
     nextStatus: 'DISCHARGED_TO_CLASS' | 'HOSPITAL_TRANSFERRED'
   ): Promise<{ visits: InfirmaryVisitRecord[] }> {
-    const state = this.ensureHealthState(tenantId);
+    const state = await this.ensureHealthState(tenantId);
     const nextVisits = state.visits.map((v) =>
       v.visitId === visitId
         ? {
@@ -1993,7 +2069,7 @@ class ErpRepository {
           }
         : v
     );
-    this.infirmaryVisitsByTenant.set(tenantId, nextVisits);
+    await this.commitDomain(this.infirmaryVisitsByTenant, tenantId, 'infirmary_visits', nextVisits);
     return { visits: nextVisits.map((v) => ({ ...v })) };
   }
 
@@ -2001,7 +2077,7 @@ class ErpRepository {
     tenantId: string,
     payload: { studentId: string; heightCm: number; weightKg: number }
   ): Promise<{ cards: StudentHealthCard[] }> {
-    const state = this.ensureHealthState(tenantId);
+    const state = await this.ensureHealthState(tenantId);
     const bmiRes = calculateBmiAndCategory(payload.weightKg, payload.heightCm);
     const nextCards = state.cards.map((c) =>
       c.studentId === payload.studentId
@@ -2015,7 +2091,7 @@ class ErpRepository {
           }
         : c
     );
-    this.healthCardsByTenant.set(tenantId, nextCards);
+    await this.commitDomain(this.healthCardsByTenant, tenantId, 'health_cards', nextCards);
     return { cards: nextCards.map((c) => ({ ...c, chronicConditions: [...c.chronicConditions] })) };
   }
 
@@ -2023,35 +2099,47 @@ class ErpRepository {
     tenantId: string,
     payload: { studentId: string; studentName: string; reason: string; duration: string; type: string }
   ) {
-    const list = this.medicalExemptionsByTenant.get(tenantId) || [];
+    const list = await this.hydrateDomain(
+      this.medicalExemptionsByTenant,
+      tenantId,
+      'medical_exemptions',
+      () => []
+    );
     const created = {
       id: `med-ex-${Date.now()}`,
       ...payload,
       submittedAt: new Date().toISOString(),
     };
-    this.medicalExemptionsByTenant.set(tenantId, [created, ...list]);
+    await this.commitDomain(
+      this.medicalExemptionsByTenant,
+      tenantId,
+      'medical_exemptions',
+      [created, ...list]
+    );
     return created;
   }
 
   // 9n. Canteen Smart Wallet & Shared Facility Bookings
-  private ensureCanteenWallet(
+  private async ensureCanteenWallets(
     tenantId: string,
     studentId = 'enr-aarav',
     studentName?: string,
     classSection?: string
-  ): StudentCanteenWallet {
-    let map = this.canteenWalletsByTenant.get(tenantId);
-    if (!map) {
-      map = new Map<string, StudentCanteenWallet>();
-      map.set('enr-aarav', {
-        ...INITIAL_STUDENT_WALLET,
-        studentId: 'enr-aarav',
-        studentName: 'Aarav Sharma',
-        classSection: 'Class 10-A',
-      });
-      this.canteenWalletsByTenant.set(tenantId, map);
-    }
-    let wallet = map.get(studentId);
+  ): Promise<{ wallets: Record<string, StudentCanteenWallet>; wallet: StudentCanteenWallet }> {
+    const wallets = await this.hydrateDomain(
+      this.canteenWalletsByTenant,
+      tenantId,
+      'canteen_wallets',
+      () => ({
+        'enr-aarav': {
+          ...INITIAL_STUDENT_WALLET,
+          studentId: 'enr-aarav',
+          studentName: 'Aarav Sharma',
+          classSection: 'Class 10-A',
+        },
+      })
+    );
+    let wallet = wallets[studentId];
     if (!wallet) {
       wallet = {
         ...INITIAL_STUDENT_WALLET,
@@ -2059,9 +2147,11 @@ class ErpRepository {
         studentName: studentName || 'Aarav Sharma',
         classSection: classSection || 'Class 10-A',
       };
-      map.set(studentId, wallet);
+      const updatedMap = { ...wallets, [studentId]: wallet };
+      await this.commitDomain(this.canteenWalletsByTenant, tenantId, 'canteen_wallets', updatedMap);
+      return { wallets: updatedMap, wallet };
     }
-    return wallet;
+    return { wallets, wallet };
   }
 
   async getCanteenState(
@@ -2070,12 +2160,13 @@ class ErpRepository {
     studentName?: string,
     classSection?: string
   ): Promise<{ wallet: StudentCanteenWallet; transactions: CanteenTransaction[] }> {
-    const wallet = this.ensureCanteenWallet(tenantId, studentId, studentName, classSection);
-    let txns = this.canteenTransactionsByTenant.get(tenantId);
-    if (!txns) {
-      txns = structuredClone(INITIAL_CANTEEN_TRANSACTIONS);
-      this.canteenTransactionsByTenant.set(tenantId, txns);
-    }
+    const { wallet } = await this.ensureCanteenWallets(tenantId, studentId, studentName, classSection);
+    const txns = await this.hydrateDomain(
+      this.canteenTransactionsByTenant,
+      tenantId,
+      'canteen_transactions',
+      () => structuredClone(INITIAL_CANTEEN_TRANSACTIONS)
+    );
     return {
       wallet: { ...wallet, allergenAlerts: [...wallet.allergenAlerts] },
       transactions: txns.map((t) => ({ ...t })),
@@ -2089,9 +2180,17 @@ class ErpRepository {
     studentName?: string,
     classSection?: string
   ): Promise<StudentCanteenWallet> {
-    const current = this.ensureCanteenWallet(tenantId, studentId, studentName, classSection);
+    const { wallets, wallet: current } = await this.ensureCanteenWallets(
+      tenantId,
+      studentId,
+      studentName,
+      classSection
+    );
     const updated = rechargeWallet(current, amount);
-    this.canteenWalletsByTenant.get(tenantId)!.set(studentId, updated);
+    await this.commitDomain(this.canteenWalletsByTenant, tenantId, 'canteen_wallets', {
+      ...wallets,
+      [studentId]: updated,
+    });
     return { ...updated, allergenAlerts: [...updated.allergenAlerts] };
   }
 
@@ -2102,12 +2201,20 @@ class ErpRepository {
     studentName?: string,
     classSection?: string
   ): Promise<StudentCanteenWallet> {
-    const current = this.ensureCanteenWallet(tenantId, studentId, studentName, classSection);
+    const { wallets, wallet: current } = await this.ensureCanteenWallets(
+      tenantId,
+      studentId,
+      studentName,
+      classSection
+    );
     const updated: StudentCanteenWallet = {
       ...current,
       dailySpendLimit,
     };
-    this.canteenWalletsByTenant.get(tenantId)!.set(studentId, updated);
+    await this.commitDomain(this.canteenWalletsByTenant, tenantId, 'canteen_wallets', {
+      ...wallets,
+      [studentId]: updated,
+    });
     return { ...updated, allergenAlerts: [...updated.allergenAlerts] };
   }
 
@@ -2124,15 +2231,23 @@ class ErpRepository {
     errorMessage?: string;
   }> {
     const item = CANTEEN_MENU.find((m) => m.id === itemId) || CANTEEN_MENU[0];
-    const current = this.ensureCanteenWallet(tenantId, studentId);
+    const { wallets, wallet: current } = await this.ensureCanteenWallets(tenantId, studentId);
     const state = await this.getCanteenState(tenantId, studentId);
     const res = processCanteenPurchase(current, item, quantity);
 
     if (res.success) {
-      this.canteenWalletsByTenant.get(tenantId)!.set(studentId, res.updatedWallet);
+      await this.commitDomain(this.canteenWalletsByTenant, tenantId, 'canteen_wallets', {
+        ...wallets,
+        [studentId]: res.updatedWallet,
+      });
     }
     const nextTxns = [res.transaction, ...state.transactions];
-    this.canteenTransactionsByTenant.set(tenantId, nextTxns);
+    await this.commitDomain(
+      this.canteenTransactionsByTenant,
+      tenantId,
+      'canteen_transactions',
+      nextTxns
+    );
     return {
       allowed: res.success,
       wallet: { ...res.updatedWallet, allergenAlerts: [...res.updatedWallet.allergenAlerts] },
@@ -2143,11 +2258,12 @@ class ErpRepository {
   }
 
   async getFacilityBookings(tenantId: string): Promise<FacilityReservation[]> {
-    let list = this.facilityBookingsByTenant.get(tenantId);
-    if (!list) {
-      list = structuredClone(INITIAL_FACILITY_BOOKINGS);
-      this.facilityBookingsByTenant.set(tenantId, list);
-    }
+    const list = await this.hydrateDomain(
+      this.facilityBookingsByTenant,
+      tenantId,
+      'facility_bookings',
+      () => structuredClone(INITIAL_FACILITY_BOOKINGS)
+    );
     return list.map((b) => ({ ...b }));
   }
 
@@ -2162,7 +2278,12 @@ class ErpRepository {
       status: 'CONFIRMED',
     });
     if (res.success) {
-      this.facilityBookingsByTenant.set(tenantId, res.updatedBookings);
+      await this.commitDomain(
+        this.facilityBookingsByTenant,
+        tenantId,
+        'facility_bookings',
+        res.updatedBookings
+      );
     }
     return {
       allowed: res.success,
@@ -2173,11 +2294,12 @@ class ErpRepository {
 
   // 9o. Fee Concessions, Behavior Discipline & Executive Approvals
   async getConcessionApplications(tenantId: string): Promise<FeeConcessionApplication[]> {
-    let list = this.concessionsByTenant.get(tenantId);
-    if (!list) {
-      list = structuredClone(INITIAL_CONCESSION_APPLICATIONS);
-      this.concessionsByTenant.set(tenantId, list);
-    }
+    const list = await this.hydrateDomain(
+      this.concessionsByTenant,
+      tenantId,
+      'concessions',
+      () => structuredClone(INITIAL_CONCESSION_APPLICATIONS)
+    );
     return list.map((a) => ({ ...a }));
   }
 
@@ -2198,7 +2320,7 @@ class ErpRepository {
     const current = await this.getConcessionApplications(tenantId);
     const application = createConcessionApplication(payload);
     const next = [application, ...current];
-    this.concessionsByTenant.set(tenantId, next);
+    await this.commitDomain(this.concessionsByTenant, tenantId, 'concessions', next);
     return { application, applications: next.map((a) => ({ ...a })) };
   }
 
@@ -2209,7 +2331,7 @@ class ErpRepository {
   ): Promise<FeeConcessionApplication[]> {
     const current = await this.getConcessionApplications(tenantId);
     const updated = sanctionConcessionApplication(current, concessionId, sanctionedBy);
-    this.concessionsByTenant.set(tenantId, updated);
+    await this.commitDomain(this.concessionsByTenant, tenantId, 'concessions', updated);
     return updated.map((a) => ({ ...a }));
   }
 
@@ -2220,30 +2342,33 @@ class ErpRepository {
   ): Promise<FeeConcessionApplication[]> {
     const current = await this.getConcessionApplications(tenantId);
     const updated = rejectConcessionApplication(current, concessionId, reason);
-    this.concessionsByTenant.set(tenantId, updated);
+    await this.commitDomain(this.concessionsByTenant, tenantId, 'concessions', updated);
     return updated.map((a) => ({ ...a }));
   }
 
   async getBehaviorRecords(tenantId: string): Promise<BehaviorRecord[]> {
-    let list = this.behaviorRecordsByTenant.get(tenantId);
-    if (!list) {
-      list = structuredClone(INITIAL_BEHAVIOR_RECORDS);
-      this.behaviorRecordsByTenant.set(tenantId, list);
-    }
+    const list = await this.hydrateDomain(
+      this.behaviorRecordsByTenant,
+      tenantId,
+      'behavior_records',
+      () => structuredClone(INITIAL_BEHAVIOR_RECORDS)
+    );
     return list.map((b) => ({ ...b }));
   }
 
   async addBehaviorRecord(tenantId: string, record: BehaviorRecord): Promise<BehaviorRecord[]> {
     const current = await this.getBehaviorRecords(tenantId);
     const next = [record, ...current];
-    this.behaviorRecordsByTenant.set(tenantId, next);
+    await this.commitDomain(this.behaviorRecordsByTenant, tenantId, 'behavior_records', next);
     return next.map((b) => ({ ...b }));
   }
 
   async getApprovalTasks(tenantId: string): Promise<PortalApprovalTask[]> {
-    let list = this.approvalTasksByTenant.get(tenantId);
-    if (!list) {
-      list = [
+    const list = await this.hydrateDomain(
+      this.approvalTasksByTenant,
+      tenantId,
+      'approval_tasks',
+      (): PortalApprovalTask[] => [
         {
           id: 'task-101',
           module: 'fee_concession',
@@ -2341,9 +2466,8 @@ class ErpRepository {
           decisionRemarks: 'Approved under Sports & Cultural Annual Cap.',
           decidedAt: '2026-11-23 16:15',
         },
-      ];
-      this.approvalTasksByTenant.set(tenantId, list);
-    }
+      ]
+    );
     return list.map((t) => ({ ...t }));
   }
 
@@ -2365,7 +2489,7 @@ class ErpRepository {
       };
       return updatedTask;
     });
-    this.approvalTasksByTenant.set(tenantId, next);
+    await this.commitDomain(this.approvalTasksByTenant, tenantId, 'approval_tasks', next);
     return { task: updatedTask, tasks: next.map((t) => ({ ...t })) };
   }
 
@@ -2373,14 +2497,17 @@ class ErpRepository {
   async getSyllabusState(
     tenantId: string
   ): Promise<{ units: SyllabusUnit[]; lessonPlans: LessonPlan[] }> {
-    let units = this.syllabusUnitsByTenant.get(tenantId);
-    if (!units) {
-      units = structuredClone(INITIAL_CBSE_SYLLABUS);
-      this.syllabusUnitsByTenant.set(tenantId, units);
-    }
-    let lessonPlans = this.lessonPlansByTenant.get(tenantId);
-    if (!lessonPlans) {
-      lessonPlans = [
+    const units = await this.hydrateDomain(
+      this.syllabusUnitsByTenant,
+      tenantId,
+      'syllabus_units',
+      () => structuredClone(INITIAL_CBSE_SYLLABUS)
+    );
+    const lessonPlans = await this.hydrateDomain(
+      this.lessonPlansByTenant,
+      tenantId,
+      'lesson_plans',
+      (): LessonPlan[] => [
         {
           id: 'lp-01',
           unitId: 'syl-phy-04',
@@ -2405,9 +2532,8 @@ class ErpRepository {
           teachingAids: 'Graphing calculators, 3D cardboard templates.',
           status: 'APPROVED',
         },
-      ];
-      this.lessonPlansByTenant.set(tenantId, lessonPlans);
-    }
+      ]
+    );
     return {
       units: units.map((u) => ({ ...u, nepCompetencies: [...u.nepCompetencies] })),
       lessonPlans: lessonPlans.map((lp) => ({ ...lp })),
@@ -2433,7 +2559,7 @@ class ErpRepository {
           : u.status,
       };
     });
-    this.syllabusUnitsByTenant.set(tenantId, nextUnits);
+    await this.commitDomain(this.syllabusUnitsByTenant, tenantId, 'syllabus_units', nextUnits);
     return { units: nextUnits.map((u) => ({ ...u, nepCompetencies: [...u.nepCompetencies] })) };
   }
 
@@ -2447,7 +2573,7 @@ class ErpRepository {
       ...payload,
     };
     const nextPlans = [plan, ...state.lessonPlans];
-    this.lessonPlansByTenant.set(tenantId, nextPlans);
+    await this.commitDomain(this.lessonPlansByTenant, tenantId, 'lesson_plans', nextPlans);
     return { plan, lessonPlans: nextPlans.map((lp) => ({ ...lp })) };
   }
 
@@ -2459,17 +2585,18 @@ class ErpRepository {
     const nextPlans = state.lessonPlans.map((lp) =>
       lp.id === planId ? { ...lp, status: 'APPROVED' as const } : lp
     );
-    this.lessonPlansByTenant.set(tenantId, nextPlans);
+    await this.commitDomain(this.lessonPlansByTenant, tenantId, 'lesson_plans', nextPlans);
     return { lessonPlans: nextPlans.map((lp) => ({ ...lp })) };
   }
 
   // 9q. POCSO Safety & Confidential Reporting
   async getSafetyIncidents(tenantId: string): Promise<SafetyIncidentReport[]> {
-    let list = this.safetyIncidentsByTenant.get(tenantId);
-    if (!list) {
-      list = structuredClone(INITIAL_SAFETY_INCIDENTS);
-      this.safetyIncidentsByTenant.set(tenantId, list);
-    }
+    const list = await this.hydrateDomain(
+      this.safetyIncidentsByTenant,
+      tenantId,
+      'safety_incidents',
+      () => structuredClone(INITIAL_SAFETY_INCIDENTS)
+    );
     return list.map((r) => ({ ...r }));
   }
 
@@ -2490,7 +2617,7 @@ class ErpRepository {
     const current = await this.getSafetyIncidents(tenantId);
     const report = fileSafetyIncident(payload);
     const next = [report, ...current];
-    this.safetyIncidentsByTenant.set(tenantId, next);
+    await this.commitDomain(this.safetyIncidentsByTenant, tenantId, 'safety_incidents', next);
     return { report, incidents: next.map((r) => ({ ...r })) };
   }
 
@@ -2506,7 +2633,7 @@ class ErpRepository {
       'ACTION_TAKEN_RESOLVED',
       notes
     );
-    this.safetyIncidentsByTenant.set(tenantId, updated);
+    await this.commitDomain(this.safetyIncidentsByTenant, tenantId, 'safety_incidents', updated);
     return { incidents: updated.map((r) => ({ ...r })) };
   }
 
@@ -2514,9 +2641,11 @@ class ErpRepository {
   async getSecurityGateState(
     tenantId: string
   ): Promise<{ visitors: VisitorPass[]; gatepasses: StudentEarlyGatepass[] }> {
-    let visitors = this.visitorPassesByTenant.get(tenantId);
-    if (!visitors) {
-      visitors = [
+    const visitors = await this.hydrateDomain(
+      this.visitorPassesByTenant,
+      tenantId,
+      'visitor_passes',
+      (): VisitorPass[] => [
         {
           passId: 'VP-101',
           badgeNumber: 'VIS-402',
@@ -2557,13 +2686,14 @@ class ErpRepository {
           checkOutTime: '2026-11-25T09:20:00+05:30',
           status: 'CHECKED_OUT',
         },
-      ];
-      this.visitorPassesByTenant.set(tenantId, visitors);
-    }
+      ]
+    );
 
-    let gatepasses = this.earlyGatepassesByTenant.get(tenantId);
-    if (!gatepasses) {
-      gatepasses = [
+    const gatepasses = await this.hydrateDomain(
+      this.earlyGatepassesByTenant,
+      tenantId,
+      'early_gatepasses',
+      (): StudentEarlyGatepass[] => [
         {
           gatepassId: 'GP-8912',
           studentId: 'enr-aarav',
@@ -2581,9 +2711,8 @@ class ErpRepository {
           status: 'ISSUED_PENDING_EXIT',
           securityGuardOnDuty: 'Head Guard Baljit Singh (Gate 1)',
         },
-      ];
-      this.earlyGatepassesByTenant.set(tenantId, gatepasses);
-    }
+      ]
+    );
 
     return {
       visitors: visitors.map((v) => ({ ...v })),
@@ -2606,7 +2735,7 @@ class ErpRepository {
     const state = await this.getSecurityGateState(tenantId);
     const pass = createVisitorPass(payload);
     const next = [pass, ...state.visitors];
-    this.visitorPassesByTenant.set(tenantId, next);
+    await this.commitDomain(this.visitorPassesByTenant, tenantId, 'visitor_passes', next);
     return { pass, visitors: next.map((v) => ({ ...v })) };
   }
 
@@ -2620,7 +2749,7 @@ class ErpRepository {
         ? { ...v, status: 'CHECKED_OUT' as const, checkOutTime: new Date().toISOString() }
         : v
     );
-    this.visitorPassesByTenant.set(tenantId, next);
+    await this.commitDomain(this.visitorPassesByTenant, tenantId, 'visitor_passes', next);
     return { visitors: next.map((v) => ({ ...v })) };
   }
 
@@ -2642,7 +2771,7 @@ class ErpRepository {
     const state = await this.getSecurityGateState(tenantId);
     const gatepass = issueStudentEarlyGatepass(payload);
     const next = [gatepass, ...state.gatepasses];
-    this.earlyGatepassesByTenant.set(tenantId, next);
+    await this.commitDomain(this.earlyGatepassesByTenant, tenantId, 'early_gatepasses', next);
     return { gatepass, gatepasses: next.map((g) => ({ ...g })) };
   }
 
@@ -2654,15 +2783,17 @@ class ErpRepository {
     const next = state.gatepasses.map((g) =>
       g.gatepassId === gatepassId ? confirmStudentExit(g) : g
     );
-    this.earlyGatepassesByTenant.set(tenantId, next);
+    await this.commitDomain(this.earlyGatepassesByTenant, tenantId, 'early_gatepasses', next);
     return { gatepasses: next.map((g) => ({ ...g })) };
   }
 
   // 9s. Student No-Dues Clearance Matrix
   async getNoDuesClearances(tenantId: string): Promise<StudentClearanceRecord[]> {
-    let list = this.noDuesClearancesByTenant.get(tenantId);
-    if (!list) {
-      list = [
+    const list = await this.hydrateDomain(
+      this.noDuesClearancesByTenant,
+      tenantId,
+      'no_dues_clearances',
+      (): StudentClearanceRecord[] => [
         {
           clearanceId: 'ND-2026-001',
           studentId: 'enr-aarav',
@@ -2771,9 +2902,8 @@ class ErpRepository {
           overallStatus: 'ACTION_REQUIRED_DUES_PENDING',
           authorizedForTcGeneration: false,
         },
-      ];
-      this.noDuesClearancesByTenant.set(tenantId, list);
-    }
+      ]
+    );
     return list.map((c) => structuredClone(c));
   }
 
@@ -2791,7 +2921,7 @@ class ErpRepository {
     const current = await this.getNoDuesClearances(tenantId);
     const created = initiateNoDuesApplication(data);
     const next = [created, ...current];
-    this.noDuesClearancesByTenant.set(tenantId, next);
+    await this.commitDomain(this.noDuesClearancesByTenant, tenantId, 'no_dues_clearances', next);
     return { created: structuredClone(created), clearances: next.map((c) => structuredClone(c)) };
   }
 
@@ -2813,17 +2943,18 @@ class ErpRepository {
           )
         : c
     );
-    this.noDuesClearancesByTenant.set(tenantId, next);
+    await this.commitDomain(this.noDuesClearancesByTenant, tenantId, 'no_dues_clearances', next);
     return { clearances: next.map((c) => structuredClone(c)) };
   }
 
   // 9t. Staff Biometric Attendance & Teacher CPD Tracking
   async getStaffAttendanceLogs(tenantId: string): Promise<StaffAttendanceRecord[]> {
-    let list = this.staffAttendanceByTenant.get(tenantId);
-    if (!list) {
-      list = structuredClone(INITIAL_STAFF_ATTENDANCE_LOGS);
-      this.staffAttendanceByTenant.set(tenantId, list);
-    }
+    const list = await this.hydrateDomain(
+      this.staffAttendanceByTenant,
+      tenantId,
+      'staff_attendance',
+      () => structuredClone(INITIAL_STAFF_ATTENDANCE_LOGS)
+    );
     return list.map((l) => ({ ...l }));
   }
 
@@ -2843,16 +2974,17 @@ class ErpRepository {
     const current = await this.getStaffAttendanceLogs(tenantId);
     const record = processStaffPunch(params);
     const next = [record, ...current.filter((l) => l.staffId !== record.staffId || l.date !== record.date)];
-    this.staffAttendanceByTenant.set(tenantId, next);
+    await this.commitDomain(this.staffAttendanceByTenant, tenantId, 'staff_attendance', next);
     return { record: { ...record }, logs: next.map((l) => ({ ...l })) };
   }
 
   async getCpdRecords(tenantId: string): Promise<CpdTrainingRecord[]> {
-    let list = this.cpdRecordsByTenant.get(tenantId);
-    if (!list) {
-      list = structuredClone(INITIAL_CPD_RECORDS);
-      this.cpdRecordsByTenant.set(tenantId, list);
-    }
+    const list = await this.hydrateDomain(
+      this.cpdRecordsByTenant,
+      tenantId,
+      'cpd_records',
+      () => structuredClone(INITIAL_CPD_RECORDS)
+    );
     return list.map((r) => ({ ...r }));
   }
 
@@ -2873,7 +3005,7 @@ class ErpRepository {
     const current = await this.getCpdRecords(tenantId);
     const created = logCpdTraining(params);
     const next = [created, ...current];
-    this.cpdRecordsByTenant.set(tenantId, next);
+    await this.commitDomain(this.cpdRecordsByTenant, tenantId, 'cpd_records', next);
     return { created: { ...created }, records: next.map((r) => ({ ...r })) };
   }
 
@@ -2885,7 +3017,7 @@ class ErpRepository {
   ): Promise<{ records: CpdTrainingRecord[] }> {
     const current = await this.getCpdRecords(tenantId);
     const next = verifyCpdTraining(current, recordId, decision, remarks);
-    this.cpdRecordsByTenant.set(tenantId, next);
+    await this.commitDomain(this.cpdRecordsByTenant, tenantId, 'cpd_records', next);
     return { records: next.map((r) => ({ ...r })) };
   }
 
@@ -2895,21 +3027,17 @@ class ErpRepository {
     rooms: DormRoom[];
     rollCall: NightRollCallRecord[];
   }> {
-    let wings = this.hostelWingsByTenant.get(tenantId);
-    if (!wings) {
-      wings = structuredClone(INITIAL_HOSTEL_WINGS);
-      this.hostelWingsByTenant.set(tenantId, wings);
-    }
-    let rooms = this.dormRoomsByTenant.get(tenantId);
-    if (!rooms) {
-      rooms = structuredClone(INITIAL_DORM_ROOMS);
-      this.dormRoomsByTenant.set(tenantId, rooms);
-    }
-    let rollCall = this.nightRollCallByTenant.get(tenantId);
-    if (!rollCall) {
-      rollCall = structuredClone(INITIAL_NIGHT_ROLL_CALL);
-      this.nightRollCallByTenant.set(tenantId, rollCall);
-    }
+    const [wings, rooms, rollCall] = await Promise.all([
+      this.hydrateDomain(this.hostelWingsByTenant, tenantId, 'hostel_wings', () =>
+        structuredClone(INITIAL_HOSTEL_WINGS)
+      ),
+      this.hydrateDomain(this.dormRoomsByTenant, tenantId, 'dorm_rooms', () =>
+        structuredClone(INITIAL_DORM_ROOMS)
+      ),
+      this.hydrateDomain(this.nightRollCallByTenant, tenantId, 'night_roll_call', () =>
+        structuredClone(INITIAL_NIGHT_ROLL_CALL)
+      ),
+    ]);
     return {
       wings: wings.map((w) => ({ ...w })),
       rooms: rooms.map((r) => structuredClone(r)),
@@ -2936,7 +3064,7 @@ class ErpRepository {
             : '—',
       };
     });
-    this.nightRollCallByTenant.set(tenantId, next);
+    await this.commitDomain(this.nightRollCallByTenant, tenantId, 'night_roll_call', next);
     return { rollCall: next.map((rc) => ({ ...rc })), updatedName };
   }
 
@@ -2993,9 +3121,11 @@ class ErpRepository {
     };
     const nextRollCall = [newRollCall, ...state.rollCall];
 
-    this.dormRoomsByTenant.set(tenantId, nextRooms);
-    this.hostelWingsByTenant.set(tenantId, nextWings);
-    this.nightRollCallByTenant.set(tenantId, nextRollCall);
+    await Promise.all([
+      this.commitDomain(this.dormRoomsByTenant, tenantId, 'dorm_rooms', nextRooms),
+      this.commitDomain(this.hostelWingsByTenant, tenantId, 'hostel_wings', nextWings),
+      this.commitDomain(this.nightRollCallByTenant, tenantId, 'night_roll_call', nextRollCall),
+    ]);
 
     return {
       allowed: true,
@@ -3009,11 +3139,12 @@ class ErpRepository {
 
   // 9v. CBSE Question Bank & Student CBT Attempts
   async getQuestionBank(tenantId: string): Promise<BankQuestion[]> {
-    let list = this.questionBankByTenant.get(tenantId);
-    if (!list) {
-      list = structuredClone(INITIAL_QUESTION_BANK);
-      this.questionBankByTenant.set(tenantId, list);
-    }
+    const list = await this.hydrateDomain(
+      this.questionBankByTenant,
+      tenantId,
+      'question_bank',
+      () => structuredClone(INITIAL_QUESTION_BANK)
+    );
     return list.map((q) => structuredClone(q));
   }
 
@@ -3045,7 +3176,7 @@ class ErpRepository {
       marks: payload.marks,
     };
     const next = [...current, created];
-    this.questionBankByTenant.set(tenantId, next);
+    await this.commitDomain(this.questionBankByTenant, tenantId, 'question_bank', next);
     return {
       created: structuredClone(created),
       questions: next.map((q) => structuredClone(q)),
@@ -3056,8 +3187,13 @@ class ErpRepository {
     tenantId: string,
     studentKey: string
   ): Promise<CbtEvaluationResult | null> {
-    const map = this.cbtAttemptsByTenant.get(tenantId);
-    const existing = map?.get(studentKey);
+    const map = await this.hydrateDomain(
+      this.cbtAttemptsByTenant,
+      tenantId,
+      'cbt_attempts',
+      () => ({})
+    );
+    const existing = map[studentKey];
     return existing ? structuredClone(existing) : null;
   }
 
@@ -3067,23 +3203,68 @@ class ErpRepository {
     answers: Record<string, string>
   ): Promise<CbtEvaluationResult> {
     const result = evaluateCbtSubmission(SAMPLE_CBSE_EXAM, answers);
-    let map = this.cbtAttemptsByTenant.get(tenantId);
-    if (!map) {
-      map = new Map<string, CbtEvaluationResult>();
-      this.cbtAttemptsByTenant.set(tenantId, map);
-    }
-    map.set(studentKey, structuredClone(result));
+    const map = await this.hydrateDomain(
+      this.cbtAttemptsByTenant,
+      tenantId,
+      'cbt_attempts',
+      () => ({})
+    );
+    const next = { ...map, [studentKey]: structuredClone(result) };
+    await this.commitDomain(this.cbtAttemptsByTenant, tenantId, 'cbt_attempts', next);
     return structuredClone(result);
   }
 
   // 9w. Automated SMS/WhatsApp Dispatch Gateway & Parent Homework Sign-Offs
   async getDispatchLogs(tenantId: string): Promise<DispatchRecord[]> {
-    let list = this.dispatchLogsByTenant.get(tenantId);
-    if (!list) {
-      list = structuredClone(INITIAL_DISPATCH_LOGS);
-      this.dispatchLogsByTenant.set(tenantId, list);
-    }
+    const list = await this.hydrateDomain(
+      this.dispatchLogsByTenant,
+      tenantId,
+      'dispatch_logs',
+      () => structuredClone(INITIAL_DISPATCH_LOGS)
+    );
     return list.map((d) => ({ ...d }));
+  }
+
+  private async deliverToCarrierGateway(record: DispatchRecord): Promise<DispatchRecord> {
+    const gatewayUrl = process.env.SMS_GATEWAY_URL?.trim();
+    const token = process.env.MSG91_AUTH_KEY?.trim() || process.env.WHATSAPP_CLOUD_TOKEN?.trim();
+
+    if (!gatewayUrl && !token) {
+      return { ...record, status: 'QUEUED', deliveryLatencyMs: 0 };
+    }
+
+    if (!gatewayUrl) {
+      return { ...record, status: 'SENT' };
+    }
+
+    const startedAt = Date.now();
+    try {
+      const response = await fetch(gatewayUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          channel: record.channel,
+          to: record.recipientPhone,
+          message: record.content,
+          dltTemplateId: record.dltTemplateId,
+        }),
+      });
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+      return {
+        ...record,
+        status: response.ok ? 'SENT' : 'FAILED',
+        deliveryLatencyMs: latencyMs,
+      };
+    } catch {
+      return {
+        ...record,
+        status: 'FAILED',
+        deliveryLatencyMs: Math.max(1, Date.now() - startedAt),
+      };
+    }
   }
 
   async sendManualDispatchRecord(
@@ -3102,7 +3283,7 @@ class ErpRepository {
       hour: '2-digit',
       minute: '2-digit',
     })}`;
-    const created: DispatchRecord = {
+    const draft: DispatchRecord = {
       id: `manual-${Date.now()}`,
       triggerType: 'EMERGENCY_WEATHER_CLOSURE',
       channel: payload.channel,
@@ -3111,12 +3292,13 @@ class ErpRepository {
       studentName: payload.studentName.trim() || 'Student',
       content: payload.content.trim(),
       dltTemplateId: 'DLT-TE-MANUAL-TRANSACTIONAL',
-      status: 'DELIVERED',
+      status: 'QUEUED',
       dispatchedAt: timeStr,
-      deliveryLatencyMs: 910,
+      deliveryLatencyMs: 0,
     };
+    const created = await this.deliverToCarrierGateway(draft);
     const next = [created, ...current];
-    this.dispatchLogsByTenant.set(tenantId, next);
+    await this.commitDomain(this.dispatchLogsByTenant, tenantId, 'dispatch_logs', next);
     return { created: { ...created }, logs: next.map((d) => ({ ...d })) };
   }
 
@@ -3135,9 +3317,10 @@ class ErpRepository {
       ...entry,
       customData: entry.customData ?? {},
     }));
-    const created = triggerAutomatedBatch(triggerType, normalizedEntries);
+    const drafts = triggerAutomatedBatch(triggerType, normalizedEntries);
+    const created = await Promise.all(drafts.map((rec) => this.deliverToCarrierGateway(rec)));
     const next = [...created, ...current];
-    this.dispatchLogsByTenant.set(tenantId, next);
+    await this.commitDomain(this.dispatchLogsByTenant, tenantId, 'dispatch_logs', next);
     return {
       created: created.map((d) => ({ ...d })),
       logs: next.map((d) => ({ ...d })),
@@ -3148,8 +3331,13 @@ class ErpRepository {
     tenantId: string,
     childId: string
   ): Promise<{ signedAt: string | null; acknowledgedIds: string[] }> {
-    const map = this.homeworkSignOffsByTenant.get(tenantId);
-    const existing = map?.get(childId);
+    const map = await this.hydrateDomain(
+      this.homeworkSignOffsByTenant,
+      tenantId,
+      'homework_signoffs',
+      () => ({})
+    );
+    const existing = map[childId];
     if (!existing) {
       return { signedAt: null, acknowledgedIds: [] };
     }
@@ -3164,16 +3352,20 @@ class ErpRepository {
     childId: string,
     homeworkId?: string
   ): Promise<{ signedAt: string | null; acknowledgedIds: string[] }> {
-    let map = this.homeworkSignOffsByTenant.get(tenantId);
-    if (!map) {
-      map = new Map<string, { signedAt: string | null; acknowledgedIds: string[] }>();
-      this.homeworkSignOffsByTenant.set(tenantId, map);
-    }
-    const existing = map.get(childId) || { signedAt: null, acknowledgedIds: [] };
+    const map = await this.hydrateDomain(
+      this.homeworkSignOffsByTenant,
+      tenantId,
+      'homework_signoffs',
+      () => ({})
+    );
+    const existing = map[childId] || { signedAt: null, acknowledgedIds: [] };
     if (homeworkId) {
       const nextIds = Array.from(new Set([...existing.acknowledgedIds, homeworkId]));
       const updated = { signedAt: existing.signedAt, acknowledgedIds: nextIds };
-      map.set(childId, updated);
+      await this.commitDomain(this.homeworkSignOffsByTenant, tenantId, 'homework_signoffs', {
+        ...map,
+        [childId]: updated,
+      });
       return { signedAt: updated.signedAt, acknowledgedIds: [...updated.acknowledgedIds] };
     }
 
@@ -3184,29 +3376,35 @@ class ErpRepository {
       signedAt,
       acknowledgedIds: Array.from(new Set([...existing.acknowledgedIds, ...hwIds])),
     };
-    map.set(childId, updated);
+    await this.commitDomain(this.homeworkSignOffsByTenant, tenantId, 'homework_signoffs', {
+      ...map,
+      [childId]: updated,
+    });
     return { signedAt: updated.signedAt, acknowledgedIds: [...updated.acknowledgedIds] };
   }
 
   // 9x. Institutional Profile Settings & RFID Campus Gate Stream
   async getSchoolSettings(tenantId: string): Promise<PortalSchoolSettings> {
-    let settings = this.schoolSettingsByTenant.get(tenantId);
-    if (!settings) {
-      const tenant = this.tenants.find((t) => t.id === tenantId || t.slug === tenantId);
-      settings = {
-        schoolName: tenant?.name || 'Delhi Public Global Academy',
-        affiliation: 'CBSE (Central Board of Secondary Education)',
-        affiliationNo: '2130842',
-        schoolCode: '08412',
-        email: 'contact@dpga.edu.in',
-        phone: '+91 11 4982 0000',
-        address: 'Sector 4, Vasant Kunj, Institutional Area, New Delhi - 110070',
-        principalName: 'Dr. Rajeshwar Sharma, Ph.D.',
-        motto: 'Service Before Self • तमसो मा ज्योतिर्गमय',
-        lastRolloverSummary: null,
-      };
-      this.schoolSettingsByTenant.set(tenantId, settings);
-    }
+    const settings = await this.hydrateDomain(
+      this.schoolSettingsByTenant,
+      tenantId,
+      'school_settings',
+      () => {
+        const tenant = this.tenants.find((t) => t.id === tenantId || t.slug === tenantId);
+        return {
+          schoolName: tenant?.name || 'Delhi Public Global Academy',
+          affiliation: 'CBSE (Central Board of Secondary Education)',
+          affiliationNo: '2130842',
+          schoolCode: '08412',
+          email: 'contact@dpga.edu.in',
+          phone: '+91 11 4982 0000',
+          address: 'Sector 4, Vasant Kunj, Institutional Area, New Delhi - 110070',
+          principalName: 'Dr. Rajeshwar Sharma, Ph.D.',
+          motto: 'Service Before Self • तमसो मा ज्योतिर्गमय',
+          lastRolloverSummary: null,
+        };
+      }
+    );
     return structuredClone(settings);
   }
 
@@ -3219,14 +3417,16 @@ class ErpRepository {
       ...current,
       ...patch,
     };
-    this.schoolSettingsByTenant.set(tenantId, updated);
+    await this.commitDomain(this.schoolSettingsByTenant, tenantId, 'school_settings', updated);
     return structuredClone(updated);
   }
 
   async getRfidPunches(tenantId: string): Promise<HardwarePunchEvent[]> {
-    let list = this.rfidPunchesByTenant.get(tenantId);
-    if (!list) {
-      list = [
+    const list = await this.hydrateDomain(
+      this.rfidPunchesByTenant,
+      tenantId,
+      'rfid_punches',
+      (): HardwarePunchEvent[] => [
         {
           id: 'p-1',
           machineId: 'GATE-NORTH-TURNSTILE-01',
@@ -3266,9 +3466,8 @@ class ErpRepository {
           punctualityStatus: 'LATE',
           isDuplicatePassback: false,
         },
-      ];
-      this.rfidPunchesByTenant.set(tenantId, list);
-    }
+      ]
+    );
     return list.map((p) => ({ ...p }));
   }
 
@@ -3297,7 +3496,7 @@ class ErpRepository {
       current
     );
     const next = [result.event, ...current];
-    this.rfidPunchesByTenant.set(tenantId, next);
+    await this.commitDomain(this.rfidPunchesByTenant, tenantId, 'rfid_punches', next);
     return {
       ...result,
       punches: next.map((p) => ({ ...p })),
