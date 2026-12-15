@@ -38,6 +38,7 @@ export async function createRequisitionAction(payload: {
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'attendance:mark');
     if (!payload.itemName.trim()) {
       return { success: false, error: 'Item name is required.' };
     }
@@ -95,6 +96,7 @@ export async function createStoreReservationAction(payload: {
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
     const res = await repository.reserveStoreItems(auth.tenantId, payload);
     revalidateInventoryPaths();
     return { success: true, ...res };

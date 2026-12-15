@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { assertAuthorized } from '@/lib/permissions/evaluator';
 import { repository } from '@/lib/database/repository';
 import type {
   IncidentSeverity,
@@ -33,6 +34,7 @@ export async function fileSafetyIncidentAction(payload: {
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
     const res = await repository.fileSafetyIncidentRecord(auth.tenantId, payload);
     revalidatePath('/portal/admin/security');
     revalidatePath('/portal/parent/helpdesk');
@@ -55,6 +57,7 @@ export async function resolveSafetyIncidentAction(payload: {
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'visitors:manage');
     const res = await repository.resolveSafetyIncidentRecord(
       auth.tenantId,
       payload.incidentId,
@@ -87,6 +90,7 @@ export async function createVisitorPassAction(payload: {
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'visitors:manage');
     const res = await repository.createVisitorPassRecord(auth.tenantId, payload);
     revalidatePath('/portal/admin/security');
     return { success: true, ...res };
@@ -105,6 +109,7 @@ export async function checkoutVisitorAction(passId: string): Promise<{
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'visitors:manage');
     const res = await repository.checkoutVisitorRecord(auth.tenantId, passId);
     revalidatePath('/portal/admin/security');
     return { success: true, visitors: res.visitors };
@@ -135,6 +140,7 @@ export async function issueEarlyGatepassAction(payload: {
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'visitors:manage');
     const res = await repository.issueEarlyGatepassRecord(auth.tenantId, payload);
     revalidatePath('/portal/admin/security');
     return { success: true, ...res };
@@ -153,6 +159,7 @@ export async function confirmGatepassExitAction(gatepassId: string): Promise<{
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'visitors:manage');
     const res = await repository.confirmGatepassExitRecord(auth.tenantId, gatepassId);
     revalidatePath('/portal/admin/security');
     return { success: true, gatepasses: res.gatepasses };

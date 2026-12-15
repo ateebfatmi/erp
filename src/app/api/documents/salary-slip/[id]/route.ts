@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { generateSalarySlipPdf } from '@/modules/documents/pdf-generator';
 import { calculateSalaryBreakdown, amountInWords } from '@/modules/payroll/calculator';
 import { repository } from '@/lib/database/repository';
@@ -15,9 +16,11 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const authRes = await authorizeApiRequest('payroll:view');
+  if (authRes.errorResponse) return authRes.errorResponse;
   const { id } = await params;
   const periodOverride = PAYSLIP_PERIOD_OVERRIDES[id];
-  const employees = await repository.getEmployees(MOCK_TENANT.id);
+  const employees = await repository.getEmployees(authRes.auth.tenantId);
   const emp = employees.find((e) => e.id === id || e.employee_code === id) || employees[0];
 
   const breakdown = calculateSalaryBreakdown(

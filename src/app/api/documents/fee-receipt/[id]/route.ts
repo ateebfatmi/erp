@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { generateFeeReceiptPdf } from '@/modules/documents/pdf-generator';
 import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
@@ -8,6 +9,10 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const authRes = await authorizeApiRequest('fees:view');
+  if (authRes.errorResponse) return authRes.errorResponse;
+  const tenantId = authRes.auth.tenantId;
+
   const { id } = await params;
   let decodedId = id;
   try {
@@ -17,8 +22,8 @@ export async function GET(
   }
 
   const [transactions, { match: fallbackEnr, enrollments }] = await Promise.all([
-    repository.getFeeTransactions(MOCK_TENANT.id),
-    resolveEnrollmentByIdentifier(MOCK_TENANT.id, decodedId),
+    repository.getFeeTransactions(tenantId),
+    resolveEnrollmentByIdentifier(tenantId, decodedId),
   ]);
 
   const tx =
@@ -34,7 +39,7 @@ export async function GET(
 
   const totalAmount = tx?.total_amount || 19500;
   const feeAllocations = enr
-    ? await repository.getFeeAllocations(MOCK_TENANT.id, enr.id)
+    ? await repository.getFeeAllocations(tenantId, enr.id)
     : [];
 
   const settledAllocations = feeAllocations.filter((a) => a.paid_amount > 0);

@@ -17,6 +17,7 @@ export async function bookPtmSlotAction(payload: {
 }): Promise<{ success: boolean; slots?: PtmSlot[]; error?: string }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
     const slots = await repository.reservePtmSlot(auth.tenantId, payload.slotId, {
       studentId: payload.studentId,
       studentName: payload.studentName,
@@ -43,6 +44,7 @@ export async function cancelPtmSlotAction(slotId: string): Promise<{
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
     const slots = await repository.releasePtmSlot(auth.tenantId, slotId);
 
     revalidatePath('/portal/parent/ptm');
@@ -63,6 +65,7 @@ export async function incrementSyllabusPeriodAction(unitId: string): Promise<{
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'attendance:mark');
     const res = await repository.incrementSyllabusPeriod(auth.tenantId, unitId);
     revalidatePath('/portal/admin/syllabus');
     revalidatePath('/portal/teacher/syllabus');
@@ -91,9 +94,13 @@ export async function createLessonPlanAction(payload: {
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'attendance:mark');
     if (!payload.topic.trim() || !payload.learningObjectives.trim()) {
       return { success: false, error: 'Topic and learning objectives are required.' };
     }
+    const isAdminReviewer = ['school_admin', 'principal', 'platform_super_admin'].includes(
+      auth.roleKey
+    );
     const res = await repository.createLessonPlanRecord(auth.tenantId, {
       unitId: payload.unitId,
       topic: payload.topic.trim(),
@@ -103,7 +110,7 @@ export async function createLessonPlanAction(payload: {
         payload.pedagogicalApproach?.trim() || 'NEP 2020 Experiential & Competency-based discussion',
       teachingAids:
         payload.teachingAids?.trim() || 'Textbook, NCERT Exemplar & Smart Classroom display',
-      status: payload.role === 'admin' ? 'APPROVED' : 'DRAFT',
+      status: isAdminReviewer ? 'APPROVED' : 'DRAFT',
     });
     revalidatePath('/portal/admin/syllabus');
     revalidatePath('/portal/teacher/syllabus');
@@ -123,6 +130,7 @@ export async function approveLessonPlanAction(planId: string): Promise<{
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'classes:manage');
     const res = await repository.approveLessonPlanRecord(auth.tenantId, planId);
     revalidatePath('/portal/admin/syllabus');
     revalidatePath('/portal/teacher/syllabus');
@@ -146,6 +154,7 @@ export async function acknowledgeParentHomeworkAction(
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
     const state = await repository.acknowledgeParentHomework(
       auth.tenantId,
       childId || 'enr-aarav',

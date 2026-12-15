@@ -1,12 +1,16 @@
 import { NextResponse } from 'next/server';
+import { authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
 import { generateUdiseCensusMetrics, serializeUdiseToCsv } from '@/modules/reports/udise-generator';
 
 export async function GET() {
-  const tenant = (await repository.getTenantBySlug(MOCK_TENANT.slug)) || MOCK_TENANT;
-  const enrollments = await repository.getEnrollments(tenant.id);
-  const employees = await repository.getEmployees(tenant.id);
+  const authRes = await authorizeApiRequest('students:export');
+  if (authRes.errorResponse) return authRes.errorResponse;
+
+  const tenant = (await repository.getTenantBySlug(authRes.auth.tenantId)) || MOCK_TENANT;
+  const enrollments = await repository.getEnrollments(authRes.auth.tenantId);
+  const employees = await repository.getEmployees(authRes.auth.tenantId);
 
   const metrics = generateUdiseCensusMetrics(tenant, enrollments, employees);
   const csvContent = serializeUdiseToCsv(metrics);

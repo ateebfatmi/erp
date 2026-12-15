@@ -16,6 +16,7 @@ export async function rechargeCanteenWalletAction(payload: {
 }): Promise<{ success: boolean; wallet?: StudentCanteenWallet; error?: string }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'fees:view');
     if (!Number.isFinite(payload.amount) || payload.amount <= 0) {
       return { success: false, error: 'Recharge amount must be greater than zero.' };
     }
@@ -45,6 +46,7 @@ export async function updateCanteenLimitAction(payload: {
 }): Promise<{ success: boolean; wallet?: StudentCanteenWallet; error?: string }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'fees:view');
     const wallet = await repository.updateCanteenLimit(
       auth.tenantId,
       payload.studentId,
@@ -78,6 +80,7 @@ export async function checkoutCanteenPosAction(payload: {
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'inventory:manage');
     const res = await repository.checkoutCanteenPurchase(
       auth.tenantId,
       payload.studentId,
@@ -111,6 +114,7 @@ export async function createFacilityReservationAction(
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'attendance:mark');
     const res = await repository.bookFacilitySlot(auth.tenantId, payload);
     if (!res.allowed) {
       return { success: false, error: res.errorMessage || 'Facility slot collision detected.' };

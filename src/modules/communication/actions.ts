@@ -64,6 +64,7 @@ export async function acknowledgeNoticeAction(
 ): Promise<{ success: boolean; notice?: SchoolNotice; error?: string }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
     const updated = await repository.acknowledgeNotice(
       auth.tenantId,
       noticeId,
@@ -96,6 +97,7 @@ export async function createGrievanceTicketAction(payload: {
 }): Promise<{ success: boolean; ticket?: GrievanceTicket; error?: string }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
     if (!payload.subject.trim() || !payload.description.trim()) {
       return { success: false, error: 'Subject and detailed description are required.' };
     }
@@ -152,13 +154,17 @@ export async function replyGrievanceTicketAction(payload: {
 }): Promise<{ success: boolean; ticket?: GrievanceTicket; error?: string }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
     if (!payload.messageText.trim()) {
       return { success: false, error: 'Reply message cannot be empty.' };
     }
 
+    const isAdminSender = ['school_admin', 'principal', 'platform_super_admin'].includes(
+      auth.roleKey
+    );
     const ticket = await repository.replyGrievanceTicket(auth.tenantId, payload.ticketId, {
       id: `msg-${Date.now()}`,
-      senderRole: payload.role === 'admin' ? 'SCHOOL_ADMIN' : 'PARENT',
+      senderRole: isAdminSender && payload.role === 'admin' ? 'SCHOOL_ADMIN' : 'PARENT',
       senderName: payload.senderName,
       messageText: payload.messageText.trim(),
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
@@ -183,6 +189,7 @@ export async function escalateGrievanceTicketAction(
 ): Promise<{ success: boolean; ticket?: GrievanceTicket; error?: string }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
     const ticket = await repository.escalateGrievanceTicket(
       auth.tenantId,
       ticketId,
@@ -208,6 +215,7 @@ export async function resolveGrievanceTicketAction(payload: {
 }): Promise<{ success: boolean; ticket?: GrievanceTicket; error?: string }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'announcements:broadcast');
     if (!payload.resolutionNotes.trim()) {
       return { success: false, error: 'Resolution notes are required.' };
     }
@@ -245,6 +253,7 @@ export async function recordParentalConsentAction(payload: {
 }): Promise<{ success: boolean; records?: StudentConsentRecord[]; error?: string }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
     if (!payload.parentName.trim() || !payload.emergencyPhone.trim()) {
       return { success: false, error: 'Guardian name and emergency phone number are required.' };
     }

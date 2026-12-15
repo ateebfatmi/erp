@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { generateAdmissionOfferLetterPdf } from '@/modules/documents/pdf-generator';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
 
@@ -38,6 +39,8 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const authRes = await authorizeApiRequest('admissions:view');
+  if (authRes.errorResponse) return authRes.errorResponse;
   const { id } = await params;
   const search = req.nextUrl.searchParams;
   const preset = APPLICANTS[id];

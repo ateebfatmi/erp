@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { generateTransferCertificatePdf } from '@/modules/documents/pdf-generator';
 import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
@@ -16,12 +17,15 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const authRes = await authorizeApiRequest('students:view');
+  if (authRes.errorResponse) return authRes.errorResponse;
+  const tenantId = authRes.auth.tenantId;
   const { id } = await params;
   const sp = req.nextUrl.searchParams;
-  const { decodedId, match: enr } = await resolveEnrollmentByIdentifier(MOCK_TENANT.id, id);
+  const { decodedId, match: enr } = await resolveEnrollmentByIdentifier(tenantId, id);
 
   const tcNorm = decodedId.trim().toLowerCase();
-  const tcRegistry = await repository.getTransferCertificates(MOCK_TENANT.id);
+  const tcRegistry = await repository.getTransferCertificates(tenantId);
   const tcReg = tcRegistry.find(
     (rec) =>
       rec.id === decodedId ||
@@ -30,8 +34,8 @@ export async function GET(
   );
 
   const [feeAllocations, marks] = await Promise.all([
-    enr ? repository.getFeeAllocations(MOCK_TENANT.id, enr.id) : Promise.resolve([]),
-    enr ? repository.getExamMarksByEnrollment(MOCK_TENANT.id, enr.id) : Promise.resolve([]),
+    enr ? repository.getFeeAllocations(tenantId, enr.id) : Promise.resolve([]),
+    enr ? repository.getExamMarksByEnrollment(tenantId, enr.id) : Promise.resolve([]),
   ]);
 
   const pendingDues = feeAllocations.reduce(

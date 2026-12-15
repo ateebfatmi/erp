@@ -6,8 +6,11 @@ import {
   isValidRoleKey,
   setTestAuthContextOverride,
 } from '../session';
-import { assertAuthorized } from '@/lib/permissions/evaluator';
+import { assertAuthorized, authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
+import { decideApprovalTaskAction } from '@/modules/operations/actions';
+import { resolveSafetyIncidentAction } from '@/modules/security/actions';
+import { approveLessonPlanAction } from '@/modules/academics/actions';
 
 describe('Auth Session & Portal RBAC Guard Enforcement', () => {
   afterEach(() => {
@@ -43,5 +46,29 @@ describe('Auth Session & Portal RBAC Guard Enforcement', () => {
     expect(getHomeRouteForRole('teacher')).toBe('/portal/teacher');
     expect(getHomeRouteForRole('parent')).toBe('/portal/parent');
     expect(getHomeRouteForRole('unassigned')).toBe('/onboarding');
+  });
+
+  it('blocks unauthorized roles on Server Actions and API route guards', async () => {
+    setTestAuthContextOverride({
+      userId: 'usr-teacher-1',
+      tenantId: MOCK_TENANT.id,
+      roleKey: 'teacher',
+      fullName: 'Mrs. Sunita Deshmukh',
+    });
+
+    const approvalRes = await decideApprovalTaskAction({ taskId: 'tsk-1', action: 'approve' });
+    expect(approvalRes.success).toBe(false);
+    expect(approvalRes.error).toContain('Executive approval');
+
+    const safetyRes = await resolveSafetyIncidentAction({ incidentId: 'inc-1', notes: 'Done' });
+    expect(safetyRes.success).toBe(false);
+    expect(safetyRes.error).toContain('Access Denied');
+
+    const lpApproveRes = await approveLessonPlanAction('lp-1');
+    expect(lpApproveRes.success).toBe(false);
+    expect(lpApproveRes.error).toContain('Access Denied');
+
+    const apiDenied = await authorizeApiRequest('reports:financial');
+    expect(apiDenied.errorResponse?.status).toBe(403);
   });
 });

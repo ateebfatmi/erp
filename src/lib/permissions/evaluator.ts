@@ -1,5 +1,7 @@
 import { AtomicPermission, ROLE_PERMISSIONS_MAP } from './registry';
 import { repository } from '@/lib/database/repository';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { NextResponse } from 'next/server';
 
 export interface AuthContext {
   userId: string;
@@ -51,4 +53,27 @@ export async function canGuardianAccessEnrollment(
   // Demo check: In production checks student_guardians join table
   const enrollment = await repository.getEnrollmentById(tenantId, enrollmentId);
   return Boolean(enrollment);
+}
+
+/**
+ * Shared guard for App Router API Route Handlers (enforces session + permission + returns 401/403 JSON).
+ */
+export async function authorizeApiRequest(
+  permission: AtomicPermission,
+  requestedTenantId?: string
+): Promise<
+  | { auth: AuthContext; errorResponse?: undefined }
+  | { auth?: undefined; errorResponse: NextResponse }
+> {
+  try {
+    const auth = await getVerifiedAuthContext(requestedTenantId);
+    await assertAuthorized(auth, permission);
+    return { auth };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Authorization failed.';
+    const status = message.startsWith('Unauthorized') ? 401 : 403;
+    return {
+      errorResponse: NextResponse.json({ error: message }, { status }),
+    };
+  }
 }

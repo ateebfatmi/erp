@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { generateReportCardPdf } from '@/modules/documents/pdf-generator';
 import { getCbseGradeAndPoint } from '@/modules/assessment/cbse-grading';
 import { repository } from '@/lib/database/repository';
@@ -9,10 +10,13 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const authRes = await authorizeApiRequest('exams:view_results');
+  if (authRes.errorResponse) return authRes.errorResponse;
+  const tenantId = authRes.auth.tenantId;
   const { id } = await params;
-  const { match: student } = await resolveEnrollmentByIdentifier(MOCK_TENANT.id, id);
+  const { match: student } = await resolveEnrollmentByIdentifier(tenantId, id);
   const examMarks = student
-    ? await repository.getExamMarksByEnrollment(MOCK_TENANT.id, student.id)
+    ? await repository.getExamMarksByEnrollment(tenantId, student.id)
     : [];
 
   const computedMarks =

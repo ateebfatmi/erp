@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
 import {
@@ -30,7 +30,9 @@ const REPORT_ALIASES: Record<string, StandardReportId> = {
 
 export async function GET(request: NextRequest) {
   try {
-    const auth = await getVerifiedAuthContext();
+    const authRes = await authorizeApiRequest('reports:academic');
+    if (authRes.errorResponse) return authRes.errorResponse;
+    const auth = authRes.auth;
     const { searchParams } = new URL(request.url);
     const rawReport = searchParams.get('report') || searchParams.get('type') || 'fee-collection';
     const rawFormat = searchParams.get('format') || 'xlsx';

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { repository } from '@/lib/database/repository';
 import {
   FeeOpeningBalanceData,
@@ -16,7 +16,9 @@ interface CommitPayload {
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = await getVerifiedAuthContext();
+    const authRes = await authorizeApiRequest('students:create');
+    if (authRes.errorResponse) return authRes.errorResponse;
+    const auth = authRes.auth;
     const body = (await request.json()) as CommitPayload;
 
     if (!body?.domain || !Array.isArray(body.records)) {

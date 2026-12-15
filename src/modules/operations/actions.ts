@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { assertAuthorized } from '@/lib/permissions/evaluator';
 import { repository, type PortalApprovalTask } from '@/lib/database/repository';
 
 export async function decideApprovalTaskAction(payload: {
@@ -16,6 +17,13 @@ export async function decideApprovalTaskAction(payload: {
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'leaves:approve');
+    if (!['school_admin', 'principal', 'platform_super_admin'].includes(auth.roleKey)) {
+      return {
+        success: false,
+        error: 'Access Denied: Executive approval authority required.',
+      };
+    }
     if (payload.action === 'reject' && (!payload.remarks || payload.remarks.trim().length < 3)) {
       return { success: false, error: 'Rejection requires executive decision remarks.' };
     }

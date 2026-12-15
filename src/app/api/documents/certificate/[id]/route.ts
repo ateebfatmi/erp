@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { generateMeritCertificatePdf } from '@/modules/documents/pdf-generator';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
 import { resolveEnrollmentByIdentifier } from '@/lib/portal/enrollment-lookup';
@@ -15,9 +16,11 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const authRes = await authorizeApiRequest('students:view');
+  if (authRes.errorResponse) return authRes.errorResponse;
   const { id } = await params;
   const searchParams = req.nextUrl.searchParams;
-  const { match: enr } = await resolveEnrollmentByIdentifier(MOCK_TENANT.id, id);
+  const { match: enr } = await resolveEnrollmentByIdentifier(authRes.auth.tenantId, id);
 
   const admissionNo = enr?.student?.admission_number || 'DPGA/2021/1042';
   const serial = deterministicSerialSuffix(`${admissionNo}-${id}`);

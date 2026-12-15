@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { assertAuthorized } from '@/lib/permissions/evaluator';
 import { repository } from '@/lib/database/repository';
 import type { InfirmaryVisitRecord, StudentHealthCard } from './infirmary';
 
@@ -25,6 +26,7 @@ export async function logInfirmaryVisitAction(payload: {
 }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:edit');
     if (!payload.complaint.trim()) {
       return { success: false, error: 'Chief complaint is required.' };
     }
@@ -51,6 +53,7 @@ export async function dischargeInfirmaryVisitAction(payload: {
 }): Promise<{ success: boolean; visits?: InfirmaryVisitRecord[]; error?: string }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:edit');
     const res = await repository.dischargeInfirmaryVisit(
       auth.tenantId,
       payload.visitId,
@@ -73,6 +76,7 @@ export async function updateStudentBiometricsAction(payload: {
 }): Promise<{ success: boolean; cards?: StudentHealthCard[]; error?: string }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:edit');
     const res = await repository.updateStudentBiometrics(auth.tenantId, payload);
     revalidateHealthPaths();
     return { success: true, cards: res.cards };
@@ -93,6 +97,7 @@ export async function submitMedicalExemptionAction(payload: {
 }): Promise<{ success: boolean; error?: string }> {
   try {
     const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
     if (!payload.reason.trim()) {
       return { success: false, error: 'Please specify medical justification.' };
     }

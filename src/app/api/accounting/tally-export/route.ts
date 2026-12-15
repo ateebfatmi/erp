@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { repository } from '@/lib/database/repository';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
 import { calculateSalaryBreakdown } from '@/modules/payroll/calculator';
@@ -9,8 +10,13 @@ import {
 } from '@/modules/accounting/double-entry';
 
 export async function GET() {
-  const transactions = await repository.getFeeTransactions(MOCK_TENANT.id);
-  const employees = await repository.getEmployees(MOCK_TENANT.id);
+  const authRes = await authorizeApiRequest('reports:financial');
+  if (authRes.errorResponse) return authRes.errorResponse;
+  const { auth } = authRes;
+
+  const tenant = (await repository.getTenantBySlug(auth.tenantId)) || MOCK_TENANT;
+  const transactions = await repository.getFeeTransactions(auth.tenantId);
+  const employees = await repository.getEmployees(auth.tenantId);
 
   const feeVouchers = buildFeeTransactionVouchers(transactions);
 
@@ -28,7 +34,7 @@ export async function GET() {
   );
 
   const payrollVoucher = buildPayrollJournalVoucher(payrollTotals, employees.length);
-  const xml = exportToTallyXml(MOCK_TENANT.name, [...feeVouchers, payrollVoucher]);
+  const xml = exportToTallyXml(tenant.name, [...feeVouchers, payrollVoucher]);
 
   return new NextResponse(xml, {
     status: 200,

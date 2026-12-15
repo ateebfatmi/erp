@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
+import { authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { generateSampleStudentCsv } from '@/modules/imports/importer';
 
 export async function GET() {
+  const authRes = await authorizeApiRequest('students:create');
+  if (authRes.errorResponse) return authRes.errorResponse;
   const csv = generateSampleStudentCsv();
 
   return new NextResponse(csv, {

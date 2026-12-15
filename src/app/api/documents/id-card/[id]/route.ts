@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authorizeApiRequest } from '@/lib/permissions/evaluator';
 import { generateStudentIdCardPdf } from '@/modules/documents/pdf-generator';
 import { MOCK_TENANT } from '@/lib/database/mock-data';
 import { resolveEnrollmentByIdentifier } from '@/lib/portal/enrollment-lookup';
@@ -7,8 +8,10 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const authRes = await authorizeApiRequest('students:view');
+  if (authRes.errorResponse) return authRes.errorResponse;
   const { id } = await params;
-  const { match: enr } = await resolveEnrollmentByIdentifier(MOCK_TENANT.id, id);
+  const { match: enr } = await resolveEnrollmentByIdentifier(authRes.auth.tenantId, id);
 
   const studentName = enr?.student?.full_name || 'Aarav Mehta';
   const surname = studentName.split(' ').slice(1).join(' ') || 'Mehta';
