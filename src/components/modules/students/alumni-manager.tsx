@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -27,19 +27,36 @@ import {
   INITIAL_TRANSCRIPT_REQUESTS,
   INITIAL_MENTORSHIP_SESSIONS,
   filterAlumniDirectory,
-  updateMentorshipStatus,
 } from '@/modules/students/alumni';
+import {
+  concludeMentorshipSessionAction,
+  registerAlumniProfileAction,
+  updateTranscriptStatusAction,
+} from '@/modules/students/actions';
+import type { PortalAlumniWorkspace } from '@/lib/database/repository';
 
-export function AlumniManager() {
-  const [alumni, setAlumni] = useState<AlumniProfile[]>(INITIAL_ALUMNI_ROSTER);
-  const rollSeqRef = useRef(1001);
-  const [requests, setRequests] = useState<TranscriptRequest[]>(INITIAL_TRANSCRIPT_REQUESTS);
-  const [sessions, setSessions] = useState<MentorshipSessionRequest[]>(INITIAL_MENTORSHIP_SESSIONS);
+export function AlumniManager({
+  initialWorkspace,
+  initialSessions,
+}: {
+  initialWorkspace?: PortalAlumniWorkspace;
+  initialSessions?: MentorshipSessionRequest[];
+} = {}) {
+  const [alumni, setAlumni] = useState<AlumniProfile[]>(
+    initialWorkspace?.alumni || INITIAL_ALUMNI_ROSTER
+  );
+  const [requests, setRequests] = useState<TranscriptRequest[]>(
+    initialWorkspace?.transcriptRequests || INITIAL_TRANSCRIPT_REQUESTS
+  );
+  const [sessions, setSessions] = useState<MentorshipSessionRequest[]>(
+    initialSessions || INITIAL_MENTORSHIP_SESSIONS
+  );
   const [activeTab, setActiveTab] = useState<'directory' | 'transcripts' | 'mentorship' | 'newAlumni'>('directory');
   const [searchQuery, setSearchQuery] = useState('');
   const [batchYear, setBatchYear] = useState<number | 'ALL'>('ALL');
   const [streamFilter, setStreamFilter] = useState<string>('ALL');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   // New Alumni Form State
   const [newName, setNewName] = useState('');
@@ -56,58 +73,80 @@ export function AlumniManager() {
   const displayedAlumni = filterAlumniDirectory(alumni, batchYear, streamFilter, searchQuery);
 
   const handleVerifyTranscript = (reqId: string) => {
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === reqId ? { ...r, status: 'VERIFIED_BY_REGISTRAR' } : r
-      )
-    );
     const item = requests.find((r) => r.id === reqId);
-    setFeedback(`Official transcript for ${item?.alumniName} verified against institutional ledger.`);
-    setTimeout(() => setFeedback(null), 4000);
+    startTransition(async () => {
+      const res = await updateTranscriptStatusAction(reqId, 'VERIFIED_BY_REGISTRAR');
+      if (!res.success || !res.workspace) {
+        toast.error(res.error || 'Could not verify transcript.');
+        return;
+      }
+      setRequests(res.workspace.transcriptRequests);
+      const msg = `Official transcript for ${item?.alumniName || 'graduate'} verified against institutional ledger.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   const handleSealAndDispatch = (reqId: string) => {
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === reqId ? { ...r, status: 'SEALED_AND_DISPATCHED' } : r
-      )
-    );
     const item = requests.find((r) => r.id === reqId);
-    setFeedback(`Transcript envelope for ${item?.alumniName} sealed with school embossing and dispatched.`);
-    setTimeout(() => setFeedback(null), 4000);
+    startTransition(async () => {
+      const res = await updateTranscriptStatusAction(reqId, 'SEALED_AND_DISPATCHED');
+      if (!res.success || !res.workspace) {
+        toast.error(res.error || 'Could not seal and dispatch transcript.');
+        return;
+      }
+      setRequests(res.workspace.transcriptRequests);
+      const msg = `Transcript envelope for ${item?.alumniName || 'graduate'} sealed with school embossing and dispatched.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   const handleAddAlumni = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName || !newAdmNo || !newHigherEd) return;
+    if (!newName.trim() || !newAdmNo.trim() || !newHigherEd.trim()) return;
 
-    const rollSeq = rollSeqRef.current++;
-    const newProfile: AlumniProfile = {
-      id: `alm-${Date.now()}`,
-      admissionNo: newAdmNo,
-      name: newName,
-      passingYear: newYear,
-      boardRollNo: newRollNo || `CBSE-2130-${rollSeq}`,
-      stream: newStream,
-      higherEducation: newHigherEd,
-      currentProfession: newProfession || 'Undergraduate Scholar',
-      location: newLocation || 'India',
-      email: newEmail || `${newName.toLowerCase().replace(' ', '.')}@alumni.vidyaos.org`,
-      phone: '+91 98000 00000',
-      mentorshipOffered: newMentorship,
-    };
+    const cleanName = newName.trim();
+    const cleanEmail =
+      newEmail.trim() || `${cleanName.toLowerCase().replace(/\s+/g, '.')}@alumni.vidyaos.org`;
+    const nextRoll = newRollNo.trim() || `CBSE-2130-${1001 + alumni.length}`;
 
-    setAlumni([newProfile, ...alumni]);
-    setNewName('');
-    setNewAdmNo('');
-    setNewRollNo('');
-    setNewHigherEd('');
-    setNewProfession('');
-    setNewLocation('');
-    setNewEmail('');
-    setActiveTab('directory');
-    setFeedback(`Alumni profile for ${newProfile.name} (Batch of ${newProfile.passingYear}) registered successfully.`);
-    setTimeout(() => setFeedback(null), 5000);
+    startTransition(async () => {
+      const res = await registerAlumniProfileAction({
+        admissionNo: newAdmNo.trim(),
+        name: cleanName,
+        passingYear: newYear,
+        boardRollNo: nextRoll,
+        stream: newStream,
+        higherEducation: newHigherEd.trim(),
+        currentProfession: newProfession.trim() || 'Undergraduate Scholar',
+        location: newLocation.trim() || 'India',
+        email: cleanEmail,
+        phone: '+91 98000 00000',
+        mentorshipOffered: newMentorship,
+      });
+
+      if (!res.success || !res.workspace || !res.created) {
+        toast.error(res.error || 'Could not register alumni profile.');
+        return;
+      }
+
+      setAlumni(res.workspace.alumni);
+      setNewName('');
+      setNewAdmNo('');
+      setNewRollNo('');
+      setNewHigherEd('');
+      setNewProfession('');
+      setNewLocation('');
+      setNewEmail('');
+      setActiveTab('directory');
+      const msg = `Alumni profile for ${res.created.name} (Batch of ${res.created.passingYear}) registered successfully.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (
@@ -512,17 +551,19 @@ export function AlumniManager() {
                             )}
                             <Button
                               size="sm"
+                              disabled={isPending}
                               onClick={() => {
-                                setSessions((prev) =>
-                                  updateMentorshipStatus(
-                                    prev,
-                                    sess.id,
-                                    'COMPLETED',
-                                    'Session verified by academic counselor.'
-                                  )
-                                );
-                                setFeedback(`Session ${sess.id} marked as COMPLETED.`);
-                                setTimeout(() => setFeedback(null), 3000);
+                                startTransition(async () => {
+                                  const res = await concludeMentorshipSessionAction(sess.id);
+                                  if (!res.success || !res.sessions) {
+                                    toast.error(res.error || 'Could not conclude mentorship session.');
+                                    return;
+                                  }
+                                  setSessions(res.sessions);
+                                  setFeedback(`Session ${sess.id} marked as COMPLETED.`);
+                                  toast.success(`Session ${sess.id} marked COMPLETED.`);
+                                  setTimeout(() => setFeedback(null), 3000);
+                                });
                               }}
                               className="h-7 text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                             >
@@ -706,9 +747,10 @@ export function AlumniManager() {
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
                 >
-                  Register Alumni Profile
+                  {isPending ? 'Registering...' : 'Register Alumni Profile'}
                 </Button>
               </div>
             </form>

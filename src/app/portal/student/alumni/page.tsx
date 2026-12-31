@@ -7,7 +7,8 @@ import { StudentAlumniMentorship } from '@/components/modules/students/student-a
 
 export default async function StudentAlumniPage() {
   const auth = await getVerifiedAuthContext();
-  const [sessions, enrollments] = await Promise.all([
+  const [workspace, sessions, enrollments] = await Promise.all([
+    repository.getAlumniWorkspace(auth.tenantId),
     repository.getAlumniMentorshipSessions(auth.tenantId),
     repository.getEnrollments(auth.tenantId),
   ]);
@@ -36,6 +37,7 @@ export default async function StudentAlumniPage() {
 
       {/* Main Student Mentorship Desk */}
       <StudentAlumniMentorship
+        initialAlumni={workspace.alumni}
         initialSessions={sessions}
         studentProfile={
           primary

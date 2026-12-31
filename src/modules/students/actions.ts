@@ -1,6 +1,10 @@
 'use server';
 
-import { repository } from '@/lib/database/repository';
+import {
+  repository,
+  type PortalAlumniWorkspace,
+  type PortalResourceRoomState,
+} from '@/lib/database/repository';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { assertAuthorized, hasRolePermission } from '@/lib/permissions/evaluator';
 import { revalidatePath } from 'next/cache';
@@ -8,7 +12,8 @@ import { issueTransferCertificate, TransferCertificateRecord } from './transfer-
 import type { BehaviorRecord } from './discipline';
 import type { DepartmentKey, StudentClearanceRecord } from './no-dues';
 import type { CwsnStudentProfile, IepGoalStatus } from '@/modules/academics/cwsn-iep';
-import type { MentorshipSessionRequest } from './alumni';
+import type { AlumniProfile, MentorshipSessionRequest, TranscriptRequest } from './alumni';
+import type { SensoryEquipment, TherapySessionLog } from '@/modules/academics/inclusive-resource-room';
 
 export async function createStudentAction(formData: FormData) {
   const auth = await getVerifiedAuthContext();
@@ -264,6 +269,166 @@ export async function bookAlumniMentorshipAction(payload: {
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to book alumni mentorship slot.',
+    };
+  }
+}
+
+export async function registerAlumniProfileAction(
+  payload: Omit<AlumniProfile, 'id'>
+): Promise<{
+  success: boolean;
+  created?: AlumniProfile;
+  workspace?: PortalAlumniWorkspace;
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:edit');
+    if (!payload.name.trim() || !payload.admissionNo.trim() || !payload.higherEducation.trim()) {
+      return {
+        success: false,
+        error: 'Graduate name, admission number, and university details are mandatory.',
+      };
+    }
+
+    const res = await repository.registerAlumniProfile(auth.tenantId, payload);
+    try {
+      revalidatePath('/portal/admin/alumni');
+      revalidatePath('/portal/student/alumni');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, created: res.created, workspace: res.workspace };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to register alumni profile.',
+    };
+  }
+}
+
+export async function updateTranscriptStatusAction(
+  requestId: string,
+  status: TranscriptRequest['status']
+): Promise<{ success: boolean; workspace?: PortalAlumniWorkspace; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:edit');
+    const workspace = await repository.updateTranscriptStatus(auth.tenantId, requestId, status);
+    try {
+      revalidatePath('/portal/admin/alumni');
+    } catch {
+      // Safe no-op
+    }
+    return { success: true, workspace };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to update transcript status.',
+    };
+  }
+}
+
+export async function concludeMentorshipSessionAction(
+  sessionId: string
+): Promise<{ success: boolean; sessions?: MentorshipSessionRequest[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:edit');
+    const sessions = await repository.concludeAlumniMentorshipSession(auth.tenantId, sessionId);
+    try {
+      revalidatePath('/portal/admin/alumni');
+      revalidatePath('/portal/student/alumni');
+    } catch {
+      // Safe no-op
+    }
+    return { success: true, sessions };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to conclude mentorship session.',
+    };
+  }
+}
+
+function safeRevalidateResourceRoom() {
+  try {
+    revalidatePath('/portal/admin/students');
+    revalidatePath('/portal/admin/students/cwsn');
+  } catch {
+    // Safe no-op
+  }
+}
+
+export async function toggleResourceEquipmentAction(
+  equipmentId: string,
+  studentId?: string,
+  studentName?: string
+): Promise<{ success: boolean; state?: PortalResourceRoomState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    const allowed =
+      hasRolePermission(auth.roleKey, 'students:edit') ||
+      hasRolePermission(auth.roleKey, 'exams:enter_marks');
+    if (!allowed) {
+      return { success: false, error: 'Unauthorized to assign sensory equipment.' };
+    }
+    const state = await repository.toggleResourceEquipment(
+      auth.tenantId,
+      equipmentId,
+      studentId,
+      studentName
+    );
+    safeRevalidateResourceRoom();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to update sensory equipment checkout.',
+    };
+  }
+}
+
+export async function createResourceEquipmentAction(
+  payload: Omit<SensoryEquipment, 'id' | 'serialNumber' | 'status' | 'lastSanitizedAt'>
+): Promise<{ success: boolean; state?: PortalResourceRoomState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:edit');
+    if (!payload.name.trim()) {
+      return { success: false, error: 'Equipment name is mandatory.' };
+    }
+    const state = await repository.createResourceEquipment(auth.tenantId, payload);
+    safeRevalidateResourceRoom();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to register sensory aid.',
+    };
+  }
+}
+
+export async function createTherapySessionAction(
+  payload: Omit<TherapySessionLog, 'id' | 'sessionDate' | 'status'>
+): Promise<{ success: boolean; state?: PortalResourceRoomState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    const allowed =
+      hasRolePermission(auth.roleKey, 'students:edit') ||
+      hasRolePermission(auth.roleKey, 'exams:enter_marks');
+    if (!allowed) {
+      return { success: false, error: 'Unauthorized to log specialist therapy sessions.' };
+    }
+    const state = await repository.createTherapySession(auth.tenantId, payload);
+    safeRevalidateResourceRoom();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to record therapy session.',
     };
   }
 }

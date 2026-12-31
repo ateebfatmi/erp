@@ -30,6 +30,7 @@ export default async function StudentsPage({
   const behaviorRecords = await repository.getBehaviorRecords(auth.tenantId);
   const noDuesClearances = await repository.getNoDuesClearances(auth.tenantId);
   const cwsnProfiles = await repository.getCwsnProfiles(auth.tenantId);
+  const resourceRoom = await repository.getResourceRoomState(auth.tenantId);
 
   const directoryContent = (
     <div className="space-y-6">
@@ -333,6 +334,7 @@ export default async function StudentsPage({
       initialBehaviorRecords={behaviorRecords}
       initialNoDuesClearances={noDuesClearances}
       initialCwsnProfiles={cwsnProfiles}
+      initialResourceRoom={resourceRoom}
     />
   );
 }

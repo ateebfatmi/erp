@@ -19,6 +19,7 @@ import type { TransferCertificateRecord } from '@/modules/students/transfer-cert
 import type { BehaviorRecord } from '@/modules/students/discipline';
 import type { StudentClearanceRecord } from '@/modules/students/no-dues';
 import type { CwsnStudentProfile } from '@/modules/academics/cwsn-iep';
+import type { PortalResourceRoomState } from '@/lib/database/repository';
 import { NoDuesManager } from '@/components/modules/students/no-dues-manager';
 import { DisciplineManager } from '@/components/modules/students/discipline-manager';
 import { CwsnIepManager } from '@/components/modules/academics/cwsn-iep-manager';
@@ -39,6 +40,7 @@ interface UnifiedStudentsHubProps {
   initialBehaviorRecords?: BehaviorRecord[];
   initialNoDuesClearances?: StudentClearanceRecord[];
   initialCwsnProfiles?: CwsnStudentProfile[];
+  initialResourceRoom?: PortalResourceRoomState;
 }
 
 export function UnifiedStudentsHub({
@@ -48,6 +50,7 @@ export function UnifiedStudentsHub({
   initialBehaviorRecords,
   initialNoDuesClearances,
   initialCwsnProfiles,
+  initialResourceRoom,
 }: UnifiedStudentsHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
@@ -214,7 +217,7 @@ export function UnifiedStudentsHub({
             </div>
             <Badge className="bg-purple-600 text-white text-[10px]">RCI Clinical Standards</Badge>
           </div>
-          <InclusiveResourceRoomManager role="admin" />
+          <InclusiveResourceRoomManager role="admin" initialState={initialResourceRoom} />
         </div>
       )}
     </div>

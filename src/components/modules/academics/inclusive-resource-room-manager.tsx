@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   HeartHandshake,
   Sparkles,
@@ -28,21 +29,34 @@ import {
   TherapyType,
   StudentArousalState,
   evaluateResourceRoomCompliance,
-  toggleEquipmentAssignment,
   INITIAL_SPECIALISTS,
   INITIAL_EQUIPMENT,
   INITIAL_THERAPY_SESSIONS,
 } from '@/modules/academics/inclusive-resource-room';
+import {
+  createResourceEquipmentAction,
+  createTherapySessionAction,
+  toggleResourceEquipmentAction,
+} from '@/modules/students/actions';
+import type { PortalResourceRoomState } from '@/lib/database/repository';
 
 interface InclusiveResourceRoomManagerProps {
   role?: 'admin' | 'specialist';
+  initialState?: PortalResourceRoomState;
 }
 
-export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResourceRoomManagerProps) {
+export function InclusiveResourceRoomManager({
+  role = 'admin',
+  initialState,
+}: InclusiveResourceRoomManagerProps) {
   const [specialists] = useState<AlliedSpecialist[]>(INITIAL_SPECIALISTS);
-  const eqSeqRef = useRef(101);
-  const [equipment, setEquipment] = useState<SensoryEquipment[]>(INITIAL_EQUIPMENT);
-  const [sessions, setSessions] = useState<TherapySessionLog[]>(INITIAL_THERAPY_SESSIONS);
+  const [equipment, setEquipment] = useState<SensoryEquipment[]>(
+    initialState?.equipment || INITIAL_EQUIPMENT
+  );
+  const [sessions, setSessions] = useState<TherapySessionLog[]>(
+    initialState?.sessions || INITIAL_THERAPY_SESSIONS
+  );
+  const [isPending, startTransition] = useTransition();
 
   const [activeTab, setActiveTab] = useState<'inventory' | 'sessions' | 'specialists' | 'audit'>('inventory');
   const [searchQuery, setSearchQuery] = useState('');
@@ -91,20 +105,35 @@ export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResour
     e.preventDefault();
     if (!selectedEquipmentForCheckout) return;
 
-    const updated = toggleEquipmentAssignment(
-      equipment,
-      selectedEquipmentForCheckout.id,
-      checkoutStudentId || 'CWSN-GEN-01',
-      checkoutStudentName || 'Assigned Student'
-    );
-    setEquipment(updated);
-    setShowCheckoutModal(false);
-    setSelectedEquipmentForCheckout(null);
+    const eqId = selectedEquipmentForCheckout.id;
+    const eqName = selectedEquipmentForCheckout.name;
+    startTransition(async () => {
+      const res = await toggleResourceEquipmentAction(
+        eqId,
+        checkoutStudentId || 'CWSN-GEN-01',
+        checkoutStudentName || 'Assigned Student'
+      );
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Unable to assign sensory equipment.');
+        return;
+      }
+      setEquipment(res.state.equipment);
+      setShowCheckoutModal(false);
+      setSelectedEquipmentForCheckout(null);
+      toast.success(`Checked out "${eqName}" for student support.`);
+    });
   };
 
   const handleReturnEquipment = (eqId: string) => {
-    const updated = toggleEquipmentAssignment(equipment, eqId);
-    setEquipment(updated);
+    startTransition(async () => {
+      const res = await toggleResourceEquipmentAction(eqId);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Unable to check in returned aid.');
+        return;
+      }
+      setEquipment(res.state.equipment);
+      toast.success('Sensory equipment returned & marked sanitized.');
+    });
   };
 
   // Handle Create Therapy Session
@@ -112,53 +141,57 @@ export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResour
     e.preventDefault();
     const specialist = specialists.find((s) => s.id === newSpecialistId) || specialists[0];
 
-    const newLog: TherapySessionLog = {
-      id: `TH-${Date.now()}`,
-      studentId: newStudentId,
-      studentName: newStudentName,
-      grade: newStudentGrade,
-      specialistId: specialist.id,
-      specialistName: specialist.name,
-      specialistRole: specialist.role,
-      therapyType: newTherapyType,
-      sessionDate: new Date().toISOString().split('T')[0],
-      durationMinutes: Number(newDuration),
-      arousalStateBefore: newArousalBefore,
-      arousalStateAfter: newArousalAfter,
-      sensoryToolsUsed: ['Calming Pod', 'Adaptive Grips'],
-      clinicalObservations:
-        newObservations || 'Conducted sensory stimulation and occupational motor integration routine.',
-      nextStepsForClassroomTeacher:
-        newTeacherInstructions || 'Allow short sensory movement breaks between lecture periods.',
-      status: 'Completed',
-    };
-
-    setSessions([newLog, ...sessions]);
-    setNewObservations('');
-    setNewTeacherInstructions('');
-    setShowAddSessionModal(false);
+    startTransition(async () => {
+      const res = await createTherapySessionAction({
+        studentId: newStudentId,
+        studentName: newStudentName,
+        grade: newStudentGrade,
+        specialistId: specialist.id,
+        specialistName: specialist.name,
+        specialistRole: specialist.role,
+        therapyType: newTherapyType,
+        durationMinutes: Number(newDuration),
+        arousalStateBefore: newArousalBefore,
+        arousalStateAfter: newArousalAfter,
+        sensoryToolsUsed: ['Calming Pod', 'Adaptive Grips'],
+        clinicalObservations:
+          newObservations || 'Conducted sensory stimulation and occupational motor integration routine.',
+        nextStepsForClassroomTeacher:
+          newTeacherInstructions || 'Allow short sensory movement breaks between lecture periods.',
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Unable to record therapy session.');
+        return;
+      }
+      setSessions(res.state.sessions);
+      setNewObservations('');
+      setNewTeacherInstructions('');
+      setShowAddSessionModal(false);
+      toast.success(`Therapy session logged for ${newStudentName}.`);
+    });
   };
 
   // Handle Create Equipment
   const handleCreateEquipmentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newEqName) return;
+    if (!newEqName.trim()) return;
 
-    const serialSeq = eqSeqRef.current++;
-    const newDevice: SensoryEquipment = {
-      id: `EQ-${Date.now()}`,
-      name: newEqName,
-      category: newEqCategory,
-      serialNumber: `SN-${serialSeq}`,
-      storageLocation: newEqLocation,
-      status: 'AVAILABLE',
-      lastSanitizedAt: new Date().toISOString().split('T')[0],
-      targetAccommodations: newEqAccommodations.split(',').map((t) => t.trim()).filter(Boolean),
-    };
-
-    setEquipment([...equipment, newDevice]);
-    setNewEqName('');
-    setShowAddEquipmentModal(false);
+    startTransition(async () => {
+      const res = await createResourceEquipmentAction({
+        name: newEqName.trim(),
+        category: newEqCategory,
+        storageLocation: newEqLocation,
+        targetAccommodations: newEqAccommodations.split(',').map((t) => t.trim()).filter(Boolean),
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Unable to register sensory equipment.');
+        return;
+      }
+      setEquipment(res.state.equipment);
+      setNewEqName('');
+      setShowAddEquipmentModal(false);
+      toast.success('Registered new assistive aid to Resource Room inventory.');
+    });
   };
 
   const filteredEquipment = equipment.filter(
@@ -717,6 +750,7 @@ export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResour
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-teal-700 hover:bg-teal-800 text-xs"
                 >
                   Confirm Check Out
@@ -880,6 +914,7 @@ export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResour
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-teal-700 hover:bg-teal-800 text-xs"
                 >
                   Save Therapy Log
@@ -968,6 +1003,7 @@ export function InclusiveResourceRoomManager({ role = 'admin' }: InclusiveResour
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-teal-700 hover:bg-teal-800 text-xs"
                 >
                   Add Device

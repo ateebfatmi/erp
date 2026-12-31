@@ -39,6 +39,7 @@ const DOMAIN_LABELS: Record<MentorshipDomain, { label: string; badge: string }> 
 };
 
 interface StudentAlumniMentorshipProps {
+  initialAlumni?: AlumniProfile[];
   initialSessions?: MentorshipSessionRequest[];
   studentProfile?: {
     name: string;
@@ -48,10 +49,13 @@ interface StudentAlumniMentorshipProps {
 }
 
 export function StudentAlumniMentorship({
+  initialAlumni,
   initialSessions,
   studentProfile,
 }: StudentAlumniMentorshipProps = {}) {
-  const [mentors] = useState<AlumniProfile[]>(INITIAL_ALUMNI_ROSTER);
+  const [mentors] = useState<AlumniProfile[]>(
+    initialAlumni && initialAlumni.length > 0 ? initialAlumni : INITIAL_ALUMNI_ROSTER
+  );
   const [sessions, setSessions] = useState<MentorshipSessionRequest[]>(
     initialSessions && initialSessions.length > 0
       ? initialSessions

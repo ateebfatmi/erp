@@ -228,10 +228,31 @@ import {
 } from '@/modules/academics/hubs-of-learning';
 import {
   INITIAL_ALUMNI_ROSTER,
+  INITIAL_TRANSCRIPT_REQUESTS,
   INITIAL_MENTORSHIP_SESSIONS,
   createMentorshipRequest,
+  updateMentorshipStatus,
+  type AlumniProfile,
   type MentorshipSessionRequest,
+  type TranscriptRequest,
 } from '@/modules/students/alumni';
+import {
+  INITIAL_EQUIPMENT,
+  INITIAL_THERAPY_SESSIONS,
+  toggleEquipmentAssignment,
+  type SensoryEquipment,
+  type TherapySessionLog,
+} from '@/modules/academics/inclusive-resource-room';
+
+export interface PortalAlumniWorkspace {
+  alumni: AlumniProfile[];
+  transcriptRequests: TranscriptRequest[];
+}
+
+export interface PortalResourceRoomState {
+  equipment: SensoryEquipment[];
+  sessions: TherapySessionLog[];
+}
 import {
   INITIAL_ACADEMIC_EVENTS,
   type CalendarEvent,
@@ -511,6 +532,8 @@ class ErpRepository {
   private teacherDiaryByTenant = new Map<string, TeacherDiaryEntry[]>();
   private houseChampionshipByTenant = new Map<string, PortalHouseChampionshipState>();
   private substitutionStateByTenant = new Map<string, PortalSubstitutionState>();
+  private alumniWorkspaceByTenant = new Map<string, PortalAlumniWorkspace>();
+  private resourceRoomByTenant = new Map<string, PortalResourceRoomState>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -588,6 +611,8 @@ class ErpRepository {
       this.teacherDiaryByTenant,
       this.houseChampionshipByTenant,
       this.substitutionStateByTenant,
+      this.alumniWorkspaceByTenant,
+      this.resourceRoomByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -4305,6 +4330,72 @@ class ErpRepository {
     return structuredClone(list);
   }
 
+  async getAlumniWorkspace(tenantId: string): Promise<PortalAlumniWorkspace> {
+    const state = await this.hydrateDomain(
+      this.alumniWorkspaceByTenant,
+      tenantId,
+      'alumni_workspace_state',
+      (): PortalAlumniWorkspace => ({
+        alumni: structuredClone(INITIAL_ALUMNI_ROSTER),
+        transcriptRequests: structuredClone(INITIAL_TRANSCRIPT_REQUESTS),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async registerAlumniProfile(
+    tenantId: string,
+    payload: Omit<AlumniProfile, 'id'>
+  ): Promise<{ created: AlumniProfile; workspace: PortalAlumniWorkspace }> {
+    const current = await this.getAlumniWorkspace(tenantId);
+    const created: AlumniProfile = {
+      ...payload,
+      id: `alm-${Date.now()}`,
+    };
+    const next: PortalAlumniWorkspace = {
+      ...current,
+      alumni: [created, ...current.alumni],
+    };
+    await this.commitDomain(this.alumniWorkspaceByTenant, tenantId, 'alumni_workspace_state', next);
+    return { created: structuredClone(created), workspace: structuredClone(next) };
+  }
+
+  async updateTranscriptStatus(
+    tenantId: string,
+    requestId: string,
+    status: TranscriptRequest['status']
+  ): Promise<PortalAlumniWorkspace> {
+    const current = await this.getAlumniWorkspace(tenantId);
+    const next: PortalAlumniWorkspace = {
+      ...current,
+      transcriptRequests: current.transcriptRequests.map((r) =>
+        r.id === requestId ? { ...r, status } : r
+      ),
+    };
+    await this.commitDomain(this.alumniWorkspaceByTenant, tenantId, 'alumni_workspace_state', next);
+    return structuredClone(next);
+  }
+
+  async concludeAlumniMentorshipSession(
+    tenantId: string,
+    sessionId: string
+  ): Promise<MentorshipSessionRequest[]> {
+    const current = await this.getAlumniMentorshipSessions(tenantId);
+    const next = updateMentorshipStatus(
+      current,
+      sessionId,
+      'COMPLETED',
+      'Session verified by academic counselor.'
+    );
+    await this.commitDomain(
+      this.alumniSessionsByTenant,
+      tenantId,
+      'alumni_mentorship_sessions',
+      next
+    );
+    return structuredClone(next);
+  }
+
   async bookAlumniMentorshipSession(
     tenantId: string,
     payload: {
@@ -4316,7 +4407,8 @@ class ErpRepository {
       preferredSlot: string;
     }
   ): Promise<{ created: MentorshipSessionRequest; sessions: MentorshipSessionRequest[] }> {
-    const mentor = INITIAL_ALUMNI_ROSTER.find((m) => m.id === payload.mentorId);
+    const workspace = await this.getAlumniWorkspace(tenantId);
+    const mentor = workspace.alumni.find((m) => m.id === payload.mentorId);
     if (!mentor) {
       throw new Error('Selected alumni mentor profile not found.');
     }
@@ -4336,6 +4428,94 @@ class ErpRepository {
       next
     );
     return { created: structuredClone(created), sessions: structuredClone(next) };
+  }
+
+  // Inclusive Multi-Disciplinary Resource Room
+  async getResourceRoomState(tenantId: string): Promise<PortalResourceRoomState> {
+    const state = await this.hydrateDomain(
+      this.resourceRoomByTenant,
+      tenantId,
+      'inclusive_resource_room_state',
+      (): PortalResourceRoomState => ({
+        equipment: structuredClone(INITIAL_EQUIPMENT),
+        sessions: structuredClone(INITIAL_THERAPY_SESSIONS),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async toggleResourceEquipment(
+    tenantId: string,
+    equipmentId: string,
+    studentId?: string,
+    studentName?: string
+  ): Promise<PortalResourceRoomState> {
+    const current = await this.getResourceRoomState(tenantId);
+    const next: PortalResourceRoomState = {
+      ...current,
+      equipment: toggleEquipmentAssignment(
+        current.equipment,
+        equipmentId,
+        studentId,
+        studentName
+      ),
+    };
+    await this.commitDomain(
+      this.resourceRoomByTenant,
+      tenantId,
+      'inclusive_resource_room_state',
+      next
+    );
+    return structuredClone(next);
+  }
+
+  async createResourceEquipment(
+    tenantId: string,
+    payload: Omit<SensoryEquipment, 'id' | 'serialNumber' | 'status' | 'lastSanitizedAt'>
+  ): Promise<PortalResourceRoomState> {
+    const current = await this.getResourceRoomState(tenantId);
+    const created: SensoryEquipment = {
+      ...payload,
+      id: `EQ-${Date.now()}`,
+      serialNumber: `SN-${101 + current.equipment.length}`,
+      status: 'AVAILABLE',
+      lastSanitizedAt: new Date().toISOString().split('T')[0],
+    };
+    const next: PortalResourceRoomState = {
+      ...current,
+      equipment: [...current.equipment, created],
+    };
+    await this.commitDomain(
+      this.resourceRoomByTenant,
+      tenantId,
+      'inclusive_resource_room_state',
+      next
+    );
+    return structuredClone(next);
+  }
+
+  async createTherapySession(
+    tenantId: string,
+    payload: Omit<TherapySessionLog, 'id' | 'sessionDate' | 'status'>
+  ): Promise<PortalResourceRoomState> {
+    const current = await this.getResourceRoomState(tenantId);
+    const created: TherapySessionLog = {
+      ...payload,
+      id: `TH-${Date.now()}`,
+      sessionDate: new Date().toISOString().split('T')[0],
+      status: 'Completed',
+    };
+    const next: PortalResourceRoomState = {
+      ...current,
+      sessions: [created, ...current.sessions],
+    };
+    await this.commitDomain(
+      this.resourceRoomByTenant,
+      tenantId,
+      'inclusive_resource_room_state',
+      next
+    );
+    return structuredClone(next);
   }
 
   // 14. Institutional Academic Calendar & Live Bus Telemetry
