@@ -1,9 +1,14 @@
 import React from 'react';
 import { BookOpen, CheckCircle2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { LessonPlanManager } from '@/components/modules/academics/lesson-plan-manager';
 
-export default function AdminLessonPlansPage() {
+export default async function AdminLessonPlansPage() {
+  const auth = await getVerifiedAuthContext();
+  const initialPlans = await repository.getNepLessonPlans(auth.tenantId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -26,7 +31,7 @@ export default function AdminLessonPlansPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <LessonPlanManager role="admin" />
+      <LessonPlanManager role="admin" initialPlans={initialPlans} />
     </div>
   );
 }

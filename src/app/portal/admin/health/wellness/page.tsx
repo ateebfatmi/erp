@@ -1,9 +1,14 @@
 import React from 'react';
 import { HeartPulse, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { WellnessManager } from '@/components/modules/health/wellness-manager';
 
-export default function AdminWellnessPage() {
+export default async function AdminWellnessPage() {
+  const auth = await getVerifiedAuthContext();
+  const initialState = await repository.getShwpWellnessState(auth.tenantId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -26,7 +31,7 @@ export default function AdminWellnessPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <WellnessManager role="admin" />
+      <WellnessManager role="admin" initialState={initialState} />
     </div>
   );
 }

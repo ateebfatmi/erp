@@ -324,6 +324,25 @@ import {
   verifyRteApplicant,
   type RteApplicant,
 } from '@/modules/admissions/rte-quota';
+import {
+  INITIAL_LESSON_PLANS as INITIAL_NEP_LESSON_PLANS,
+  reviewLessonPlan as reviewNepLessonPlanEngine,
+  type LessonPlan as NepLessonPlan,
+} from '@/modules/academics/lesson-plan';
+import {
+  INITIAL_ANONYMOUS_QUERIES,
+  INITIAL_PEER_EDUCATORS,
+  INITIAL_WELLNESS_SESSIONS,
+  type AnonymousQueryBoxItem,
+  type PeerEducator,
+  type WellnessSession,
+} from '@/modules/health/wellness-programme';
+
+export interface PortalShwpWellnessState {
+  sessions: WellnessSession[];
+  educators: PeerEducator[];
+  queries: AnonymousQueryBoxItem[];
+}
 
 export interface PortalStudentCouncilState {
   candidates: CouncilCandidate[];
@@ -663,6 +682,8 @@ class ErpRepository {
   private studentCouncilByTenant = new Map<string, PortalStudentCouncilState>();
   private sportsMeetByTenant = new Map<string, PortalSportsMeetState>();
   private rteApplicantsByTenant = new Map<string, RteApplicant[]>();
+  private nepLessonPlansByTenant = new Map<string, NepLessonPlan[]>();
+  private shwpWellnessByTenant = new Map<string, PortalShwpWellnessState>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -751,6 +772,8 @@ class ErpRepository {
       this.studentCouncilByTenant,
       this.sportsMeetByTenant,
       this.rteApplicantsByTenant,
+      this.nepLessonPlansByTenant,
+      this.shwpWellnessByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -5783,6 +5806,194 @@ class ErpRepository {
     });
     await this.commitDomain(this.rteApplicantsByTenant, tenantId, 'rte_quota_applicants', next);
     return { allottedCount: allotted.length, applicants: structuredClone(next) };
+  }
+
+  async getNepLessonPlans(tenantId: string): Promise<NepLessonPlan[]> {
+    const plans = await this.hydrateDomain<NepLessonPlan[]>(
+      this.nepLessonPlansByTenant,
+      tenantId,
+      'nep_lesson_plans',
+      () => structuredClone(INITIAL_NEP_LESSON_PLANS)
+    );
+    return structuredClone(plans);
+  }
+
+  async createNepLessonPlan(
+    tenantId: string,
+    payload: Omit<NepLessonPlan, 'id' | 'code' | 'status' | 'submittedDate'>
+  ): Promise<{ created: NepLessonPlan; plans: NepLessonPlan[] }> {
+    const current = await this.getNepLessonPlans(tenantId);
+    const seq = 101 + current.length;
+    const prefix = payload.subject.slice(0, 3).toUpperCase().replace(/[^A-Z]/g, 'LP');
+    const created: NepLessonPlan = {
+      ...payload,
+      id: `lp-${Date.now()}-${seq}`,
+      code: `LP-2026-${prefix}-${seq}`,
+      status: 'submitted',
+      submittedDate: new Date().toISOString().split('T')[0],
+    };
+    const next = [created, ...current];
+    await this.commitDomain(this.nepLessonPlansByTenant, tenantId, 'nep_lesson_plans', next);
+    return { created: structuredClone(created), plans: structuredClone(next) };
+  }
+
+  async submitNepLessonPlan(tenantId: string, planId: string): Promise<NepLessonPlan[]> {
+    const current = await this.getNepLessonPlans(tenantId);
+    const next = current.map((p) =>
+      p.id === planId
+        ? {
+            ...p,
+            status: 'submitted' as const,
+            submittedDate: new Date().toISOString().split('T')[0],
+          }
+        : p
+    );
+    await this.commitDomain(this.nepLessonPlansByTenant, tenantId, 'nep_lesson_plans', next);
+    return structuredClone(next);
+  }
+
+  async reviewNepLessonPlan(
+    tenantId: string,
+    payload: {
+      planId: string;
+      decision: 'approved' | 'revision_requested';
+      reviewerName: string;
+      remarks: string;
+    }
+  ): Promise<NepLessonPlan[]> {
+    const current = await this.getNepLessonPlans(tenantId);
+    const next = current.map((p) =>
+      p.id === payload.planId
+        ? reviewNepLessonPlanEngine(
+            p,
+            payload.decision,
+            payload.reviewerName,
+            payload.remarks || 'Reviewed & verified.'
+          )
+        : p
+    );
+    await this.commitDomain(this.nepLessonPlansByTenant, tenantId, 'nep_lesson_plans', next);
+    return structuredClone(next);
+  }
+
+  async getShwpWellnessState(tenantId: string): Promise<PortalShwpWellnessState> {
+    const state = await this.hydrateDomain<PortalShwpWellnessState>(
+      this.shwpWellnessByTenant,
+      tenantId,
+      'shwp_wellness_state',
+      () => ({
+        sessions: structuredClone(INITIAL_WELLNESS_SESSIONS),
+        educators: structuredClone(INITIAL_PEER_EDUCATORS),
+        queries: structuredClone(INITIAL_ANONYMOUS_QUERIES),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async scheduleShwpSession(
+    tenantId: string,
+    session: Omit<WellnessSession, 'id' | 'status'>
+  ): Promise<PortalShwpWellnessState> {
+    const current = await this.getShwpWellnessState(tenantId);
+    const created: WellnessSession = {
+      ...session,
+      id: `ws-${Date.now().toString().slice(-6)}`,
+      status: 'scheduled',
+    };
+    const next: PortalShwpWellnessState = {
+      ...current,
+      sessions: [created, ...current.sessions],
+    };
+    await this.commitDomain(this.shwpWellnessByTenant, tenantId, 'shwp_wellness_state', next);
+    return structuredClone(next);
+  }
+
+  async markShwpSessionConducted(
+    tenantId: string,
+    sessionId: string
+  ): Promise<PortalShwpWellnessState> {
+    const current = await this.getShwpWellnessState(tenantId);
+    const next: PortalShwpWellnessState = {
+      ...current,
+      sessions: current.sessions.map((s) =>
+        s.id === sessionId
+          ? { ...s, status: 'conducted' as const, studentAttendance: Math.max(s.studentAttendance, 68) }
+          : s
+      ),
+    };
+    await this.commitDomain(this.shwpWellnessByTenant, tenantId, 'shwp_wellness_state', next);
+    return structuredClone(next);
+  }
+
+  async submitShwpAnonymousQuery(
+    tenantId: string,
+    payload: { grade: string; theme: AnonymousQueryBoxItem['theme']; queryText: string }
+  ): Promise<PortalShwpWellnessState> {
+    const current = await this.getShwpWellnessState(tenantId);
+    const created: AnonymousQueryBoxItem = {
+      id: `aq-${Date.now().toString().slice(-6)}`,
+      dateSubmitted: new Date().toISOString().split('T')[0],
+      grade: payload.grade,
+      theme: payload.theme,
+      queryText: payload.queryText.trim(),
+      status: 'pending',
+    };
+    const next: PortalShwpWellnessState = {
+      ...current,
+      queries: [created, ...current.queries],
+    };
+    await this.commitDomain(this.shwpWellnessByTenant, tenantId, 'shwp_wellness_state', next);
+    return structuredClone(next);
+  }
+
+  async resolveShwpAnonymousQuery(
+    tenantId: string,
+    payload: {
+      queryId: string;
+      counselorResponse: string;
+      status: 'addressed_in_class' | 'referred_for_1on1';
+    }
+  ): Promise<PortalShwpWellnessState> {
+    const current = await this.getShwpWellnessState(tenantId);
+    const next: PortalShwpWellnessState = {
+      ...current,
+      queries: current.queries.map((q) =>
+        q.id === payload.queryId
+          ? {
+              ...q,
+              counselorResponse: payload.counselorResponse.trim(),
+              status: payload.status,
+              resolvedDate: new Date().toISOString().split('T')[0],
+            }
+          : q
+      ),
+    };
+    await this.commitDomain(this.shwpWellnessByTenant, tenantId, 'shwp_wellness_state', next);
+    return structuredClone(next);
+  }
+
+  async incrementShwpPeerCircle(
+    tenantId: string,
+    educatorId: string
+  ): Promise<PortalShwpWellnessState> {
+    const current = await this.getShwpWellnessState(tenantId);
+    const next: PortalShwpWellnessState = {
+      ...current,
+      educators: current.educators.map((item) =>
+        item.id === educatorId
+          ? {
+              ...item,
+              sessionsFacilitated: item.sessionsFacilitated + 1,
+              trainingBadgeLevel:
+                item.sessionsFacilitated + 1 >= 5
+                  ? ('Master Peer Leader' as const)
+                  : item.trainingBadgeLevel,
+            }
+          : item
+      ),
+    };
+    await this.commitDomain(this.shwpWellnessByTenant, tenantId, 'shwp_wellness_state', next);
+    return structuredClone(next);
   }
 }
 

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   BookOpen,
   Sparkles,
@@ -32,19 +33,24 @@ import {
   INITIAL_LESSON_PLANS,
   calculateNEPComplianceScore,
   filterLessonPlans,
-  reviewLessonPlan,
   formatBloomLevel,
   formatPedagogy,
 } from '@/modules/academics/lesson-plan';
+import {
+  createNepLessonPlanAction,
+  reviewNepLessonPlanAction,
+  submitNepLessonPlanAction,
+} from '@/modules/academics/actions';
 
 interface Props {
   role?: 'teacher' | 'admin';
+  initialPlans?: LessonPlan[];
 }
 
-export function LessonPlanManager({ role = 'teacher' }: Props) {
-  const [plans, setPlans] = useState<LessonPlan[]>(INITIAL_LESSON_PLANS);
-  const lpSeqRef = useRef(101);
-  const [selectedPlanId, setSelectedPlanId] = useState<string>(plans[0]?.id || '');
+export function LessonPlanManager({ role = 'teacher', initialPlans }: Props) {
+  const [plans, setPlans] = useState<LessonPlan[]>(() => initialPlans ?? INITIAL_LESSON_PLANS);
+  const [isPending, startTransition] = useTransition();
+  const [selectedPlanId, setSelectedPlanId] = useState<string>(() => (initialPlans ?? INITIAL_LESSON_PLANS)[0]?.id || '');
   const [activeTab, setActiveTab] = useState<'catalog' | 'create'>('catalog');
   const [filterSubject, setFilterSubject] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -162,66 +168,83 @@ export function LessonPlanManager({ role = 'teacher' }: Props) {
 
   // Submit plan for approval
   const handleSubmitForApproval = (planId: string) => {
-    setPlans((prev) =>
-      prev.map((p) => {
-        if (p.id !== planId) return p;
-        return {
-          ...p,
-          status: 'submitted',
-          submittedDate: new Date().toISOString().split('T')[0],
-        };
-      })
-    );
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await submitNepLessonPlanAction(planId);
+      if (!res.success || !res.plans) {
+        toast.error(res.error || 'Failed to submit lesson plan');
+        return;
+      }
+      setPlans(res.plans);
+      toast.success('Lesson micro-plan submitted for HOD verification');
+    });
   };
 
   // Review plan action (for HOD / Admin)
   const handleReviewAction = (decision: 'approved' | 'revision_requested') => {
-    if (!selectedPlan) return;
+    if (!selectedPlan || isPending) return;
+    const targetPlan = selectedPlan;
     const reviewer = role === 'admin' ? 'Dr. Rajeshwar Sharma (HOD Academics)' : 'Coordinator';
-    const updated = reviewLessonPlan(selectedPlan, decision, reviewer, reviewRemarks || 'Reviewed & verified.');
-
-    setPlans((prev) => prev.map((p) => (p.id === selectedPlan.id ? updated : p)));
-    setReviewRemarks('');
+    const remarksText = reviewRemarks.trim() || 'Reviewed & verified.';
+    startTransition(async () => {
+      const res = await reviewNepLessonPlanAction({
+        planId: targetPlan.id,
+        decision,
+        reviewerName: reviewer,
+        remarks: remarksText,
+      });
+      if (!res.success || !res.plans) {
+        toast.error(res.error || 'Failed to save lesson plan review');
+        return;
+      }
+      setPlans(res.plans);
+      setReviewRemarks('');
+      toast.success(
+        decision === 'approved'
+          ? 'Lesson plan approved and locked for instruction'
+          : 'Revision remarks dispatched to teacher'
+      );
+    });
   };
 
   // Create Plan submit
   const handleCreatePlan = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newChapter.trim()) return;
+    if (!newChapter.trim() || isPending) return;
 
-    const codeSeq = lpSeqRef.current++;
-    const newCode = `LP-2026-${newSubject.slice(0, 3).toUpperCase()}-${codeSeq}`;
-    const createdPlan: LessonPlan = {
-      id: `lp-${Date.now()}`,
-      code: newCode,
-      teacherId: 'EMP-T01',
-      teacherName: role === 'admin' ? 'Dr. Rajeshwar Sharma' : 'Mrs. Sunita Deshmukh',
-      subject: newSubject,
-      grade: newGrade,
-      section: newSection,
-      chapterName: newChapter,
-      unitTheme: newTheme || 'Core Pedagogical Curriculum',
-      targetPeriods: newPeriods,
-      startDate: newStartDate,
-      endDate: newEndDate,
-      learningOutcomes: outcomesList,
-      bloomLevels: selectedBlooms,
-      pedagogyStrategies: selectedPedagogies,
-      skillsTargeted: selectedSkills,
-      teachingAidsTLM: ['NCERT Core Text', 'Interactive Smartboard', 'DIKSHA Portal'],
-      experientialActivity: newExperiential,
-      artSportsIntegrationDetails: newArtSports,
-      inclusiveAdaptationsCWSN: newCWSN,
-      formativeAssessmentMethod: newAssessment,
-      status: 'submitted',
-      submittedDate: new Date().toISOString().split('T')[0],
-    };
-
-    setPlans((prev) => [createdPlan, ...prev]);
-    setSelectedPlanId(createdPlan.id);
-    setActiveTab('catalog');
-    setNewChapter('');
-    setNewTheme('');
+    startTransition(async () => {
+      const res = await createNepLessonPlanAction({
+        teacherId: 'EMP-T01',
+        teacherName: role === 'admin' ? 'Dr. Rajeshwar Sharma' : 'Mrs. Sunita Deshmukh',
+        subject: newSubject,
+        grade: newGrade,
+        section: newSection,
+        chapterName: newChapter.trim(),
+        unitTheme: newTheme || 'Core Pedagogical Curriculum',
+        targetPeriods: newPeriods,
+        startDate: newStartDate,
+        endDate: newEndDate,
+        learningOutcomes: outcomesList,
+        bloomLevels: selectedBlooms,
+        pedagogyStrategies: selectedPedagogies,
+        skillsTargeted: selectedSkills,
+        teachingAidsTLM: ['NCERT Core Text', 'Interactive Smartboard', 'DIKSHA Portal'],
+        experientialActivity: newExperiential,
+        artSportsIntegrationDetails: newArtSports,
+        inclusiveAdaptationsCWSN: newCWSN,
+        formativeAssessmentMethod: newAssessment,
+      });
+      if (!res.success || !res.plans || !res.created) {
+        toast.error(res.error || 'Failed to save NEP 2020 lesson plan');
+        return;
+      }
+      setPlans(res.plans);
+      setSelectedPlanId(res.created.id);
+      setActiveTab('catalog');
+      setNewChapter('');
+      setNewTheme('');
+      toast.success(`Micro-plan ${res.created.code} submitted for HOD approval`);
+    });
   };
 
   // Summary Metrics
@@ -478,11 +501,12 @@ export function LessonPlanManager({ role = 'teacher' }: Props) {
                           {selectedPlan.status === 'draft' && (
                             <Button
                               size="sm"
-                              className="text-xs bg-blue-600 hover:bg-blue-700 text-white"
+                              disabled={isPending}
+                              className="text-xs bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-60"
                               onClick={() => handleSubmitForApproval(selectedPlan.id)}
                             >
                               <Send className="h-3.5 w-3.5 mr-1" />
-                              Submit to HOD
+                              {isPending ? 'Submitting...' : 'Submit to HOD'}
                             </Button>
                           )}
                         </div>
@@ -703,18 +727,20 @@ export function LessonPlanManager({ role = 'teacher' }: Props) {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="text-xs text-rose-700 border-rose-200 hover:bg-rose-50"
+                                disabled={isPending}
+                                className="text-xs text-rose-700 border-rose-200 hover:bg-rose-50 disabled:opacity-60"
                                 onClick={() => handleReviewAction('revision_requested')}
                               >
                                 Request Revision
                               </Button>
                               <Button
                                 size="sm"
-                                className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                                disabled={isPending}
+                                className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-60"
                                 onClick={() => handleReviewAction('approved')}
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                                Approve Lesson Plan
+                                {isPending ? 'Saving...' : 'Approve Lesson Plan'}
                               </Button>
                             </div>
                           </div>
@@ -1062,8 +1088,12 @@ export function LessonPlanManager({ role = 'teacher' }: Props) {
               </div>
 
               <div className="pt-2">
-                <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs">
-                  Save Micro-Plan & Submit for HOD Approval
+                <Button
+                  type="submit"
+                  disabled={isPending}
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs disabled:opacity-60"
+                >
+                  {isPending ? 'Submitting Plan...' : 'Save Micro-Plan & Submit for HOD Approval'}
                 </Button>
               </div>
             </form>

@@ -1,9 +1,14 @@
 import React from 'react';
 import { HeartPulse, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { WellnessManager } from '@/components/modules/health/wellness-manager';
 
-export default function StudentWellnessPage() {
+export default async function StudentWellnessPage() {
+  const auth = await getVerifiedAuthContext();
+  const initialState = await repository.getShwpWellnessState(auth.tenantId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -26,7 +31,7 @@ export default function StudentWellnessPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <WellnessManager role="student" />
+      <WellnessManager role="student" initialState={initialState} />
     </div>
   );
 }

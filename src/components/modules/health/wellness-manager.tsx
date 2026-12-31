@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   HeartPulse,
   Activity,
@@ -33,15 +34,32 @@ import {
   formatSHWPModule,
 } from '@/modules/health/wellness-programme';
 
+import {
+  incrementShwpPeerCircleAction,
+  markShwpSessionConductedAction,
+  resolveShwpAnonymousQueryAction,
+  scheduleShwpSessionAction,
+  submitShwpAnonymousQueryAction,
+} from '@/modules/health/actions';
+import type { PortalShwpWellnessState } from '@/lib/database/repository';
+
 interface Props {
   role?: 'admin' | 'teacher' | 'student';
+  initialState?: PortalShwpWellnessState;
 }
 
-export function WellnessManager({ role = 'admin' }: Props) {
-  const [sessions, setSessions] = useState<WellnessSession[]>(INITIAL_WELLNESS_SESSIONS);
-  const [educators, setEducators] = useState<PeerEducator[]>(INITIAL_PEER_EDUCATORS);
-  const [queries, setQueries] = useState<AnonymousQueryBoxItem[]>(INITIAL_ANONYMOUS_QUERIES);
+export function WellnessManager({ role = 'admin', initialState }: Props) {
+  const [sessions, setSessions] = useState<WellnessSession[]>(
+    () => initialState?.sessions ?? INITIAL_WELLNESS_SESSIONS
+  );
+  const [educators, setEducators] = useState<PeerEducator[]>(
+    () => initialState?.educators ?? INITIAL_PEER_EDUCATORS
+  );
+  const [queries, setQueries] = useState<AnonymousQueryBoxItem[]>(
+    () => initialState?.queries ?? INITIAL_ANONYMOUS_QUERIES
+  );
   const [ambassadors] = useState<HealthAmbassador[]>(INITIAL_HEALTH_AMBASSADORS);
+  const [isPending, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<'modules' | 'peers' | 'queries' | 'ambassadors'>('modules');
 
   // Submit query state (for student or anonymous portal)
@@ -67,71 +85,93 @@ export function WellnessManager({ role = 'admin' }: Props) {
 
   // Mark session conducted
   const handleMarkConducted = (sessionId: string) => {
-    setSessions((prev) =>
-      prev.map((s) => (s.id === sessionId ? { ...s, status: 'conducted', studentAttendance: 68 } : s))
-    );
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await markShwpSessionConductedAction(sessionId);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Failed to update session status');
+        return;
+      }
+      setSessions(res.state.sessions);
+      setQueries(res.state.queries);
+      toast.success('SHWP wellness session marked conducted');
+    });
   };
 
   // Submit new anonymous query
   const handleSubmitQuery = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!queryText.trim()) return;
+    if (!queryText.trim() || isPending) return;
 
-    const newQ: AnonymousQueryBoxItem = {
-      id: `aq-${Date.now().toString().slice(-4)}`,
-      dateSubmitted: new Date().toISOString().split('T')[0],
-      grade: queryGrade,
-      theme: queryTheme,
-      queryText: queryText.trim(),
-      status: 'pending',
-    };
-
-    setQueries((prev) => [newQ, ...prev]);
-    setQueryText('');
-    setQueryFeedback('Your confidential question has been dropped into the Counselor Box. It will be addressed sensitively.');
-    setTimeout(() => setQueryFeedback(null), 6000);
+    startTransition(async () => {
+      const res = await submitShwpAnonymousQueryAction({
+        grade: queryGrade,
+        theme: queryTheme,
+        queryText: queryText.trim(),
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Failed to submit confidential question');
+        return;
+      }
+      setSessions(res.state.sessions);
+      setQueries(res.state.queries);
+      setQueryText('');
+      const msg =
+        'Your confidential question has been dropped into the Counselor Box. It will be addressed sensitively.';
+      setQueryFeedback(msg);
+      toast.success('Confidential question submitted anonymously');
+      setTimeout(() => setQueryFeedback(null), 6000);
+    });
   };
 
   // Submit counselor reply
   const handleSaveCounselorResponse = (queryId: string) => {
-    if (!counselorReply.trim()) return;
+    if (!counselorReply.trim() || isPending) return;
 
-    setQueries((prev) =>
-      prev.map((q) => {
-        if (q.id !== queryId) return q;
-        return {
-          ...q,
-          counselorResponse: counselorReply.trim(),
-          status: counselorAction,
-          resolvedDate: new Date().toISOString().split('T')[0],
-        };
-      })
-    );
-    setRespondingQueryId(null);
-    setCounselorReply('');
+    startTransition(async () => {
+      const res = await resolveShwpAnonymousQueryAction({
+        queryId,
+        counselorResponse: counselorReply.trim(),
+        status: counselorAction,
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Failed to save counselor resolution');
+        return;
+      }
+      setSessions(res.state.sessions);
+      setQueries(res.state.queries);
+      setRespondingQueryId(null);
+      setCounselorReply('');
+      toast.success('Counselor intervention recorded');
+    });
   };
 
   // Create new session
   const handleCreateSession = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim()) return;
+    if (!newTitle.trim() || isPending) return;
 
-    const created: WellnessSession = {
-      id: `ws-${Date.now().toString().slice(-4)}`,
-      module: newModule,
-      sessionTitle: newTitle.trim(),
-      targetGrade: newGrade,
-      date: newDate,
-      facilitators: [newFacilitator],
-      pedagogyMode: newPedagogy,
-      studentAttendance: 70,
-      reflectionNotes: 'Interactive peer engagement session planned.',
-      status: 'scheduled',
-    };
-
-    setSessions((prev) => [created, ...prev]);
-    setNewTitle('');
-    setActiveTab('modules');
+    startTransition(async () => {
+      const res = await scheduleShwpSessionAction({
+        module: newModule,
+        sessionTitle: newTitle.trim(),
+        targetGrade: newGrade,
+        date: newDate,
+        facilitators: [newFacilitator],
+        pedagogyMode: newPedagogy,
+        studentAttendance: 70,
+        reflectionNotes: 'Interactive peer engagement session planned.',
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Failed to schedule SHWP session');
+        return;
+      }
+      setSessions(res.state.sessions);
+      setQueries(res.state.queries);
+      setNewTitle('');
+      setActiveTab('modules');
+      toast.success('SHWP session scheduled and published');
+    });
   };
 
   return (
@@ -305,10 +345,11 @@ export function WellnessManager({ role = 'admin' }: Props) {
                       {matchingSession.status !== 'conducted' && (role === 'admin' || role === 'teacher') && (
                         <Button
                           size="sm"
-                          className="mt-1 h-6 text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white w-full"
+                          disabled={isPending}
+                          className="mt-1 h-6 text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white w-full disabled:opacity-60"
                           onClick={() => handleMarkConducted(matchingSession.id)}
                         >
-                          Mark Session Conducted
+                          {isPending ? 'Updating...' : 'Mark Session Conducted'}
                         </Button>
                       )}
                     </div>
@@ -409,8 +450,12 @@ export function WellnessManager({ role = 'admin' }: Props) {
                     </div>
                   </div>
 
-                  <Button type="submit" className="w-full bg-pink-600 hover:bg-pink-700 text-white text-xs">
-                    Schedule Activity Session & Add to Calendar
+                  <Button
+                    type="submit"
+                    disabled={isPending}
+                    className="w-full bg-pink-600 hover:bg-pink-700 text-white text-xs disabled:opacity-60"
+                  >
+                    {isPending ? 'Scheduling...' : 'Schedule Activity Session & Add to Calendar'}
                   </Button>
                 </form>
               </CardContent>
@@ -476,23 +521,22 @@ export function WellnessManager({ role = 'admin' }: Props) {
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() =>
-                          setEducators((prev) =>
-                            prev.map((item) =>
-                              item.id === pe.id
-                                ? {
-                                    ...item,
-                                    sessionsFacilitated: item.sessionsFacilitated + 1,
-                                    trainingBadgeLevel:
-                                      item.sessionsFacilitated + 1 >= 5
-                                        ? 'Master Peer Leader'
-                                        : item.trainingBadgeLevel,
-                                  }
-                                : item
-                            )
-                          )
-                        }
-                        className="w-full h-7 text-[11px] border-slate-200 cursor-pointer"
+                        disabled={isPending}
+                        onClick={() => {
+                          if (isPending) return;
+                          startTransition(async () => {
+                            const res = await incrementShwpPeerCircleAction(pe.id);
+                            if (!res.success || !res.state) {
+                              toast.error(res.error || 'Failed to log peer circle');
+                              return;
+                            }
+                            setEducators(res.state.educators);
+                            setSessions(res.state.sessions);
+                            setQueries(res.state.queries);
+                            toast.success(`Logged facilitated circle for ${pe.studentName}`);
+                          });
+                        }}
+                        className="w-full h-7 text-[11px] border-slate-200 cursor-pointer disabled:opacity-60"
                       >
                         +1 Log Facilitated Circle
                       </Button>
@@ -574,9 +618,13 @@ export function WellnessManager({ role = 'admin' }: Props) {
                       />
                     </div>
 
-                    <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs">
+                    <Button
+                      type="submit"
+                      disabled={isPending}
+                      className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs disabled:opacity-60"
+                    >
                       <Send className="h-3.5 w-3.5 mr-1" />
-                      Drop Anonymously in Box
+                      {isPending ? 'Submitting...' : 'Drop Anonymously in Box'}
                     </Button>
                   </form>
                 </CardContent>
@@ -656,10 +704,11 @@ export function WellnessManager({ role = 'admin' }: Props) {
                             </select>
                             <Button
                               size="sm"
-                              className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white h-7"
+                              disabled={isPending}
+                              className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white h-7 disabled:opacity-60"
                               onClick={() => handleSaveCounselorResponse(q.id)}
                             >
-                              Save Resolution
+                              {isPending ? 'Saving...' : 'Save Resolution'}
                             </Button>
                           </div>
                         </div>

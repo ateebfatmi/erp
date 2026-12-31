@@ -6,6 +6,7 @@ import { assertAuthorized, hasRolePermission } from '@/lib/permissions/evaluator
 import { repository } from '@/lib/database/repository';
 import type { PtmSlot } from './ptm';
 import type { LessonPlan, SyllabusUnit } from './syllabus';
+import type { LessonPlan as NepLessonPlan } from './lesson-plan';
 import type { TeacherDiaryEntry } from './teacher-diary';
 
 export async function bookPtmSlotAction(payload: {
@@ -282,6 +283,98 @@ export async function verifyTeacherDiaryWeekAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to verify weekly teaching diary.',
+    };
+  }
+}
+
+function safeRevalidateLessonPlanPaths() {
+  try {
+    revalidatePath('/portal/teacher/lesson-plans');
+    revalidatePath('/portal/admin/academics/lesson-plans');
+  } catch {
+    // Safe no-op in tests
+  }
+}
+
+export async function createNepLessonPlanAction(
+  payload: Omit<NepLessonPlan, 'id' | 'code' | 'status' | 'submittedDate'>
+): Promise<{
+  success: boolean;
+  created?: NepLessonPlan;
+  plans?: NepLessonPlan[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    const canAuthor =
+      hasRolePermission(auth.roleKey, 'exams:enter_marks') ||
+      hasRolePermission(auth.roleKey, 'classes:manage');
+    if (!canAuthor) {
+      return { success: false, error: 'Only faculty or academic heads can create lesson plans.' };
+    }
+    if (!payload.chapterName.trim()) {
+      return { success: false, error: 'Chapter name is required.' };
+    }
+    const res = await repository.createNepLessonPlan(auth.tenantId, {
+      ...payload,
+      chapterName: payload.chapterName.trim(),
+      teacherId: auth.userId || payload.teacherId,
+    });
+    safeRevalidateLessonPlanPaths();
+    return { success: true, created: res.created, plans: res.plans };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to create NEP lesson plan.',
+    };
+  }
+}
+
+export async function submitNepLessonPlanAction(
+  planId: string
+): Promise<{ success: boolean; plans?: NepLessonPlan[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    const canAuthor =
+      hasRolePermission(auth.roleKey, 'exams:enter_marks') ||
+      hasRolePermission(auth.roleKey, 'classes:manage');
+    if (!canAuthor) {
+      return { success: false, error: 'Only faculty or academic heads can submit lesson plans.' };
+    }
+    const plans = await repository.submitNepLessonPlan(auth.tenantId, planId);
+    safeRevalidateLessonPlanPaths();
+    return { success: true, plans };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to submit lesson plan for approval.',
+    };
+  }
+}
+
+export async function reviewNepLessonPlanAction(payload: {
+  planId: string;
+  decision: 'approved' | 'revision_requested';
+  reviewerName?: string;
+  remarks: string;
+}): Promise<{ success: boolean; plans?: NepLessonPlan[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'classes:manage');
+    const plans = await repository.reviewNepLessonPlan(auth.tenantId, {
+      planId: payload.planId,
+      decision: payload.decision,
+      reviewerName: payload.reviewerName?.trim() || 'Dr. Rajeshwar Sharma (HOD Academics)',
+      remarks: payload.remarks,
+    });
+    safeRevalidateLessonPlanPaths();
+    return { success: true, plans };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to review lesson plan.',
     };
   }
 }
