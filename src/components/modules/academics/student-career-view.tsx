@@ -5,13 +5,19 @@ import { Compass, Brain, BookOpen } from 'lucide-react';
 import { StudentStreamSelector } from './student-stream-selector';
 import { CareerCounselingManager } from './career-counseling-manager';
 import type { StudentAcademicScores } from '@/modules/academics/stream-selection';
+import type { StudentCounselingProfile } from '@/modules/academics/career-counseling';
 
 interface StudentCareerViewProps {
   studentName?: string;
   scores?: StudentAcademicScores;
+  initialCareerStudents?: StudentCounselingProfile[];
 }
 
-export function StudentCareerView({ studentName, scores }: StudentCareerViewProps) {
+export function StudentCareerView({
+  studentName,
+  scores,
+  initialCareerStudents,
+}: StudentCareerViewProps) {
   const [activeView, setActiveView] = useState<'guidance' | 'streams'>('guidance');
 
   return (
@@ -61,7 +67,7 @@ export function StudentCareerView({ studentName, scores }: StudentCareerViewProp
 
       {/* Conditional Active View */}
       {activeView === 'guidance' ? (
-        <CareerCounselingManager role="student" />
+        <CareerCounselingManager role="student" initialStudents={initialCareerStudents} />
       ) : (
         <StudentStreamSelector studentName={studentName} scores={scores} />
       )}

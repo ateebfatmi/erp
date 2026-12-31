@@ -15,6 +15,13 @@ import type {
   MentorOfChangeSession,
   PrototypeStage,
 } from './atal-tinkering-lab';
+import type {
+  CounselingSession,
+  EntranceMockScore,
+  RIASECDimension,
+  StudentCounselingProfile,
+  UniversityApplication,
+} from './career-counseling';
 
 function isEducatorOrAdmin(roleKey: string): boolean {
   return (
@@ -30,6 +37,8 @@ function safeRevalidateInnovation() {
     revalidatePath('/portal/student/bagless-days');
     revalidatePath('/portal/admin/academics/atl');
     revalidatePath('/portal/student/atl');
+    revalidatePath('/portal/admin/academics/career-guidance');
+    revalidatePath('/portal/student/career');
   } catch {
     // Safe no-op in tests
   }
@@ -212,6 +221,129 @@ export async function createAtlMocSessionAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to record Mentor of Change session.',
+    };
+  }
+}
+
+export async function updateCareerRiasecAction(
+  studentId: string,
+  dimension: RIASECDimension,
+  value: number
+): Promise<{ success: boolean; students?: StudentCounselingProfile[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    const students = await repository.updateCareerStudentRiasec(
+      auth.tenantId,
+      studentId,
+      dimension,
+      value
+    );
+    safeRevalidateInnovation();
+    return { success: true, students };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to save RIASEC profile score.',
+    };
+  }
+}
+
+export async function toggleCareerChecklistAction(
+  studentId: string,
+  appId: string,
+  field:
+    | 'sopDrafted'
+    | 'lorRequested'
+    | 'lorReceived'
+    | 'entranceScoreUploaded'
+    | 'applicationFeePaid'
+): Promise<{ success: boolean; students?: StudentCounselingProfile[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    const students = await repository.toggleCareerAppChecklist(
+      auth.tenantId,
+      studentId,
+      appId,
+      field
+    );
+    safeRevalidateInnovation();
+    return { success: true, students };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to update application checklist.',
+    };
+  }
+}
+
+export async function addCareerMockScoreAction(
+  studentId: string,
+  score: Omit<EntranceMockScore, 'id' | 'studentId'>
+): Promise<{ success: boolean; students?: StudentCounselingProfile[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    const students = await repository.addCareerMockScore(auth.tenantId, studentId, score);
+    safeRevalidateInnovation();
+    return { success: true, students };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to record entrance mock test score.',
+    };
+  }
+}
+
+export async function addCareerUniversityAppAction(
+  studentId: string,
+  app: Omit<
+    UniversityApplication,
+    | 'id'
+    | 'studentId'
+    | 'sopDrafted'
+    | 'lorRequested'
+    | 'lorReceived'
+    | 'entranceScoreUploaded'
+    | 'applicationFeePaid'
+    | 'submissionStatus'
+  >
+): Promise<{ success: boolean; students?: StudentCounselingProfile[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    if (!app.universityName.trim() || !app.courseTitle.trim()) {
+      return { success: false, error: 'University name and degree program are mandatory.' };
+    }
+    const students = await repository.addCareerUniversityApp(auth.tenantId, studentId, app);
+    safeRevalidateInnovation();
+    return { success: true, students };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to add university application.',
+    };
+  }
+}
+
+export async function addCareerCounselingSessionAction(
+  studentId: string,
+  session: Omit<CounselingSession, 'id' | 'studentId' | 'sessionDate' | 'status'>
+): Promise<{ success: boolean; students?: StudentCounselingProfile[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    if (!isEducatorOrAdmin(auth.roleKey)) {
+      return { success: false, error: 'Only faculty or career counselors can log counseling sessions.' };
+    }
+    const students = await repository.addCareerCounselingSession(auth.tenantId, studentId, session);
+    safeRevalidateInnovation();
+    return { success: true, students };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to log counseling session.',
     };
   }
 }

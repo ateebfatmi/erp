@@ -18,7 +18,10 @@ function subjectPercentage(
 
 export default async function StudentCareerPage() {
   const auth = await getVerifiedAuthContext();
-  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const [enrollments, careerProfiles] = await Promise.all([
+    repository.getEnrollments(auth.tenantId),
+    repository.getCareerProfiles(auth.tenantId),
+  ]);
   const enr = enrollments[0];
   const marks = enr ? await repository.getExamMarksByEnrollment(auth.tenantId, enr.id) : [];
 
@@ -40,6 +43,7 @@ export default async function StudentCareerPage() {
     <StudentCareerView
       studentName={enr?.student?.full_name || 'Aarav Mehta'}
       scores={scores}
+      initialCareerStudents={careerProfiles}
     />
   );
 }

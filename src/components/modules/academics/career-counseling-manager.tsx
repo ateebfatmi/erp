@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   Compass,
   Sparkles,
@@ -42,22 +43,32 @@ import {
   StudentCounselingProfile,
   EntranceExamCode,
   ENTRANCE_EXAMS,
-  EntranceMockScore,
-  UniversityApplication,
   CounselingSession,
 } from '@/modules/academics/career-counseling';
+import {
+  addCareerCounselingSessionAction,
+  addCareerMockScoreAction,
+  addCareerUniversityAppAction,
+  toggleCareerChecklistAction,
+  updateCareerRiasecAction,
+} from '@/modules/academics/innovation-actions';
 
 interface CareerCounselingManagerProps {
   role?: 'admin' | 'student';
+  initialStudents?: StudentCounselingProfile[];
 }
 
-export function CareerCounselingManager({ role = 'admin' }: CareerCounselingManagerProps) {
-  const [students, setStudents] = useState<StudentCounselingProfile[]>(INITIAL_COUNSELING_STUDENTS);
-  const [selectedStudentId, setSelectedStudentId] = useState<string>(
-    role === 'student' ? INITIAL_COUNSELING_STUDENTS[0].studentId : INITIAL_COUNSELING_STUDENTS[0].studentId
-  );
+export function CareerCounselingManager({
+  role = 'admin',
+  initialStudents,
+}: CareerCounselingManagerProps) {
+  const seed =
+    initialStudents && initialStudents.length > 0 ? initialStudents : INITIAL_COUNSELING_STUDENTS;
+  const [students, setStudents] = useState<StudentCounselingProfile[]>(seed);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>(seed[0].studentId);
   const [activeTab, setActiveTab] = useState<'riasec' | 'entrance' | 'dossier' | 'sessions'>('riasec');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isPending, startTransition] = useTransition();
 
   // Dialog / Modal Form states
   const [showAddMockModal, setShowAddMockModal] = useState(false);
@@ -108,140 +119,113 @@ export function CareerCounselingManager({ role = 'admin' }: CareerCounselingMana
   // Handle score change in RIASEC sliders
   const handleScoreChange = (dimension: RIASECDimension, value: number) => {
     setStudents((prev) =>
-      prev.map((s) => {
-        if (s.studentId === selectedStudentId) {
-          return {
-            ...s,
-            riasecScores: {
-              ...s.riasecScores,
-              [dimension]: value,
-            },
-          };
-        }
-        return s;
-      })
+      prev.map((s) =>
+        s.studentId === selectedStudentId
+          ? { ...s, riasecScores: { ...s.riasecScores, [dimension]: value } }
+          : s
+      )
     );
+    startTransition(async () => {
+      const res = await updateCareerRiasecAction(selectedStudentId, dimension, value);
+      if (!res.success || !res.students) {
+        toast.error(res.error || 'Could not save RIASEC score.');
+        return;
+      }
+      setStudents(res.students);
+    });
   };
 
   // Toggle application checklist item
-  const handleToggleChecklistItem = (appId: string, field: keyof UniversityApplication) => {
-    setStudents((prev) =>
-      prev.map((s) => {
-        if (s.studentId === selectedStudentId) {
-          return {
-            ...s,
-            applications: s.applications.map((app) => {
-              if (app.id === appId) {
-                return {
-                  ...app,
-                  [field]: !app[field],
-                };
-              }
-              return app;
-            }),
-          };
-        }
-        return s;
-      })
-    );
+  const handleToggleChecklistItem = (
+    appId: string,
+    field:
+      | 'sopDrafted'
+      | 'lorRequested'
+      | 'lorReceived'
+      | 'entranceScoreUploaded'
+      | 'applicationFeePaid'
+  ) => {
+    startTransition(async () => {
+      const res = await toggleCareerChecklistAction(selectedStudentId, appId, field);
+      if (!res.success || !res.students) {
+        toast.error(res.error || 'Could not update application checklist.');
+        return;
+      }
+      setStudents(res.students);
+    });
   };
 
   // Add mock score submit
   const handleAddMockSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const newMock: EntranceMockScore = {
-      id: `MOCK-${Date.now()}`,
-      studentId: selectedStudentId,
-      examCode: mockExamCode,
-      testDate: mockDate,
-      scoreObtained: Number(mockScore),
-      maximumScore: Number(mockMaxScore),
-      percentile: Number(mockPercentile),
-      weakTopics: mockWeakTopics.split(',').map((t) => t.trim()).filter(Boolean),
-      strongTopics: mockStrongTopics.split(',').map((t) => t.trim()).filter(Boolean),
-    };
-
-    setStudents((prev) =>
-      prev.map((s) => {
-        if (s.studentId === selectedStudentId) {
-          return {
-            ...s,
-            latestMockScores: [newMock, ...s.latestMockScores],
-          };
-        }
-        return s;
-      })
-    );
-    setShowAddMockModal(false);
+    startTransition(async () => {
+      const res = await addCareerMockScoreAction(selectedStudentId, {
+        examCode: mockExamCode,
+        testDate: mockDate,
+        scoreObtained: Number(mockScore),
+        maximumScore: Number(mockMaxScore),
+        percentile: Number(mockPercentile),
+        weakTopics: mockWeakTopics.split(',').map((t) => t.trim()).filter(Boolean),
+        strongTopics: mockStrongTopics.split(',').map((t) => t.trim()).filter(Boolean),
+      });
+      if (!res.success || !res.students) {
+        toast.error(res.error || 'Could not record mock score.');
+        return;
+      }
+      setStudents(res.students);
+      setShowAddMockModal(false);
+      toast.success('Entrance mock test score recorded.');
+    });
   };
 
   // Add university application submit
   const handleAddAppSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!appUniName || !appCourse) return;
+    if (!appUniName.trim() || !appCourse.trim()) return;
 
-    const newApp: UniversityApplication = {
-      id: `APP-${Date.now()}`,
-      studentId: selectedStudentId,
-      universityName: appUniName,
-      courseTitle: appCourse,
-      country: appCountry,
-      applicationPortal: appPortal || 'https://ugadmission.uod.ac.in',
-      deadlineDate: appDeadline,
-      sopDrafted: false,
-      lorRequested: false,
-      lorReceived: false,
-      entranceScoreUploaded: false,
-      applicationFeePaid: false,
-      submissionStatus: 'Drafting',
-    };
-
-    setStudents((prev) =>
-      prev.map((s) => {
-        if (s.studentId === selectedStudentId) {
-          return {
-            ...s,
-            applications: [...s.applications, newApp],
-          };
-        }
-        return s;
-      })
-    );
-    setAppUniName('');
-    setAppCourse('');
-    setShowAddAppModal(false);
+    startTransition(async () => {
+      const res = await addCareerUniversityAppAction(selectedStudentId, {
+        universityName: appUniName.trim(),
+        courseTitle: appCourse.trim(),
+        country: appCountry,
+        applicationPortal: appPortal || 'https://ugadmission.uod.ac.in',
+        deadlineDate: appDeadline,
+      });
+      if (!res.success || !res.students) {
+        toast.error(res.error || 'Could not save university application.');
+        return;
+      }
+      setStudents(res.students);
+      setAppUniName('');
+      setAppCourse('');
+      setShowAddAppModal(false);
+      toast.success('University application added to dossier.');
+    });
   };
 
   // Add counseling session submit
   const handleAddSessionSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const newSession: CounselingSession = {
-      id: `CS-${Date.now()}`,
-      studentId: selectedStudentId,
-      studentName: selectedStudent.studentName,
-      grade: selectedStudent.grade,
-      sessionDate: new Date().toISOString().split('T')[0],
-      counselorName: sessionCounselor,
-      focusArea: sessionFocus,
-      discussionNotes: sessionNotes || 'Standard developmental counseling and target exam alignment session.',
-      actionItems: sessionActionItems.split(',').map((item) => item.trim()).filter(Boolean),
-      parentInvolved: sessionParentInvolved,
-      status: 'Completed',
-    };
-
-    setStudents((prev) =>
-      prev.map((s) => {
-        if (s.studentId === selectedStudentId) {
-          return {
-            ...s,
-            counselingHistory: [newSession, ...s.counselingHistory],
-          };
-        }
-        return s;
-      })
-    );
-    setSessionNotes('');
-    setShowAddSessionModal(false);
+    startTransition(async () => {
+      const res = await addCareerCounselingSessionAction(selectedStudentId, {
+        studentName: selectedStudent.studentName,
+        grade: selectedStudent.grade,
+        counselorName: sessionCounselor,
+        focusArea: sessionFocus,
+        discussionNotes:
+          sessionNotes || 'Standard developmental counseling and target exam alignment session.',
+        actionItems: sessionActionItems.split(',').map((item) => item.trim()).filter(Boolean),
+        parentInvolved: sessionParentInvolved,
+      });
+      if (!res.success || !res.students) {
+        toast.error(res.error || 'Could not save counseling session.');
+        return;
+      }
+      setStudents(res.students);
+      setSessionNotes('');
+      setShowAddSessionModal(false);
+      toast.success('Counseling log saved to student career file.');
+    });
   };
 
   const filteredStudents = students.filter(
@@ -985,7 +969,8 @@ export function CareerCounselingManager({ role = 'admin' }: CareerCounselingMana
               </h3>
               <button
                 onClick={() => setShowAddMockModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
+                aria-label="Close dialog"
+                className="text-slate-400 hover:text-slate-600 text-sm font-bold p-1 rounded"
               >
                 ✕
               </button>
@@ -1087,6 +1072,7 @@ export function CareerCounselingManager({ role = 'admin' }: CareerCounselingMana
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-indigo-600 hover:bg-indigo-700 text-xs"
                 >
                   Save Mock Result
@@ -1108,7 +1094,8 @@ export function CareerCounselingManager({ role = 'admin' }: CareerCounselingMana
               </h3>
               <button
                 onClick={() => setShowAddAppModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
+                aria-label="Close dialog"
+                className="text-slate-400 hover:text-slate-600 text-sm font-bold p-1 rounded"
               >
                 ✕
               </button>
@@ -1184,6 +1171,7 @@ export function CareerCounselingManager({ role = 'admin' }: CareerCounselingMana
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-indigo-600 hover:bg-indigo-700 text-xs"
                 >
                   Create Application
@@ -1205,7 +1193,8 @@ export function CareerCounselingManager({ role = 'admin' }: CareerCounselingMana
               </h3>
               <button
                 onClick={() => setShowAddSessionModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
+                aria-label="Close dialog"
+                className="text-slate-400 hover:text-slate-600 text-sm font-bold p-1 rounded"
               >
                 ✕
               </button>
@@ -1286,6 +1275,7 @@ export function CareerCounselingManager({ role = 'admin' }: CareerCounselingMana
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-indigo-600 hover:bg-indigo-700 text-xs"
                 >
                   Save Session Log

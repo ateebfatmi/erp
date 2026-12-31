@@ -6,11 +6,16 @@ import {
 } from '@/lib/database/domain-persistence';
 import { repository } from '@/lib/database/repository';
 import {
+  addCareerCounselingSessionAction,
+  addCareerMockScoreAction,
+  addCareerUniversityAppAction,
   advanceAtlProjectStageAction,
   createAtlProjectAction,
   createBaglessSessionAction,
   issueBaglessRubricAction,
+  toggleCareerChecklistAction,
 } from '../innovation-actions';
+import { INITIAL_COUNSELING_STUDENTS } from '../career-counseling';
 
 function attachMemoryAdapter() {
   const dbRows = new Map<string, unknown>();
@@ -133,5 +138,69 @@ describe('NEP 2020 Bagless Days & Atal Tinkering Lab (ATL) Persistence', () => {
     expect(hydrated.projects.find((p) => p.id === projectId)?.stage).toBe(
       'BREADBOARD_PROOF_OF_CONCEPT'
     );
+  });
+
+  it('persists Career Counseling mock scores, university apps, and counselor logs across cold starts', async () => {
+    attachMemoryAdapter();
+    const tenantId = 'tenant-dpga-delhi';
+    const studentId = INITIAL_COUNSELING_STUDENTS[0].studentId;
+
+    setTestAuthContextOverride({ userId: 'student-1', tenantId, roleKey: 'student' });
+    const mockRes = await addCareerMockScoreAction(studentId, {
+      examCode: 'CUET_UG',
+      testDate: '2026-12-28',
+      scoreObtained: 745,
+      maximumScore: 800,
+      percentile: 97.4,
+      weakTopics: ['Optics'],
+      strongTopics: ['Calculus'],
+    });
+    expect(mockRes.success).toBe(true);
+
+    const appRes = await addCareerUniversityAppAction(studentId, {
+      universityName: 'IIT Delhi',
+      courseTitle: 'B.Tech Electrical Engineering',
+      country: 'India',
+      applicationPortal: 'https://josaa.nic.in',
+      deadlineDate: '2027-06-15',
+    });
+    expect(appRes.success).toBe(true);
+    const createdAppId =
+      appRes.students?.find((s) => s.studentId === studentId)?.applications.at(-1)?.id || '';
+    await toggleCareerChecklistAction(studentId, createdAppId, 'sopDrafted');
+
+    const studentSessionTry = await addCareerCounselingSessionAction(studentId, {
+      studentName: INITIAL_COUNSELING_STUDENTS[0].studentName,
+      grade: 'Class 12',
+      counselorName: 'Dr. Meenakshi',
+      focusArea: 'CUET_Preparation',
+      discussionNotes: 'Should fail for student role',
+      actionItems: [],
+      parentInvolved: false,
+    });
+    expect(studentSessionTry.success).toBe(false);
+
+    setTestAuthContextOverride({ userId: 'admin-1', tenantId, roleKey: 'school_admin' });
+    const adminSession = await addCareerCounselingSessionAction(studentId, {
+      studentName: INITIAL_COUNSELING_STUDENTS[0].studentName,
+      grade: 'Class 12',
+      counselorName: 'Dr. Meenakshi Sunderam',
+      focusArea: 'CUET_Preparation',
+      discussionNotes: 'Reviewed mock score trajectory.',
+      actionItems: ['Attempt timed full-length mock 4'],
+      parentInvolved: true,
+    });
+    expect(adminSession.success).toBe(true);
+
+    repository.clearMemoryCacheForTests();
+    const hydrated = await repository.getCareerProfiles(tenantId);
+    const target = hydrated.find((s) => s.studentId === studentId);
+    expect(target?.latestMockScores.some((m) => m.scoreObtained === 745)).toBe(true);
+    expect(
+      target?.applications.find((a) => a.id === createdAppId)?.sopDrafted
+    ).toBe(true);
+    expect(
+      target?.counselingHistory.some((c) => c.discussionNotes.includes('mock score trajectory'))
+    ).toBe(true);
   });
 });

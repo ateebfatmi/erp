@@ -296,6 +296,14 @@ import {
   type TransportTripSheet,
   type TripShift,
 } from '@/modules/transport/trip-sheets';
+import {
+  INITIAL_COUNSELING_STUDENTS,
+  type CounselingSession,
+  type EntranceMockScore,
+  type RIASECDimension,
+  type StudentCounselingProfile,
+  type UniversityApplication,
+} from '@/modules/academics/career-counseling';
 
 export interface PortalTransportTripsState {
   trips: TransportTripSheet[];
@@ -621,6 +629,7 @@ class ErpRepository {
   private baglessDaysByTenant = new Map<string, PortalBaglessDaysState>();
   private atlStateByTenant = new Map<string, PortalAtlState>();
   private transportTripsByTenant = new Map<string, PortalTransportTripsState>();
+  private careerProfilesByTenant = new Map<string, StudentCounselingProfile[]>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -705,6 +714,7 @@ class ErpRepository {
       this.baglessDaysByTenant,
       this.atlStateByTenant,
       this.transportTripsByTenant,
+      this.careerProfilesByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -5478,6 +5488,136 @@ class ErpRepository {
     };
     await this.commitDomain(this.transportTripsByTenant, tenantId, 'transport_trip_state', next);
     return { created: structuredClone(created), state: structuredClone(next) };
+  }
+
+  // 21. Career Counseling, RIASEC Profiling & University Applications
+  async getCareerProfiles(tenantId: string): Promise<StudentCounselingProfile[]> {
+    const list = await this.hydrateDomain(
+      this.careerProfilesByTenant,
+      tenantId,
+      'career_counseling_profiles',
+      (): StudentCounselingProfile[] => structuredClone(INITIAL_COUNSELING_STUDENTS)
+    );
+    return structuredClone(list);
+  }
+
+  async updateCareerStudentRiasec(
+    tenantId: string,
+    studentId: string,
+    dimension: RIASECDimension,
+    value: number
+  ): Promise<StudentCounselingProfile[]> {
+    const current = await this.getCareerProfiles(tenantId);
+    const next = current.map((s) =>
+      s.studentId === studentId
+        ? {
+            ...s,
+            riasecScores: { ...s.riasecScores, [dimension]: Math.min(100, Math.max(0, value)) },
+          }
+        : s
+    );
+    await this.commitDomain(this.careerProfilesByTenant, tenantId, 'career_counseling_profiles', next);
+    return structuredClone(next);
+  }
+
+  async toggleCareerAppChecklist(
+    tenantId: string,
+    studentId: string,
+    appId: string,
+    field:
+      | 'sopDrafted'
+      | 'lorRequested'
+      | 'lorReceived'
+      | 'entranceScoreUploaded'
+      | 'applicationFeePaid'
+  ): Promise<StudentCounselingProfile[]> {
+    const current = await this.getCareerProfiles(tenantId);
+    const next = current.map((s) =>
+      s.studentId === studentId
+        ? {
+            ...s,
+            applications: s.applications.map((app) =>
+              app.id === appId ? { ...app, [field]: !app[field] } : app
+            ),
+          }
+        : s
+    );
+    await this.commitDomain(this.careerProfilesByTenant, tenantId, 'career_counseling_profiles', next);
+    return structuredClone(next);
+  }
+
+  async addCareerMockScore(
+    tenantId: string,
+    studentId: string,
+    score: Omit<EntranceMockScore, 'id' | 'studentId'>
+  ): Promise<StudentCounselingProfile[]> {
+    const current = await this.getCareerProfiles(tenantId);
+    const created: EntranceMockScore = {
+      ...score,
+      id: `MOCK-${Date.now()}`,
+      studentId,
+    };
+    const next = current.map((s) =>
+      s.studentId === studentId ? { ...s, latestMockScores: [created, ...s.latestMockScores] } : s
+    );
+    await this.commitDomain(this.careerProfilesByTenant, tenantId, 'career_counseling_profiles', next);
+    return structuredClone(next);
+  }
+
+  async addCareerUniversityApp(
+    tenantId: string,
+    studentId: string,
+    app: Omit<
+      UniversityApplication,
+      | 'id'
+      | 'studentId'
+      | 'sopDrafted'
+      | 'lorRequested'
+      | 'lorReceived'
+      | 'entranceScoreUploaded'
+      | 'applicationFeePaid'
+      | 'submissionStatus'
+    >
+  ): Promise<StudentCounselingProfile[]> {
+    const current = await this.getCareerProfiles(tenantId);
+    const created: UniversityApplication = {
+      ...app,
+      id: `APP-${Date.now()}`,
+      studentId,
+      sopDrafted: false,
+      lorRequested: false,
+      lorReceived: false,
+      entranceScoreUploaded: false,
+      applicationFeePaid: false,
+      submissionStatus: 'Drafting',
+    };
+    const next = current.map((s) =>
+      s.studentId === studentId ? { ...s, applications: [...s.applications, created] } : s
+    );
+    await this.commitDomain(this.careerProfilesByTenant, tenantId, 'career_counseling_profiles', next);
+    return structuredClone(next);
+  }
+
+  async addCareerCounselingSession(
+    tenantId: string,
+    studentId: string,
+    session: Omit<CounselingSession, 'id' | 'studentId' | 'sessionDate' | 'status'>
+  ): Promise<StudentCounselingProfile[]> {
+    const current = await this.getCareerProfiles(tenantId);
+    const created: CounselingSession = {
+      ...session,
+      id: `CS-${Date.now()}`,
+      studentId,
+      sessionDate: new Date().toISOString().split('T')[0],
+      status: 'Completed',
+    };
+    const next = current.map((s) =>
+      s.studentId === studentId
+        ? { ...s, counselingHistory: [created, ...s.counselingHistory] }
+        : s
+    );
+    await this.commitDomain(this.careerProfilesByTenant, tenantId, 'career_counseling_profiles', next);
+    return structuredClone(next);
   }
 }
 
