@@ -203,7 +203,19 @@ export function NoticeboardManager({
               <Card className="p-8 text-center text-slate-500">
                 <FileText className="h-10 w-10 mx-auto text-slate-300 mb-2" />
                 <p className="font-semibold text-sm">No circulars match your search or audience filters.</p>
-                <p className="text-xs mt-1">Try resetting the query or category selector.</p>
+                <p className="text-xs mt-1 mb-3">Try resetting the query or category selector.</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedCategory('ALL');
+                  }}
+                  className="text-xs"
+                >
+                  Reset Filters
+                </Button>
               </Card>
             ) : (
               displayedNotices.map((notice) => {

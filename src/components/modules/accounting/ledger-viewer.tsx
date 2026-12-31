@@ -344,8 +344,20 @@ export function DoubleEntryLedgerViewer({
               </div>
 
               {filteredVouchers.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl">
-                  No vouchers matched your search or voucher type filter.
+                <div className="p-8 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl space-y-2">
+                  <p>No vouchers matched your search or voucher type filter.</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setTypeFilter('all');
+                    }}
+                    className="text-xs"
+                  >
+                    Reset Filters
+                  </Button>
                 </div>
               ) : (
                 <div className="space-y-3">

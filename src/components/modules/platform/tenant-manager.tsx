@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -91,13 +92,18 @@ const INITIAL_TENANTS: TenantAccount[] = [
 
 export function TenantManager({
   initialPlan = 'ALL',
+  initialTenants,
 }: {
   initialPlan?: 'ALL' | SaaSPlanTier;
+  initialTenants?: TenantAccount[];
 } = {}) {
-  const [tenants, setTenants] = useState<TenantAccount[]>(INITIAL_TENANTS);
+  const [tenants, setTenants] = useState<TenantAccount[]>(
+    () => (initialTenants && initialTenants.length > 0 ? initialTenants : INITIAL_TENANTS)
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [planFilter, setPlanFilter] = useState<'ALL' | SaaSPlanTier>(initialPlan);
   const [showProvisionModal, setShowProvisionModal] = useState(false);
+  useEscapeKey(showProvisionModal, () => setShowProvisionModal(false));
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // New Tenant Form state

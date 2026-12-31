@@ -313,7 +313,16 @@ export function AdmissionsPipelineBoard({
                 {filteredLeads.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-10 text-center text-xs text-slate-500">
-                      No applicants match your current filter.
+                      <p className="mb-2">No applicants match your current filter.</p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSearchQuery('')}
+                        className="text-xs"
+                      >
+                        Clear Search
+                      </Button>
                     </td>
                   </tr>
                 ) : (

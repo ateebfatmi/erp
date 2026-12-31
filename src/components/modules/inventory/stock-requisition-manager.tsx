@@ -301,8 +301,20 @@ export function StockRequisitionManager({
           <CardContent className="p-0">
             <div className="divide-y divide-slate-100 text-xs">
               {filteredRequisitions.length === 0 ? (
-                <div className="p-8 text-center text-slate-400">
-                  No requisitions found matching the selected criteria.
+                <div className="p-8 text-center text-slate-500 space-y-2">
+                  <p>No requisitions found matching the selected criteria.</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setStatusFilter('ALL');
+                    }}
+                    className="text-xs"
+                  >
+                    Reset Filters
+                  </Button>
                 </div>
               ) : (
                 filteredRequisitions.map((req) => (

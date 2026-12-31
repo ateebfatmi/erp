@@ -296,8 +296,17 @@ export function GrievanceManager({
             </div>
 
             {filteredTickets.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl bg-white">
-                No grievance tickets match this filter.
+              <div className="p-6 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl bg-white space-y-2">
+                <p>No grievance tickets match this filter.</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setStatusFilter('ALL')}
+                  className="text-xs"
+                >
+                  Show All Tickets
+                </Button>
               </div>
             ) : (
               filteredTickets.map((t) => {
