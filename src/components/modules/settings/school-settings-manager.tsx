@@ -34,9 +34,13 @@ const MOCK_PROMOTION_COHORT: PromotionCandidate[] = [
 
 export function SchoolSettingsManager({
   initialSettings,
+  promotionCohort,
 }: {
   initialSettings?: PortalSchoolSettings;
+  promotionCohort?: PromotionCandidate[];
 }) {
+  const activeCohort =
+    promotionCohort && promotionCohort.length > 0 ? promotionCohort : MOCK_PROMOTION_COHORT;
   const [activeTab, setActiveTab] = useState<'IDENTITY' | 'ROLLOVER' | 'CAMPUSES' | 'POLICIES'>('IDENTITY');
   const [, startTransition] = useTransition();
 
@@ -87,13 +91,15 @@ export function SchoolSettingsManager({
         toast.error(res.error || 'Failed to save institutional settings.');
         return;
       }
-      setFeedback('Institutional profile and affiliation parameters updated successfully.');
+      const msg = 'Institutional profile and affiliation parameters updated successfully.';
+      setFeedback(msg);
+      toast.success(msg);
       setTimeout(() => setFeedback(null), 5000);
     });
   };
 
   const handleRunRollover = () => {
-    const summary = executeSessionRollover(MOCK_PROMOTION_COHORT, '2024-2025', '2025-2026');
+    const summary = executeSessionRollover(activeCohort, '2025-2026', '2026-2027');
     setRolloverSummary(summary);
     startTransition(async () => {
       const res = await saveSchoolSettingsAction({ lastRolloverSummary: summary });
@@ -101,9 +107,9 @@ export function SchoolSettingsManager({
         toast.error(res.error || 'Failed to save session rollover log.');
         return;
       }
-      setFeedback(
-        `Annual Session Rollover simulated for ${summary.totalCandidates} candidates! ${summary.promotedCount} Promoted, ${summary.compartmentCount} Compartment.`
-      );
+      const msg = `Annual Session Rollover simulated for ${summary.totalCandidates} candidates! ${summary.promotedCount} Promoted, ${summary.compartmentCount} Compartment.`;
+      setFeedback(msg);
+      toast.success(msg);
       setTimeout(() => setFeedback(null), 6000);
     });
   };

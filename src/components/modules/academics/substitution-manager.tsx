@@ -201,6 +201,7 @@ export function SubstitutionManager({
             <span>{feedback}</span>
           </div>
           <button
+            type="button"
             onClick={() => setFeedback(null)}
             className="text-xs text-emerald-600 hover:text-emerald-900 font-semibold"
           >

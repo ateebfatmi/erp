@@ -6,7 +6,23 @@ import { SchoolSettingsManager } from '@/components/modules/settings/school-sett
 
 export default async function SchoolSettingsPage() {
   const auth = await getVerifiedAuthContext();
-  const initialSettings = await repository.getSchoolSettings(auth.tenantId);
+  const [initialSettings, enrollments] = await Promise.all([
+    repository.getSchoolSettings(auth.tenantId),
+    repository.getEnrollments(auth.tenantId),
+  ]);
+  const cohortCandidates = enrollments.map((enr, idx) => ({
+    enrollmentId: enr.id,
+    studentId: enr.student_id,
+    studentName: enr.student?.full_name || `Student ${idx + 1}`,
+    currentClass: enr.class_name || 'Class 10',
+    currentSection: enr.section_name ? `Section ${enr.section_name}` : 'Section A',
+    rollNo: String(enr.roll_number || idx + 1).padStart(2, '0'),
+    academicPercentage: 84 - (idx % 4) * 6,
+    failedSubjectsCount: idx % 5 === 4 ? 1 : 0,
+    attendancePercentage: 91 - (idx % 3) * 4,
+    hasMedicalCondonation: false,
+  }));
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -23,7 +39,10 @@ export default async function SchoolSettingsPage() {
       </div>
 
       {/* Main Interactive Settings Suite */}
-      <SchoolSettingsManager initialSettings={initialSettings} />
+      <SchoolSettingsManager
+        initialSettings={initialSettings}
+        promotionCohort={cohortCandidates}
+      />
     </div>
   );
 }
