@@ -5,15 +5,17 @@ import { UnifiedExamHub } from '@/components/modules/assessment/unified-exam-hub
 
 export default async function AdminAdmitCardsPage() {
   const auth = await getVerifiedAuthContext();
-  const [initialQuestions, initialLocCandidates] = await Promise.all([
+  const [initialQuestions, initialLocCandidates, initialHpc] = await Promise.all([
     repository.getQuestionBank(auth.tenantId),
     repository.getBoardLocCandidates(auth.tenantId),
+    repository.getHolisticProgressCard(auth.tenantId),
   ]);
   return (
     <UnifiedExamHub
       initialTab="admit-cards"
       initialQuestions={initialQuestions}
       initialLocCandidates={initialLocCandidates}
+      initialHpc={initialHpc}
     />
   );
 }

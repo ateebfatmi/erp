@@ -7,6 +7,7 @@ import { assertAuthorized, hasRolePermission } from '@/lib/permissions/evaluator
 import type { BankQuestion, CognitiveLevel, QuestionType } from './question-bank';
 import type { CbtEvaluationResult } from './cbt-engine';
 import type { LOCCandidate } from './board-loc';
+import type { HolisticProgressCard } from './holistic-progress';
 
 export async function saveExamMarksAction(payload: {
   scheduleId: string;
@@ -197,6 +198,111 @@ export async function approveBoardLocCandidateAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Only the Principal or School Admin may approve and seal Board LOC records.',
+    };
+  }
+}
+
+function safeRevalidateHpcPaths() {
+  try {
+    revalidatePath('/portal/student/hpc');
+    revalidatePath('/portal/teacher/hpc');
+    revalidatePath('/portal/admin/exams');
+    revalidatePath('/portal/admin/exams/hpc');
+  } catch {
+    // Safe no-op in tests
+  }
+}
+
+export async function updateHpcTeacherAnecdotalAction(payload: {
+  admissionNo: string;
+  studentName: string;
+  gradeSection: string;
+  teacherName: string;
+  anecdotalNotes: string;
+  overallHolisticSummary: string;
+}): Promise<{ success: boolean; hpc?: HolisticProgressCard; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'exams:view_results');
+    const canEdit =
+      hasRolePermission(auth.roleKey, 'exams:enter_marks') ||
+      hasRolePermission(auth.roleKey, 'exams:publish');
+    if (!canEdit) {
+      return { success: false, error: 'Only faculty or administrators can record teacher anecdotal notes.' };
+    }
+    const hpc = await repository.updateHpcTeacherAnecdotal(auth.tenantId, payload.admissionNo, payload);
+    safeRevalidateHpcPaths();
+    return { success: true, hpc };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to save teacher anecdotal observation.',
+    };
+  }
+}
+
+export async function updateHpcStudentReflectionAction(payload: {
+  admissionNo: string;
+  studentName: string;
+  gradeSection: string;
+  favoriteLearningExperience: string;
+  challengeOvercome: string;
+  personalGoalForNextTerm: string;
+}): Promise<{ success: boolean; hpc?: HolisticProgressCard; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'exams:view_results');
+    const hpc = await repository.updateHpcStudentReflection(auth.tenantId, payload.admissionNo, payload);
+    safeRevalidateHpcPaths();
+    return { success: true, hpc };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to save learner self-reflection.',
+    };
+  }
+}
+
+export async function updateHpcParentObservationAction(payload: {
+  admissionNo: string;
+  studentName: string;
+  gradeSection: string;
+  homeHabitsObservation: string;
+  hobbiesAndCreativePursuits: string;
+}): Promise<{ success: boolean; hpc?: HolisticProgressCard; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'exams:view_results');
+    const hpc = await repository.updateHpcParentObservation(auth.tenantId, payload.admissionNo, payload);
+    safeRevalidateHpcPaths();
+    return { success: true, hpc };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to save parent observation.',
+    };
+  }
+}
+
+export async function finalizeHpcCardAction(
+  admissionNo: string
+): Promise<{ success: boolean; hpc?: HolisticProgressCard; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'exams:view_results');
+    const canFinalize =
+      hasRolePermission(auth.roleKey, 'exams:enter_marks') ||
+      hasRolePermission(auth.roleKey, 'exams:publish');
+    if (!canFinalize) {
+      return { success: false, error: 'Only faculty or administrators can finalize 360° HPC cards.' };
+    }
+    const hpc = await repository.finalizeHpcCard(auth.tenantId, admissionNo);
+    safeRevalidateHpcPaths();
+    return { success: true, hpc };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to finalize 360° HPC card.',
     };
   }
 }

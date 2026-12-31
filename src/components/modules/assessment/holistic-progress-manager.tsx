@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,8 +24,13 @@ import {
   INITIAL_HPC_RECORDS,
   calculateCompetencyIndex,
   validateHpcCompletion,
-  finalizeHolisticProgressCard,
 } from '@/modules/assessment/holistic-progress';
+import {
+  finalizeHpcCardAction,
+  updateHpcParentObservationAction,
+  updateHpcStudentReflectionAction,
+  updateHpcTeacherAnecdotalAction,
+} from '@/modules/assessment/actions';
 
 interface Props {
   role?: 'teacher' | 'student' | 'admin' | 'parent';
@@ -32,6 +38,7 @@ interface Props {
   gradeSection?: string;
   admissionNo?: string;
   teacherName?: string;
+  initialHpc?: HolisticProgressCard;
 }
 
 export function HolisticProgressManager({
@@ -40,13 +47,18 @@ export function HolisticProgressManager({
   gradeSection,
   admissionNo,
   teacherName = 'Mrs. Sunita Deshmukh',
+  initialHpc,
 }: Props) {
-  const [hpc, setHpc] = useState<HolisticProgressCard>(() => ({
-    ...INITIAL_HPC_RECORDS[0],
-    studentName: studentName || INITIAL_HPC_RECORDS[0].studentName,
-    gradeSection: gradeSection || INITIAL_HPC_RECORDS[0].gradeSection,
-    admissionNo: admissionNo || INITIAL_HPC_RECORDS[0].admissionNo,
-  }));
+  const [hpc, setHpc] = useState<HolisticProgressCard>(() => {
+    const base = initialHpc ?? INITIAL_HPC_RECORDS[0];
+    return {
+      ...base,
+      studentName: studentName || base.studentName,
+      gradeSection: gradeSection || base.gradeSection,
+      admissionNo: admissionNo || base.admissionNo,
+    };
+  });
+  const [isPending, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<'card' | 'teacher' | 'student' | 'parent'>('card');
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -82,68 +94,91 @@ export function HolisticProgressManager({
 
   const handleUpdateTeacherNotes = (e: React.FormEvent) => {
     e.preventDefault();
-    setHpc((prev) => ({
-      ...prev,
-      teacherAnecdotal: {
-        teacherId: 'emp-002',
-        teacherName: `${teacherName} (Class Teacher)`,
-        classSection: prev.gradeSection,
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await updateHpcTeacherAnecdotalAction({
+        admissionNo: hpc.admissionNo,
+        studentName: hpc.studentName,
+        gradeSection: hpc.gradeSection,
+        teacherName,
         anecdotalNotes: teacherNotes,
-        keyStrengthsObserved: prev.teacherAnecdotal?.keyStrengthsObserved || [
-          'Analytical Rigor',
-          'Empathetic Collaboration',
-        ],
-        recommendedFocusAreas: prev.teacherAnecdotal?.recommendedFocusAreas || [
-          'Descriptive Elaboration',
-        ],
         overallHolisticSummary: overallSummary,
-      },
-    }));
-    setFeedback('Teacher Anecdotal Behavioral Observation updated successfully!');
-    setTimeout(() => setFeedback(null), 4000);
+      });
+      if (!res.success || !res.hpc) {
+        toast.error(res.error || 'Failed to save teacher observation');
+        return;
+      }
+      setHpc(res.hpc);
+      const msg = 'Teacher Anecdotal Behavioral Observation updated successfully!';
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   const handleUpdateStudentReflection = (e: React.FormEvent) => {
     e.preventDefault();
-    setHpc((prev) => ({
-      ...prev,
-      selfAssessment: {
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await updateHpcStudentReflectionAction({
+        admissionNo: hpc.admissionNo,
+        studentName: hpc.studentName,
+        gradeSection: hpc.gradeSection,
         favoriteLearningExperience: favoriteExperience,
         challengeOvercome,
         personalGoalForNextTerm: nextTermGoal,
-        confidenceRating: 5,
-        selfValues: ['Curiosity', 'Kindness', 'Perseverance'],
-      },
-    }));
-    setFeedback('Learner Self-Reflection & Voice submitted to Class Teacher.');
-    setTimeout(() => setFeedback(null), 4000);
+      });
+      if (!res.success || !res.hpc) {
+        toast.error(res.error || 'Failed to submit self-reflection');
+        return;
+      }
+      setHpc(res.hpc);
+      const msg = 'Learner Self-Reflection & Voice submitted to Class Teacher.';
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   const handleUpdateParentObservation = (e: React.FormEvent) => {
     e.preventDefault();
-    setHpc((prev) => ({
-      ...prev,
-      parentObservation: {
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await updateHpcParentObservationAction({
+        admissionNo: hpc.admissionNo,
+        studentName: hpc.studentName,
+        gradeSection: hpc.gradeSection,
         homeHabitsObservation: parentNotes,
         hobbiesAndCreativePursuits: hobbies,
-        screenTimeBalanceRating: 'BALANCED',
-        parentSignOff: true,
-        signedAt: new Date().toISOString().split('T')[0],
-      },
-    }));
-    setFeedback('Parent Home Learning Observation saved with digital sign-off.');
-    setTimeout(() => setFeedback(null), 4000);
+      });
+      if (!res.success || !res.hpc) {
+        toast.error(res.error || 'Failed to save parent observation');
+        return;
+      }
+      setHpc(res.hpc);
+      const msg = 'Parent Home Learning Observation saved with digital sign-off.';
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   const handleFinalize = () => {
-    const res = finalizeHolisticProgressCard(hpc);
-    if (!res.success) {
-      setFeedback(res.error || 'Cannot finalize HPC.');
-      return;
-    }
-    setHpc(res.updatedHpc);
-    setFeedback('Holistic Progress Card successfully locked & finalized for official publication!');
-    setTimeout(() => setFeedback(null), 5000);
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await finalizeHpcCardAction(hpc.admissionNo);
+      if (!res.success || !res.hpc) {
+        const errMsg = res.error || 'Cannot finalize HPC.';
+        setFeedback(errMsg);
+        toast.error(errMsg);
+        return;
+      }
+      setHpc(res.hpc);
+      const msg = 'Holistic Progress Card successfully locked & finalized for official publication!';
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (
@@ -196,11 +231,12 @@ export function HolisticProgressManager({
           ) : (role === 'teacher' || role === 'admin') ? (
             <Button
               size="sm"
+              disabled={isPending}
               onClick={handleFinalize}
-              className="bg-blue-600 hover:bg-blue-700 text-white text-xs flex items-center gap-1.5"
+              className="bg-blue-600 hover:bg-blue-700 text-white text-xs flex items-center gap-1.5 disabled:opacity-60"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Finalize 360° HPC
+              {isPending ? 'Finalizing...' : 'Finalize 360° HPC'}
             </Button>
           ) : null}
 
@@ -526,9 +562,10 @@ export function HolisticProgressManager({
 
               <Button
                 type="submit"
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs"
+                disabled={isPending}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs disabled:opacity-60"
               >
-                Save Teacher Anecdotal Record
+                {isPending ? 'Saving...' : 'Save Teacher Anecdotal Record'}
               </Button>
             </form>
           </CardContent>
@@ -587,9 +624,10 @@ export function HolisticProgressManager({
 
               <Button
                 type="submit"
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs"
+                disabled={isPending}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs disabled:opacity-60"
               >
-                Submit Self-Assessment & Voice
+                {isPending ? 'Submitting...' : 'Submit Self-Assessment & Voice'}
               </Button>
             </form>
           </CardContent>
@@ -637,9 +675,10 @@ export function HolisticProgressManager({
 
               <Button
                 type="submit"
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs"
+                disabled={isPending}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs disabled:opacity-60"
               >
-                Save Parent Observation with Sign-Off
+                {isPending ? 'Saving...' : 'Save Parent Observation with Sign-Off'}
               </Button>
             </form>
           </CardContent>

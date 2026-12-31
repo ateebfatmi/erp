@@ -157,6 +157,11 @@ import {
   type DocumentCategory,
   type IssuedCertificateRecord,
 } from '@/modules/documents/dispatch';
+import {
+  INITIAL_HPC_RECORDS,
+  finalizeHolisticProgressCard,
+  type HolisticProgressCard,
+} from '@/modules/assessment/holistic-progress';
 
 export interface PortalInventoryPoResult {
   poNumber: string;
@@ -926,6 +931,7 @@ class ErpRepository {
   private libraryCirculationByTenant = new Map<string, PortalLibraryState>();
   private inventoryStocksByTenant = new Map<string, StockItem[]>();
   private documentDispatchByTenant = new Map<string, IssuedCertificateRecord[]>();
+  private holisticProgressByTenant = new Map<string, Record<string, HolisticProgressCard>>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -1022,6 +1028,7 @@ class ErpRepository {
       this.libraryCirculationByTenant,
       this.inventoryStocksByTenant,
       this.documentDispatchByTenant,
+      this.holisticProgressByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -6726,6 +6733,156 @@ class ErpRepository {
       revokedRecord: revokedRecord ? structuredClone(revokedRecord) : null,
       records: structuredClone(updatedRecords),
     };
+  }
+
+  private async getHpcMap(tenantId: string): Promise<Record<string, HolisticProgressCard>> {
+    return this.hydrateDomain<Record<string, HolisticProgressCard>>(
+      this.holisticProgressByTenant,
+      tenantId,
+      'holistic_progress_cards',
+      () => ({ [INITIAL_HPC_RECORDS[0].admissionNo]: structuredClone(INITIAL_HPC_RECORDS[0]) })
+    );
+  }
+
+  async getHolisticProgressCard(
+    tenantId: string,
+    admissionNo?: string,
+    studentName?: string,
+    gradeSection?: string
+  ): Promise<HolisticProgressCard> {
+    const map = await this.getHpcMap(tenantId);
+    const resolvedAdmNo = admissionNo || INITIAL_HPC_RECORDS[0].admissionNo;
+    const existing = map[resolvedAdmNo];
+    if (existing) {
+      return structuredClone(existing);
+    }
+    const base = structuredClone(INITIAL_HPC_RECORDS[0]);
+    return {
+      ...base,
+      admissionNo: resolvedAdmNo,
+      studentName: studentName || base.studentName,
+      gradeSection: gradeSection || base.gradeSection,
+    };
+  }
+
+  async updateHpcTeacherAnecdotal(
+    tenantId: string,
+    admissionNo: string,
+    payload: {
+      teacherName: string;
+      gradeSection: string;
+      studentName: string;
+      anecdotalNotes: string;
+      overallHolisticSummary: string;
+    }
+  ): Promise<HolisticProgressCard> {
+    const map = structuredClone(await this.getHpcMap(tenantId));
+    const current = await this.getHolisticProgressCard(
+      tenantId,
+      admissionNo,
+      payload.studentName,
+      payload.gradeSection
+    );
+    const updated: HolisticProgressCard = {
+      ...current,
+      teacherAnecdotal: {
+        teacherId: 'emp-002',
+        teacherName: `${payload.teacherName} (Class Teacher)`,
+        classSection: current.gradeSection,
+        anecdotalNotes: payload.anecdotalNotes.trim(),
+        keyStrengthsObserved: current.teacherAnecdotal?.keyStrengthsObserved || [
+          'Analytical Rigor',
+          'Empathetic Collaboration',
+        ],
+        recommendedFocusAreas: current.teacherAnecdotal?.recommendedFocusAreas || [
+          'Descriptive Elaboration',
+        ],
+        overallHolisticSummary: payload.overallHolisticSummary.trim(),
+      },
+    };
+    map[updated.admissionNo] = updated;
+    await this.commitDomain(this.holisticProgressByTenant, tenantId, 'holistic_progress_cards', map);
+    return structuredClone(updated);
+  }
+
+  async updateHpcStudentReflection(
+    tenantId: string,
+    admissionNo: string,
+    payload: {
+      studentName: string;
+      gradeSection: string;
+      favoriteLearningExperience: string;
+      challengeOvercome: string;
+      personalGoalForNextTerm: string;
+    }
+  ): Promise<HolisticProgressCard> {
+    const map = structuredClone(await this.getHpcMap(tenantId));
+    const current = await this.getHolisticProgressCard(
+      tenantId,
+      admissionNo,
+      payload.studentName,
+      payload.gradeSection
+    );
+    const updated: HolisticProgressCard = {
+      ...current,
+      selfAssessment: {
+        favoriteLearningExperience: payload.favoriteLearningExperience.trim(),
+        challengeOvercome: payload.challengeOvercome.trim(),
+        personalGoalForNextTerm: payload.personalGoalForNextTerm.trim(),
+        confidenceRating: 5,
+        selfValues: ['Curiosity', 'Kindness', 'Perseverance'],
+      },
+    };
+    map[updated.admissionNo] = updated;
+    await this.commitDomain(this.holisticProgressByTenant, tenantId, 'holistic_progress_cards', map);
+    return structuredClone(updated);
+  }
+
+  async updateHpcParentObservation(
+    tenantId: string,
+    admissionNo: string,
+    payload: {
+      studentName: string;
+      gradeSection: string;
+      homeHabitsObservation: string;
+      hobbiesAndCreativePursuits: string;
+    }
+  ): Promise<HolisticProgressCard> {
+    const map = structuredClone(await this.getHpcMap(tenantId));
+    const current = await this.getHolisticProgressCard(
+      tenantId,
+      admissionNo,
+      payload.studentName,
+      payload.gradeSection
+    );
+    const updated: HolisticProgressCard = {
+      ...current,
+      parentObservation: {
+        homeHabitsObservation: payload.homeHabitsObservation.trim(),
+        hobbiesAndCreativePursuits: payload.hobbiesAndCreativePursuits.trim(),
+        screenTimeBalanceRating: 'BALANCED',
+        parentSignOff: true,
+        signedAt: new Date().toISOString().split('T')[0],
+      },
+    };
+    map[updated.admissionNo] = updated;
+    await this.commitDomain(this.holisticProgressByTenant, tenantId, 'holistic_progress_cards', map);
+    return structuredClone(updated);
+  }
+
+  async finalizeHpcCard(
+    tenantId: string,
+    admissionNo: string
+  ): Promise<HolisticProgressCard> {
+    const map = structuredClone(await this.getHpcMap(tenantId));
+    const current = await this.getHolisticProgressCard(tenantId, admissionNo);
+    const res = finalizeHolisticProgressCard(current);
+    if (!res.success) {
+      throw new Error(res.error || 'Cannot finalize incomplete Holistic Progress Card.');
+    }
+    map[res.updatedHpc.admissionNo] = res.updatedHpc;
+    await this.commitDomain(this.holisticProgressByTenant, tenantId, 'holistic_progress_cards', map);
+    return structuredClone(res.updatedHpc);
   }
 }
 

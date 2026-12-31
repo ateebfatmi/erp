@@ -12,6 +12,12 @@ export default async function StudentHpcPage() {
   const studentName = enr?.student?.full_name || 'Aarav Mehta';
   const gradeSection = enr ? `${enr.class_name || 'Class 10'}-${enr.section_name || 'A'}` : 'Class 10-A';
   const admissionNo = enr?.student?.admission_number || 'DPGA/2021/1042';
+  const initialHpc = await repository.getHolisticProgressCard(
+    auth.tenantId,
+    admissionNo,
+    studentName,
+    gradeSection
+  );
 
   return (
     <div className="space-y-6">
@@ -41,6 +47,7 @@ export default async function StudentHpcPage() {
         studentName={studentName}
         gradeSection={gradeSection}
         admissionNo={admissionNo}
+        initialHpc={initialHpc}
       />
     </div>
   );

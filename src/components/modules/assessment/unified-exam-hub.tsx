@@ -20,6 +20,7 @@ import { QuestionBankManager } from '@/components/modules/assessment/question-ba
 import { AdmitCardManager } from '@/components/modules/assessment/admit-card-manager';
 import type { BankQuestion } from '@/modules/assessment/question-bank';
 import type { LOCCandidate } from '@/modules/assessment/board-loc';
+import type { HolisticProgressCard } from '@/modules/assessment/holistic-progress';
 
 export type ExamTabId = 'grading' | 'loc' | 'hpc' | 'question-bank' | 'admit-cards';
 
@@ -52,12 +53,14 @@ interface UnifiedExamHubProps {
   marks?: ExamMark[];
   initialQuestions?: BankQuestion[];
   initialLocCandidates?: LOCCandidate[];
+  initialHpc?: HolisticProgressCard;
 }
 
 export function UnifiedExamHub({
   initialTab = 'grading',
   initialQuestions,
   initialLocCandidates,
+  initialHpc,
   examTerms = [
     { id: 'term-1', name: 'Term 1 Mid-Term Examination', weightage_percent: 20, is_published: true },
     { id: 'term-2', name: 'Term 1 Final Examination', weightage_percent: 30, is_published: true },
@@ -306,7 +309,7 @@ export function UnifiedExamHub({
             </div>
             <Badge className="bg-indigo-600 text-white text-[10px]">CBSE Mandate</Badge>
           </div>
-          <HolisticProgressManager role="admin" />
+          <HolisticProgressManager role="admin" initialHpc={initialHpc} />
         </div>
       )}
 

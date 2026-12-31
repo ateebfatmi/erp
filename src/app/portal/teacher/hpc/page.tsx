@@ -2,12 +2,16 @@ import React from 'react';
 import { Sparkles, Award } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { HolisticProgressManager } from '@/components/modules/assessment/holistic-progress-manager';
 
 export default async function TeacherHpcPage() {
   const auth = await getVerifiedAuthContext();
-  const faculty = await resolveActiveFaculty(auth.tenantId);
+  const [faculty, initialHpc] = await Promise.all([
+    resolveActiveFaculty(auth.tenantId),
+    repository.getHolisticProgressCard(auth.tenantId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -31,7 +35,11 @@ export default async function TeacherHpcPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <HolisticProgressManager role="teacher" teacherName={faculty?.full_name} />
+      <HolisticProgressManager
+        role="teacher"
+        teacherName={faculty?.full_name}
+        initialHpc={initialHpc}
+      />
     </div>
   );
 }
