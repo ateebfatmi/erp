@@ -249,6 +249,18 @@ import {
   type HouseEvent,
   type HouseName,
 } from '@/modules/activities/house-system';
+import {
+  FACULTY_ROSTER,
+  MOCK_TIMETABLE_SLOTS as MOCK_SUBSTITUTION_SLOTS,
+  generateAutomatedSubstitutions,
+  type FacultyLeaveApplication,
+  type SubstitutionOrder,
+} from '@/modules/academics/substitution';
+
+export interface PortalSubstitutionState {
+  leaves: FacultyLeaveApplication[];
+  substitutions: SubstitutionOrder[];
+}
 
 export interface PortalHouseChampionshipState {
   events: HouseEvent[];
@@ -498,6 +510,7 @@ class ErpRepository {
   private busTelemetryByTenant = new Map<string, PortalBusTelemetryState>();
   private teacherDiaryByTenant = new Map<string, TeacherDiaryEntry[]>();
   private houseChampionshipByTenant = new Map<string, PortalHouseChampionshipState>();
+  private substitutionStateByTenant = new Map<string, PortalSubstitutionState>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -574,6 +587,7 @@ class ErpRepository {
       this.busTelemetryByTenant,
       this.teacherDiaryByTenant,
       this.houseChampionshipByTenant,
+      this.substitutionStateByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -4515,6 +4529,160 @@ class ErpRepository {
       state: structuredClone(next),
       pointsAwarded,
       concludedTitle: concludedEvent.title,
+    };
+  }
+
+  // 16. Faculty Leave & Automated Period Substitution Matrix
+  async getSubstitutionState(tenantId: string): Promise<PortalSubstitutionState> {
+    const state = await this.hydrateDomain(
+      this.substitutionStateByTenant,
+      tenantId,
+      'faculty_substitution_state',
+      (): PortalSubstitutionState => ({
+        leaves: [
+          {
+            id: 'lv-01',
+            teacherId: 'tch-01',
+            teacherName: 'Smt. Ananya Sen',
+            leaveType: 'CASUAL_LEAVE',
+            startDate: '2024-11-20',
+            endDate: '2024-11-21',
+            reason: 'Family wedding celebration in Jaipur',
+            status: 'APPROVED',
+            appliedAt: '2024-11-15',
+          },
+          {
+            id: 'lv-02',
+            teacherId: 'tch-01',
+            teacherName: 'Smt. Ananya Sen',
+            leaveType: 'MEDICAL_LEAVE',
+            startDate: '2024-10-01',
+            endDate: '2024-10-03',
+            reason: 'Viral fever & acute respiratory congestion',
+            status: 'APPROVED',
+            appliedAt: '2024-09-30',
+          },
+          {
+            id: 'lv-03',
+            teacherId: 'tch-03',
+            teacherName: 'Dr. V. K. Saxena',
+            leaveType: 'ON_DUTY_CBSE',
+            startDate: '2024-11-28',
+            endDate: '2024-11-29',
+            reason: 'Appointed as CBSE Center Superintendent for Regional Olympiad',
+            status: 'PENDING',
+            appliedAt: '2024-11-24',
+          },
+        ],
+        substitutions: [
+          {
+            id: 'sub-01',
+            date: '2024-11-25',
+            periodNo: 1,
+            absentTeacherId: 'tch-01',
+            absentTeacherName: 'Smt. Ananya Sen',
+            substituteTeacherId: 'tch-06',
+            substituteTeacherName: 'Smt. Kavita Sharma',
+            classGrade: 10,
+            section: 'A',
+            subject: 'Mathematics',
+            notes: 'Subject Specialist Arrangement (Mathematics)',
+            status: 'ACKNOWLEDGED',
+          },
+          {
+            id: 'sub-02',
+            date: '2024-11-25',
+            periodNo: 3,
+            absentTeacherId: 'tch-01',
+            absentTeacherName: 'Smt. Ananya Sen',
+            substituteTeacherId: 'tch-02',
+            substituteTeacherName: 'Dr. R. Ramanujan',
+            classGrade: 12,
+            section: 'A',
+            subject: 'Mathematics',
+            notes: 'Senior Secondary Study Hall Supervision',
+            status: 'ASSIGNED',
+          },
+        ],
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async applyFacultyLeave(
+    tenantId: string,
+    payload: Omit<FacultyLeaveApplication, 'id' | 'status' | 'appliedAt'>
+  ): Promise<PortalSubstitutionState> {
+    const current = await this.getSubstitutionState(tenantId);
+    const created: FacultyLeaveApplication = {
+      ...payload,
+      id: `lv-${Date.now()}`,
+      status: 'PENDING',
+      appliedAt: new Date().toISOString().split('T')[0],
+    };
+    const next: PortalSubstitutionState = {
+      ...current,
+      leaves: [created, ...current.leaves],
+    };
+    await this.commitDomain(
+      this.substitutionStateByTenant,
+      tenantId,
+      'faculty_substitution_state',
+      next
+    );
+    return structuredClone(next);
+  }
+
+  async decideFacultyLeave(
+    tenantId: string,
+    leaveId: string,
+    decision: 'APPROVED' | 'REJECTED'
+  ): Promise<PortalSubstitutionState> {
+    const current = await this.getSubstitutionState(tenantId);
+    const next: PortalSubstitutionState = {
+      ...current,
+      leaves: current.leaves.map((l) => (l.id === leaveId ? { ...l, status: decision } : l)),
+    };
+    await this.commitDomain(
+      this.substitutionStateByTenant,
+      tenantId,
+      'faculty_substitution_state',
+      next
+    );
+    return structuredClone(next);
+  }
+
+  async runAutomatedSubstitution(
+    tenantId: string,
+    absentTeacherId: string
+  ): Promise<{ state: PortalSubstitutionState; count: number; absentTeacherName: string }> {
+    const current = await this.getSubstitutionState(tenantId);
+    const absentTeacher = FACULTY_ROSTER.find((t) => t.id === absentTeacherId);
+    if (!absentTeacher) {
+      throw new Error('Selected faculty member not found in substitution roster.');
+    }
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const newOrders = generateAutomatedSubstitutions(
+      [{ id: absentTeacher.id, name: absentTeacher.name }],
+      todayStr,
+      'MONDAY',
+      MOCK_SUBSTITUTION_SLOTS,
+      FACULTY_ROSTER
+    );
+    const next: PortalSubstitutionState = {
+      ...current,
+      substitutions: newOrders,
+    };
+    await this.commitDomain(
+      this.substitutionStateByTenant,
+      tenantId,
+      'faculty_substitution_state',
+      next
+    );
+    return {
+      state: structuredClone(next),
+      count: newOrders.length,
+      absentTeacherName: absentTeacher.name,
     };
   }
 }

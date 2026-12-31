@@ -2,12 +2,16 @@ import React from 'react';
 import { Briefcase } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { SubstitutionManager } from '@/components/modules/academics/substitution-manager';
 
 export default async function TeacherLeavePage() {
   const auth = await getVerifiedAuthContext();
-  const faculty = await resolveActiveFaculty(auth.tenantId);
+  const [faculty, initialState] = await Promise.all([
+    resolveActiveFaculty(auth.tenantId),
+    repository.getSubstitutionState(auth.tenantId),
+  ]);
   const facultyBadge = faculty
     ? `${faculty.full_name} (${faculty.designation_name})`
     : 'Mrs. Sunita Deshmukh (PGT Mathematics)';
@@ -36,7 +40,11 @@ export default async function TeacherLeavePage() {
       </div>
 
       {/* Main Interactive Teacher Leave & Substitution Suite */}
-      <SubstitutionManager role="teacher" currentTeacherId={faculty?.id || 'tch-01'} />
+      <SubstitutionManager
+        role="teacher"
+        currentTeacherId={faculty?.id || 'tch-01'}
+        initialState={initialState}
+      />
     </div>
   );
 }

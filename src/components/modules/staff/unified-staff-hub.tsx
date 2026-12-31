@@ -33,6 +33,7 @@ import { SubstitutionManager } from '@/components/modules/academics/substitution
 import { TeacherCpdManager } from '@/components/modules/staff/teacher-cpd-manager';
 import type { StaffAttendanceRecord } from '@/modules/staff/biometric-attendance';
 import type { CpdTrainingRecord } from '@/modules/staff/cpd';
+import type { PortalSubstitutionState } from '@/lib/database/repository';
 
 export type StaffTabId = 'directory' | 'attendance' | 'substitution' | 'cpd';
 
@@ -52,6 +53,7 @@ interface UnifiedStaffHubProps {
   employees?: EmployeeRecord[];
   initialStaffAttendanceLogs?: StaffAttendanceRecord[];
   initialCpdRecords?: CpdTrainingRecord[];
+  initialSubstitutionState?: PortalSubstitutionState;
   payrollStats?: {
     gross: number;
     deductions: number;
@@ -63,6 +65,7 @@ export function UnifiedStaffHub({
   initialTab = 'directory',
   initialStaffAttendanceLogs,
   initialCpdRecords,
+  initialSubstitutionState,
   employees = [
     {
       id: 'emp-101',
@@ -504,7 +507,7 @@ export function UnifiedStaffHub({
             </div>
             <Badge className="bg-purple-600 text-white text-[10px]">Conflict-Free</Badge>
           </div>
-          <SubstitutionManager role="admin" />
+          <SubstitutionManager role="admin" initialState={initialSubstitutionState} />
         </div>
       )}
 

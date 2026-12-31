@@ -6,10 +6,11 @@ import { UnifiedStaffHub } from '@/components/modules/staff/unified-staff-hub';
 
 export default async function StaffPage() {
   const auth = await getVerifiedAuthContext();
-  const [employees, staffAttendanceLogs, cpdRecords] = await Promise.all([
+  const [employees, staffAttendanceLogs, cpdRecords, substitutionState] = await Promise.all([
     repository.getEmployees(auth.tenantId),
     repository.getStaffAttendanceLogs(auth.tenantId),
     repository.getCpdRecords(auth.tenantId),
+    repository.getSubstitutionState(auth.tenantId),
   ]);
 
   // Compute aggregate payroll statistics
@@ -31,6 +32,7 @@ export default async function StaffPage() {
       employees={employees}
       initialStaffAttendanceLogs={staffAttendanceLogs}
       initialCpdRecords={cpdRecords}
+      initialSubstitutionState={substitutionState}
       payrollStats={payrollStats}
     />
   );

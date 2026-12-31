@@ -5,7 +5,11 @@ import {
   type DomainPersistenceAdapter,
 } from '@/lib/database/domain-persistence';
 import { repository } from '@/lib/database/repository';
-import { advanceBusTelemetryStopAction, dispatchBusEtaAlertAction } from '../actions';
+import {
+  advanceBusTelemetryStopAction,
+  dispatchBusEtaAlertAction,
+  triggerTransportSosAction,
+} from '../actions';
 import { addCalendarEventAction } from '@/modules/holidays/actions';
 
 function attachMemoryAdapter() {
@@ -80,5 +84,22 @@ describe('Bus Telematics & Academic Calendar Persistence Actions', () => {
     expect(
       events.some((e) => e.title === 'Annual Science Expo & Innovation Showcase')
     ).toBe(true);
+  });
+
+  it('records parent Transport SOS into safety incidents audit trail', async () => {
+    attachMemoryAdapter();
+    const tenantId = 'tenant-dpga-delhi';
+
+    setTestAuthContextOverride({ userId: 'parent-1', tenantId, roleKey: 'parent' });
+    const sosRes = await triggerTransportSosAction({
+      studentName: 'Aarav Mehta',
+      classSection: 'Class 10-A',
+      routeLabel: 'Route 12 (South Delhi)',
+    });
+    expect(sosRes.success).toBe(true);
+
+    repository.clearMemoryCacheForTests();
+    const incidents = await repository.getSafetyIncidents(tenantId);
+    expect(incidents.some((inc) => inc.id === sosRes.incidentId)).toBe(true);
   });
 });

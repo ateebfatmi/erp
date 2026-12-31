@@ -1,11 +1,13 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { repository } from '@/lib/database/repository';
+import { repository, type PortalSubstitutionState } from '@/lib/database/repository';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
-import { assertAuthorized } from '@/lib/permissions/evaluator';
+import { assertAuthorized, hasRolePermission } from '@/lib/permissions/evaluator';
 import type { StaffAttendanceRecord, TerminalType } from './biometric-attendance';
 import type { CpdAgencyType, CpdTheme, CpdTrainingRecord } from './cpd';
+import type { FacultyLeaveType } from '@/modules/academics/substitution';
+import { FACULTY_ROSTER } from '@/modules/academics/substitution';
 
 export async function createStaffMemberAction(formData: FormData) {
   const auth = await getVerifiedAuthContext();
@@ -128,6 +130,107 @@ export async function verifyCpdRecordAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to update CPD verification status.',
+    };
+  }
+}
+
+export async function applyFacultyLeaveAction(payload: {
+  teacherId: string;
+  teacherName?: string;
+  leaveType: FacultyLeaveType;
+  startDate: string;
+  endDate: string;
+  reason: string;
+}): Promise<{ success: boolean; state?: PortalSubstitutionState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    const allowed =
+      hasRolePermission(auth.roleKey, 'leaves:apply') ||
+      hasRolePermission(auth.roleKey, 'exams:enter_marks') ||
+      hasRolePermission(auth.roleKey, 'employees:edit');
+    if (!allowed) {
+      return { success: false, error: 'Role not authorized to submit faculty leave.' };
+    }
+    if (!payload.reason.trim()) {
+      return { success: false, error: 'Please specify a reason for faculty leave.' };
+    }
+
+    const rosterMatch = FACULTY_ROSTER.find((t) => t.id === payload.teacherId);
+    const state = await repository.applyFacultyLeave(auth.tenantId, {
+      teacherId: payload.teacherId,
+      teacherName: payload.teacherName?.trim() || rosterMatch?.name || 'Faculty Member',
+      leaveType: payload.leaveType,
+      startDate: payload.startDate,
+      endDate: payload.endDate,
+      reason: payload.reason.trim(),
+    });
+
+    try {
+      revalidatePath('/portal/teacher/leave');
+      revalidatePath('/portal/admin/staff');
+      revalidatePath('/portal/admin/staff/substitution');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to submit faculty leave application.',
+    };
+  }
+}
+
+export async function decideFacultyLeaveAction(
+  leaveId: string,
+  decision: 'APPROVED' | 'REJECTED'
+): Promise<{ success: boolean; state?: PortalSubstitutionState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'employees:edit');
+    const state = await repository.decideFacultyLeave(auth.tenantId, leaveId, decision);
+    try {
+      revalidatePath('/portal/teacher/leave');
+      revalidatePath('/portal/admin/staff');
+      revalidatePath('/portal/admin/staff/substitution');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to decide faculty leave request.',
+    };
+  }
+}
+
+export async function runAutomatedSubstitutionAction(
+  absentTeacherId: string
+): Promise<{
+  success: boolean;
+  state?: PortalSubstitutionState;
+  count?: number;
+  absentTeacherName?: string;
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'employees:edit');
+    const res = await repository.runAutomatedSubstitution(auth.tenantId, absentTeacherId);
+    try {
+      revalidatePath('/portal/teacher/leave');
+      revalidatePath('/portal/admin/staff');
+      revalidatePath('/portal/admin/staff/substitution');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to run period substitution generator.',
     };
   }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -18,85 +18,103 @@ import {
   FacultyLeaveApplication,
   SubstitutionOrder,
   FACULTY_ROSTER,
-  MOCK_TIMETABLE_SLOTS,
   calculateFacultyLeaveBalance,
-  generateAutomatedSubstitutions,
 } from '@/modules/academics/substitution';
+import {
+  applyFacultyLeaveAction,
+  decideFacultyLeaveAction,
+  runAutomatedSubstitutionAction,
+} from '@/modules/staff/actions';
+import type { PortalSubstitutionState } from '@/lib/database/repository';
 
 interface Props {
   role?: 'teacher' | 'admin';
   currentTeacherId?: string;
+  initialState?: PortalSubstitutionState;
 }
 
-export function SubstitutionManager({ role = 'teacher', currentTeacherId = 'tch-01' }: Props) {
+const DEFAULT_LEAVES: FacultyLeaveApplication[] = [
+  {
+    id: 'lv-01',
+    teacherId: 'tch-01',
+    teacherName: 'Smt. Ananya Sen',
+    leaveType: 'CASUAL_LEAVE',
+    startDate: '2024-11-20',
+    endDate: '2024-11-21',
+    reason: 'Family wedding celebration in Jaipur',
+    status: 'APPROVED',
+    appliedAt: '2024-11-15',
+  },
+  {
+    id: 'lv-02',
+    teacherId: 'tch-01',
+    teacherName: 'Smt. Ananya Sen',
+    leaveType: 'MEDICAL_LEAVE',
+    startDate: '2024-10-01',
+    endDate: '2024-10-03',
+    reason: 'Viral fever & acute respiratory congestion',
+    status: 'APPROVED',
+    appliedAt: '2024-09-30',
+  },
+  {
+    id: 'lv-03',
+    teacherId: 'tch-03',
+    teacherName: 'Dr. V. K. Saxena',
+    leaveType: 'ON_DUTY_CBSE',
+    startDate: '2024-11-28',
+    endDate: '2024-11-29',
+    reason: 'Appointed as CBSE Center Superintendent for Regional Olympiad',
+    status: 'PENDING',
+    appliedAt: '2024-11-24',
+  },
+];
+
+const DEFAULT_SUBSTITUTIONS: SubstitutionOrder[] = [
+  {
+    id: 'sub-01',
+    date: '2024-11-25',
+    periodNo: 1,
+    absentTeacherId: 'tch-01',
+    absentTeacherName: 'Smt. Ananya Sen',
+    substituteTeacherId: 'tch-06',
+    substituteTeacherName: 'Smt. Kavita Sharma',
+    classGrade: 10,
+    section: 'A',
+    subject: 'Mathematics',
+    notes: 'Subject Specialist Arrangement (Mathematics)',
+    status: 'ACKNOWLEDGED',
+  },
+  {
+    id: 'sub-02',
+    date: '2024-11-25',
+    periodNo: 3,
+    absentTeacherId: 'tch-01',
+    absentTeacherName: 'Smt. Ananya Sen',
+    substituteTeacherId: 'tch-02',
+    substituteTeacherName: 'Dr. R. Ramanujan',
+    classGrade: 12,
+    section: 'A',
+    subject: 'Mathematics',
+    notes: 'Senior Secondary Study Hall Supervision',
+    status: 'ASSIGNED',
+  },
+];
+
+export function SubstitutionManager({
+  role = 'teacher',
+  currentTeacherId = 'tch-01',
+  initialState,
+}: Props) {
   // Leave Applications State
-  const [leaves, setLeaves] = useState<FacultyLeaveApplication[]>([
-    {
-      id: 'lv-01',
-      teacherId: 'tch-01',
-      teacherName: 'Smt. Ananya Sen',
-      leaveType: 'CASUAL_LEAVE',
-      startDate: '2024-11-20',
-      endDate: '2024-11-21',
-      reason: 'Family wedding celebration in Jaipur',
-      status: 'APPROVED',
-      appliedAt: '2024-11-15',
-    },
-    {
-      id: 'lv-02',
-      teacherId: 'tch-01',
-      teacherName: 'Smt. Ananya Sen',
-      leaveType: 'MEDICAL_LEAVE',
-      startDate: '2024-10-01',
-      endDate: '2024-10-03',
-      reason: 'Viral fever & acute respiratory congestion',
-      status: 'APPROVED',
-      appliedAt: '2024-09-30',
-    },
-    {
-      id: 'lv-03',
-      teacherId: 'tch-03',
-      teacherName: 'Dr. V. K. Saxena',
-      leaveType: 'ON_DUTY_CBSE',
-      startDate: '2024-11-28',
-      endDate: '2024-11-29',
-      reason: 'Appointed as CBSE Center Superintendent for Regional Olympiad',
-      status: 'PENDING',
-      appliedAt: '2024-11-24',
-    },
-  ]);
+  const [leaves, setLeaves] = useState<FacultyLeaveApplication[]>(
+    initialState?.leaves || DEFAULT_LEAVES
+  );
 
   // Daily Arrangement Orders State
-  const [substitutions, setSubstitutions] = useState<SubstitutionOrder[]>([
-    {
-      id: 'sub-01',
-      date: '2024-11-25',
-      periodNo: 1,
-      absentTeacherId: 'tch-01',
-      absentTeacherName: 'Smt. Ananya Sen',
-      substituteTeacherId: 'tch-06',
-      substituteTeacherName: 'Smt. Kavita Sharma',
-      classGrade: 10,
-      section: 'A',
-      subject: 'Mathematics',
-      notes: 'Subject Specialist Arrangement (Mathematics)',
-      status: 'ACKNOWLEDGED',
-    },
-    {
-      id: 'sub-02',
-      date: '2024-11-25',
-      periodNo: 3,
-      absentTeacherId: 'tch-01',
-      absentTeacherName: 'Smt. Ananya Sen',
-      substituteTeacherId: 'tch-02',
-      substituteTeacherName: 'Dr. R. Ramanujan',
-      classGrade: 12,
-      section: 'A',
-      subject: 'Mathematics',
-      notes: 'Senior Secondary Study Hall Supervision',
-      status: 'ASSIGNED',
-    },
-  ]);
+  const [substitutions, setSubstitutions] = useState<SubstitutionOrder[]>(
+    initialState?.substitutions || DEFAULT_SUBSTITUTIONS
+  );
+  const [isPending, startTransition] = useTransition();
 
   // Leave Application Form (Teacher)
   const [applyType, setApplyType] = useState<FacultyLeaveType>('CASUAL_LEAVE');
@@ -117,52 +135,60 @@ export function SubstitutionManager({ role = 'teacher', currentTeacherId = 'tch-
 
   const handleApplyLeave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!applyReason) return;
+    if (!applyReason.trim()) return;
 
     const currentTeacher = FACULTY_ROSTER.find((t) => t.id === currentTeacherId);
-    const newLeave: FacultyLeaveApplication = {
-      id: `lv-${Date.now()}`,
-      teacherId: currentTeacherId,
-      teacherName: currentTeacher?.name || 'Faculty Member',
-      leaveType: applyType,
-      startDate: applyStartDate,
-      endDate: applyEndDate,
-      reason: applyReason,
-      status: 'PENDING',
-      appliedAt: new Date().toISOString().split('T')[0],
-    };
-
-    setLeaves([newLeave, ...leaves]);
-    setApplyReason('');
-    setFeedback(`Leave application submitted for approval. Timetable department alerted.`);
-    setTimeout(() => setFeedback(null), 5000);
+    startTransition(async () => {
+      const res = await applyFacultyLeaveAction({
+        teacherId: currentTeacherId,
+        teacherName: currentTeacher?.name || 'Faculty Member',
+        leaveType: applyType,
+        startDate: applyStartDate,
+        endDate: applyEndDate,
+        reason: applyReason.trim(),
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not submit leave application.');
+        return;
+      }
+      setLeaves(res.state.leaves);
+      setApplyReason('');
+      const msg = 'Leave application submitted for approval. Timetable department alerted.';
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
-  const handleApproveLeave = (leaveId: string) => {
-    setLeaves((prev) =>
-      prev.map((l) => (l.id === leaveId ? { ...l, status: 'APPROVED' } : l))
-    );
+  const handleDecideLeave = (leaveId: string, decision: 'APPROVED' | 'REJECTED') => {
     const lv = leaves.find((l) => l.id === leaveId);
-    setFeedback(`Leave application for ${lv?.teacherName} APPROVED. Statutory quota adjusted.`);
-    setTimeout(() => setFeedback(null), 4000);
+    startTransition(async () => {
+      const res = await decideFacultyLeaveAction(leaveId, decision);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not update leave status.');
+        return;
+      }
+      setLeaves(res.state.leaves);
+      const msg = `Leave application for ${lv?.teacherName || 'faculty'} ${decision}.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   const handleRunArrangement = () => {
-    const absentTeacher = FACULTY_ROSTER.find((t) => t.id === selectedAbsentId);
-    if (!absentTeacher) return;
-
-    const todayStr = '2024-11-25';
-    const newOrders = generateAutomatedSubstitutions(
-      [{ id: absentTeacher.id, name: absentTeacher.name }],
-      todayStr,
-      'MONDAY',
-      MOCK_TIMETABLE_SLOTS,
-      FACULTY_ROSTER
-    );
-
-    setSubstitutions(newOrders);
-    setFeedback(`Generated ${newOrders.length} period substitutions for ${absentTeacher.name}. SMS dispatches queued.`);
-    setTimeout(() => setFeedback(null), 5000);
+    startTransition(async () => {
+      const res = await runAutomatedSubstitutionAction(selectedAbsentId);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not generate automated substitutions.');
+        return;
+      }
+      setSubstitutions(res.state.substitutions);
+      const msg = `Generated ${res.count || res.state.substitutions.length} period substitutions for ${res.absentTeacherName}. SMS dispatches queued.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (
@@ -351,8 +377,13 @@ export function SubstitutionManager({ role = 'teacher', currentTeacherId = 'tch-
                     />
                   </div>
 
-                  <Button type="submit" size="sm" className="w-full text-xs h-8 bg-blue-600 hover:bg-blue-700 text-white font-semibold">
-                    Submit Leave Application
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={isPending}
+                    className="w-full text-xs h-8 bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+                  >
+                    {isPending ? 'Submitting...' : 'Submit Leave Application'}
                   </Button>
                 </form>
               </CardContent>
@@ -447,10 +478,11 @@ export function SubstitutionManager({ role = 'teacher', currentTeacherId = 'tch-
                   <Button
                     size="sm"
                     onClick={handleRunArrangement}
+                    disabled={isPending}
                     className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    Generate Substitutions
+                    {isPending ? 'Generating...' : 'Generate Substitutions'}
                   </Button>
                 </div>
               </div>
@@ -569,7 +601,8 @@ export function SubstitutionManager({ role = 'teacher', currentTeacherId = 'tch-
                             <div className="flex items-center justify-end gap-1.5">
                               <Button
                                 size="sm"
-                                onClick={() => handleApproveLeave(l.id)}
+                                disabled={isPending}
+                                onClick={() => handleDecideLeave(l.id, 'APPROVED')}
                                 className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                               >
                                 Approve
@@ -577,13 +610,8 @@ export function SubstitutionManager({ role = 'teacher', currentTeacherId = 'tch-
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => {
-                                  setLeaves((prev) =>
-                                    prev.map((item) =>
-                                      item.id === l.id ? { ...item, status: 'REJECTED' } : item
-                                    )
-                                  );
-                                }}
+                                disabled={isPending}
+                                onClick={() => handleDecideLeave(l.id, 'REJECTED')}
                                 className="h-7 text-xs text-rose-600 hover:bg-rose-50 border-rose-200"
                               >
                                 Reject

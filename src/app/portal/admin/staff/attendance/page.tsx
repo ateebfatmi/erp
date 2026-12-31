@@ -10,10 +10,11 @@ export const metadata: Metadata = {
 
 export default async function AdminStaffAttendancePage() {
   const auth = await getVerifiedAuthContext();
-  const [employees, staffAttendanceLogs, cpdRecords] = await Promise.all([
+  const [employees, staffAttendanceLogs, cpdRecords, substitutionState] = await Promise.all([
     repository.getEmployees(auth.tenantId),
     repository.getStaffAttendanceLogs(auth.tenantId),
     repository.getCpdRecords(auth.tenantId),
+    repository.getSubstitutionState(auth.tenantId),
   ]);
 
   return (
@@ -22,6 +23,7 @@ export default async function AdminStaffAttendancePage() {
       employees={employees}
       initialStaffAttendanceLogs={staffAttendanceLogs}
       initialCpdRecords={cpdRecords}
+      initialSubstitutionState={substitutionState}
     />
   );
 }

@@ -2,6 +2,7 @@ import React from 'react';
 import { Bus, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveParentChildContext } from '@/lib/portal/parent-context';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { ParentTransportView } from '@/components/modules/transport/parent-transport-view';
@@ -13,10 +14,10 @@ export default async function ParentTransportPage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
-    auth.tenantId,
-    resolved.childId
-  );
+  const [{ child, childrenOptions, childName, classLabel }, liveTelemetry] = await Promise.all([
+    resolveParentChildContext(auth.tenantId, resolved.childId),
+    repository.getBusTelemetry(auth.tenantId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -48,6 +49,7 @@ export default async function ParentTransportPage({
         key={child?.id || 'enr-aarav'}
         studentName={childName}
         classSection={classLabel}
+        liveTelemetry={liveTelemetry}
       />
     </div>
   );

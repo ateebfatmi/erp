@@ -85,3 +85,39 @@ export async function dispatchBusEtaAlertAction(payload: {
     };
   }
 }
+
+export async function triggerTransportSosAction(payload: {
+  studentName: string;
+  classSection: string;
+  routeLabel: string;
+}): Promise<{ success: boolean; incidentId?: string; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+
+    const res = await repository.fileSafetyIncidentRecord(auth.tenantId, {
+      incidentType: 'CAMPUS_INFRASTRUCTURE_HAZARD',
+      severity: 'HIGH',
+      complainantName: `Guardian of ${payload.studentName}`,
+      complainantRole: 'PARENT',
+      studentAffectedName: `${payload.studentName} (${payload.classSection})`,
+      incidentDate: new Date().toISOString().slice(0, 10),
+      incidentLocation: payload.routeLabel || 'School Bus Route',
+      narrativeDescription: `Parent triggered live Transport SOS alert for ${payload.studentName} (${payload.classSection}) on ${payload.routeLabel}.`,
+    });
+
+    try {
+      revalidatePath('/portal/admin/security');
+      revalidatePath('/portal/admin/transport');
+      revalidatePath('/portal/parent/transport');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, incidentId: res.report.id };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to raise Transport SOS alert.',
+    };
+  }
+}

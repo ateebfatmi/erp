@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -26,16 +26,21 @@ import {
   estimateTimeToArrival,
   calculateRouteProgress,
 } from '@/modules/transport/parent-tracking';
+import { triggerTransportSosAction } from '@/modules/transport/actions';
+import type { PortalBusTelemetryState } from '@/lib/database/repository';
 
 export function ParentTransportView({
   studentName = 'Aarav Mehta',
   classSection = 'Class 10-A',
+  liveTelemetry,
 }: {
   studentName?: string;
   classSection?: string;
+  liveTelemetry?: PortalBusTelemetryState;
 }) {
   const [telematics] = useState<LiveBusTelematics>(() => ({
     ...INITIAL_BUS_TELEMATICS,
+    currentSpeedKmh: liveTelemetry?.speed ?? INITIAL_BUS_TELEMATICS.currentSpeedKmh,
     studentTransit: {
       ...INITIAL_BUS_TELEMATICS.studentTransit,
       studentName,
@@ -45,6 +50,7 @@ export function ParentTransportView({
   const [alerts, setAlerts] = useState<TransportAlert[]>(INITIAL_TRANSPORT_ALERTS);
   const [activeShift, setActiveShift] = useState<'MORNING' | 'AFTERNOON'>('MORNING');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isSosPending, startSosTransition] = useTransition();
 
   const etaInfo = estimateTimeToArrival(telematics.stops);
   const routeProg = calculateRouteProgress(telematics.stops);
@@ -57,8 +63,21 @@ export function ParentTransportView({
   };
 
   const handleSos = () => {
-    setFeedback('EMERGENCY SOS: School Transport Dispatcher & Campus Control Room have been alerted with live GPS coordinates.');
-    setTimeout(() => setFeedback(null), 6000);
+    startSosTransition(async () => {
+      const res = await triggerTransportSosAction({
+        studentName,
+        classSection,
+        routeLabel: `${telematics.busNumber} (${telematics.routeName})`,
+      });
+      if (!res.success) {
+        toast.error(res.error || 'Could not dispatch Transport SOS alert.');
+        return;
+      }
+      const msg = `EMERGENCY SOS (${res.incidentId}): School Transport Dispatcher & Campus Control Room notified with live GPS coordinates.`;
+      setFeedback(msg);
+      toast.error('Transport SOS Logged & Dispatched to Campus Control Room');
+      setTimeout(() => setFeedback(null), 6000);
+    });
   };
 
   return (
@@ -413,10 +432,11 @@ export function ParentTransportView({
                   variant="outline"
                   size="sm"
                   onClick={handleSos}
+                  disabled={isSosPending}
                   className="w-full h-9 text-xs text-rose-600 hover:bg-rose-50 border-rose-200 font-bold flex items-center justify-center gap-1.5"
                 >
                   <AlertTriangle className="h-4 w-4" />
-                  Emergency Transport SOS
+                  {isSosPending ? 'Dispatching SOS...' : 'Emergency Transport SOS'}
                 </Button>
                 <p className="text-[10px] text-slate-400 text-center mt-1.5">
                   Sends high-priority ping to Campus Transport Office
