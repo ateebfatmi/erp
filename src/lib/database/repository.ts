@@ -146,6 +146,69 @@ import {
   validateBorrowerEligibility,
   type BookLoan,
 } from '@/modules/library/circulation';
+import {
+  analyzeStockHealth,
+  type StockItem,
+} from '@/modules/inventory/depreciation';
+
+export interface PortalInventoryPoResult {
+  poNumber: string;
+  orderQty: number;
+  estCost: number;
+  itemName: string;
+  unit: string;
+}
+
+const INITIAL_INVENTORY_STOCKS: StockItem[] = [
+  {
+    id: 'STK-EXAM-01',
+    name: 'A4 Examination Answer Booklets (16 Pages, Watermarked)',
+    category: 'Exam Stationery',
+    currentStock: 480,
+    unit: 'booklets',
+    avgDailyUsage: 120,
+    leadTimeDays: 7,
+    safetyStock: 300,
+    maxStockLevel: 5000,
+    unitCostRupees: 14,
+  },
+  {
+    id: 'STK-LAB-04',
+    name: 'Hydrochloric Acid HCl 35% Pure AR Grade',
+    category: 'Chemistry Consumables',
+    currentStock: 4,
+    unit: 'litres',
+    avgDailyUsage: 1.5,
+    leadTimeDays: 4,
+    safetyStock: 6,
+    maxStockLevel: 30,
+    unitCostRupees: 420,
+  },
+  {
+    id: 'STK-IT-12',
+    name: 'Cat6 Shielded Ethernet Patch Cords (3m)',
+    category: 'Network Infrastructure',
+    currentStock: 35,
+    unit: 'cords',
+    avgDailyUsage: 2,
+    leadTimeDays: 5,
+    safetyStock: 15,
+    maxStockLevel: 100,
+    unitCostRupees: 180,
+  },
+  {
+    id: 'STK-MED-02',
+    name: 'Infirmary Sterile Dressing & Bandage Kits',
+    category: 'Health & Medical',
+    currentStock: 65,
+    unit: 'kits',
+    avgDailyUsage: 3,
+    leadTimeDays: 3,
+    safetyStock: 20,
+    maxStockLevel: 150,
+    unitCostRupees: 95,
+  },
+];
 
 export interface PortalCatalogBook {
   id: string;
@@ -854,6 +917,7 @@ class ErpRepository {
   private safetyAuditByTenant = new Map<string, SafetyAuditItem[]>();
   private boardLocCandidatesByTenant = new Map<string, LOCCandidate[]>();
   private libraryCirculationByTenant = new Map<string, PortalLibraryState>();
+  private inventoryStocksByTenant = new Map<string, StockItem[]>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -948,6 +1012,7 @@ class ErpRepository {
       this.safetyAuditByTenant,
       this.boardLocCandidatesByTenant,
       this.libraryCirculationByTenant,
+      this.inventoryStocksByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -6558,6 +6623,46 @@ class ErpRepository {
       next
     );
     return { created: structuredClone(created), state: structuredClone(next) };
+  }
+
+  async getInventoryStocks(tenantId: string): Promise<StockItem[]> {
+    const stocks = await this.hydrateDomain<StockItem[]>(
+      this.inventoryStocksByTenant,
+      tenantId,
+      'inventory_stocks_state',
+      () => structuredClone(INITIAL_INVENTORY_STOCKS)
+    );
+    return structuredClone(stocks);
+  }
+
+  async raiseConsumablePurchaseOrder(
+    tenantId: string,
+    stockId: string
+  ): Promise<{ po: PortalInventoryPoResult; stocks: StockItem[] }> {
+    const current = await this.getInventoryStocks(tenantId);
+    const target = current.find((s) => s.id === stockId);
+    if (!target) {
+      throw new Error('Consumable stock item not found.');
+    }
+    const analysis = analyzeStockHealth(target);
+    const orderQty = analysis.suggestedReorderQuantity || 500;
+    const estCost = analysis.estimatedReorderCost || orderQty * target.unitCostRupees;
+    const poNumber = `PO-2026-${4020 + current.reduce((acc, s) => acc + Math.round(s.currentStock), 0) % 9000}`;
+
+    const next = current.map((s) =>
+      s.id === stockId ? { ...s, currentStock: s.currentStock + orderQty } : s
+    );
+    await this.commitDomain(this.inventoryStocksByTenant, tenantId, 'inventory_stocks_state', next);
+    return {
+      po: {
+        poNumber,
+        orderQty,
+        estCost,
+        itemName: target.name,
+        unit: target.unit,
+      },
+      stocks: structuredClone(next),
+    };
   }
 }
 

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ import {
   calculateDepreciationSchedule,
   analyzeStockHealth,
 } from '@/modules/inventory/depreciation';
+import { raiseConsumablePurchaseOrderAction } from '@/modules/inventory/actions';
 
 const INITIAL_ASSETS: SchoolAsset[] = [
   {
@@ -123,13 +125,15 @@ const INITIAL_STOCKS: StockItem[] = [
   },
 ];
 
-export function InventoryManager() {
+export function InventoryManager({ initialStocks }: { initialStocks?: StockItem[] } = {}) {
   const [activeTab, setActiveTab] = useState<'ASSETS' | 'CONSUMABLES'>('ASSETS');
   const [assets] = useState<SchoolAsset[]>(INITIAL_ASSETS);
-  const [stocks, setStocks] = useState<StockItem[]>(INITIAL_STOCKS);
+  const [stocks, setStocks] = useState<StockItem[]>(
+    () => (initialStocks && initialStocks.length > 0 ? initialStocks : INITIAL_STOCKS)
+  );
   const [selectedAssetForSchedule, setSelectedAssetForSchedule] = useState<SchoolAsset | null>(null);
   const [raisedPoNotification, setRaisedPoNotification] = useState<string | null>(null);
-  const poSequenceRef = useRef(4020);
+  const [isPending, startTransition] = useTransition();
 
   // Totals
   const totalAssetPurchaseValue = assets.reduce((sum, a) => sum + a.purchaseCost, 0);
@@ -137,27 +141,21 @@ export function InventoryManager() {
   const reorderNeededCount = stocks.filter((s) => analyzeStockHealth(s).healthStatus === 'REORDER_NEEDED').length;
 
   const handleRaisePurchaseOrder = (item: StockItem) => {
-    const analysis = analyzeStockHealth(item);
-    const orderQty = analysis.suggestedReorderQuantity || 500;
-    const estCost = analysis.estimatedReorderCost || orderQty * item.unitCostRupees;
-    poSequenceRef.current += 1;
-
-    setRaisedPoNotification(
-      `PO-2026-${poSequenceRef.current} generated for ${orderQty} ${item.unit} of "${item.name}" (Est: ₹${estCost.toLocaleString('en-IN')}). Vendor dispatch notified!`
-    );
-
-    // Replenish stock state for demonstration
-    setStocks((prev) =>
-      prev.map((s) =>
-        s.id === item.id
-          ? { ...s, currentStock: s.currentStock + orderQty }
-          : s
-      )
-    );
-
-    setTimeout(() => {
-      setRaisedPoNotification(null);
-    }, 6000);
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await raiseConsumablePurchaseOrderAction(item.id);
+      if (!res.success || !res.stocks || !res.po) {
+        toast.error(res.error || 'Failed to generate purchase order');
+        return;
+      }
+      setStocks(res.stocks);
+      const msg = `${res.po.poNumber} generated for ${res.po.orderQty} ${res.po.unit} of "${res.po.itemName}" (Est: ₹${res.po.estCost.toLocaleString('en-IN')}). Vendor dispatch notified!`;
+      setRaisedPoNotification(msg);
+      toast.success(msg);
+      setTimeout(() => {
+        setRaisedPoNotification(null);
+      }, 6000);
+    });
   };
 
   return (
@@ -462,11 +460,12 @@ export function InventoryManager() {
                         <td className="py-3 px-3 text-right">
                           <Button
                             size="sm"
-                            className="text-[11px] h-7 px-3 bg-slate-900 hover:bg-slate-800 text-white flex items-center gap-1.5 ml-auto"
+                            disabled={isPending}
+                            className="text-[11px] h-7 px-3 bg-slate-900 hover:bg-slate-800 text-white flex items-center gap-1.5 ml-auto disabled:opacity-60"
                             onClick={() => handleRaisePurchaseOrder(stock)}
                           >
                             <ShoppingCart className="h-3 w-3" />
-                            Raise PO ({health.suggestedReorderQuantity || 100})
+                            {isPending ? 'Generating...' : `Raise PO (${health.suggestedReorderQuantity || 100})`}
                           </Button>
                         </td>
                       </tr>

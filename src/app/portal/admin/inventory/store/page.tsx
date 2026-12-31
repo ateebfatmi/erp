@@ -5,7 +5,8 @@ import { UnifiedInventoryHub } from '@/components/modules/inventory/unified-inve
 
 export default async function AdminStorePage() {
   const auth = await getVerifiedAuthContext();
-  const [requisitions, storeState] = await Promise.all([
+  const [stocks, requisitions, storeState] = await Promise.all([
+    repository.getInventoryStocks(auth.tenantId),
     repository.getRequisitions(auth.tenantId),
     repository.getStoreState(auth.tenantId),
   ]);
@@ -13,6 +14,7 @@ export default async function AdminStorePage() {
   return (
     <UnifiedInventoryHub
       initialTab="store"
+      initialStocks={stocks}
       initialRequisitions={requisitions}
       initialCatalog={storeState.catalog}
       initialOrders={storeState.orders}

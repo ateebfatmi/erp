@@ -8,10 +8,12 @@ import { InventoryManager } from '@/components/modules/inventory/inventory-manag
 import { StockRequisitionManager } from '@/components/modules/inventory/stock-requisition-manager';
 import { SchoolStoreManager } from '@/components/modules/inventory/school-store-manager';
 import type { IndentRequisition } from '@/modules/inventory/requisition';
+import type { StockItem } from '@/modules/inventory/depreciation';
 import type { StoreItem, StoreOrder } from '@/modules/inventory/school-store';
 
 interface UnifiedInventoryHubProps {
   initialTab?: 'assets' | 'requisitions' | 'store';
+  initialStocks?: StockItem[];
   initialRequisitions?: IndentRequisition[];
   initialCatalog?: StoreItem[];
   initialOrders?: StoreOrder[];
@@ -19,6 +21,7 @@ interface UnifiedInventoryHubProps {
 
 export function UnifiedInventoryHub({
   initialTab = 'assets',
+  initialStocks,
   initialRequisitions,
   initialCatalog,
   initialOrders,
@@ -61,7 +64,7 @@ export function UnifiedInventoryHub({
       />
 
       {/* Tab Panels */}
-      {activeTab === 'assets' && <InventoryManager />}
+      {activeTab === 'assets' && <InventoryManager initialStocks={initialStocks} />}
 
       {activeTab === 'requisitions' && (
         <StockRequisitionManager role="admin" initialRequisitions={initialRequisitions} />

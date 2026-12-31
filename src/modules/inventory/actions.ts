@@ -3,22 +3,27 @@
 import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { assertAuthorized } from '@/lib/permissions/evaluator';
-import { repository } from '@/lib/database/repository';
+import { repository, type PortalInventoryPoResult } from '@/lib/database/repository';
 import type {
   DepartmentType,
   IndentRequisition,
   RequisitionPriority,
   RequisitionStatus,
 } from './requisition';
+import type { StockItem } from './depreciation';
 import type { StoreItem, StoreOrder, UniformSize } from './school-store';
 
 function revalidateInventoryPaths() {
-  revalidatePath('/portal/admin/inventory');
-  revalidatePath('/portal/admin/inventory/requisition');
-  revalidatePath('/portal/admin/inventory/store');
-  revalidatePath('/portal/teacher/requisition');
-  revalidatePath('/portal/student/store');
-  revalidatePath('/portal/parent/store');
+  try {
+    revalidatePath('/portal/admin/inventory');
+    revalidatePath('/portal/admin/inventory/requisition');
+    revalidatePath('/portal/admin/inventory/store');
+    revalidatePath('/portal/teacher/requisition');
+    revalidatePath('/portal/student/store');
+    revalidatePath('/portal/parent/store');
+  } catch {
+    // Safe no-op in tests
+  }
 }
 
 export async function createRequisitionAction(payload: {
@@ -141,6 +146,26 @@ export async function adjustStoreStockAction(payload: {
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to adjust store stock.',
+    };
+  }
+}
+
+export async function raiseConsumablePurchaseOrderAction(stockId: string): Promise<{
+  success: boolean;
+  po?: PortalInventoryPoResult;
+  stocks?: StockItem[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'inventory:manage');
+    const res = await repository.raiseConsumablePurchaseOrder(auth.tenantId, stockId);
+    revalidateInventoryPaths();
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to generate purchase order.',
     };
   }
 }
