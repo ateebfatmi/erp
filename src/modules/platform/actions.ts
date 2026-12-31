@@ -68,6 +68,7 @@ export async function provisionTenantOnboardingAction(payload: {
 
     try {
       revalidatePath('/platform');
+      revalidatePath('/platform/tenants');
       revalidatePath('/portal/admin');
       revalidatePath('/portal/admin/settings');
     } catch {
@@ -83,6 +84,33 @@ export async function provisionTenantOnboardingAction(payload: {
       success: false,
       code: 'VALIDATION',
       error: err instanceof Error ? err.message : 'Unable to provision tenant workspace.',
+    };
+  }
+}
+
+export async function togglePlatformTenantStatusAction(
+  tenantId: string
+): Promise<{ success: boolean; tenants?: TenantAccount[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    if (!hasRolePermission(auth.roleKey, 'tenant:manage')) {
+      return {
+        success: false,
+        error: `Role "${auth.roleKey}" is not authorized to change tenant status.`,
+      };
+    }
+    const tenants = await repository.togglePlatformTenantStatus(tenantId);
+    try {
+      revalidatePath('/platform');
+      revalidatePath('/platform/tenants');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, tenants };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to toggle platform tenant status.',
     };
   }
 }

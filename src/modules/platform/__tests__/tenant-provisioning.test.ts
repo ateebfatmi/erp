@@ -5,7 +5,10 @@ import {
   type DomainPersistenceAdapter,
 } from '@/lib/database/domain-persistence';
 import { repository } from '@/lib/database/repository';
-import { provisionTenantOnboardingAction } from '../actions';
+import {
+  provisionTenantOnboardingAction,
+  togglePlatformTenantStatusAction,
+} from '../actions';
 
 describe('Tenant Self-Service Onboarding & Platform Registry', () => {
   afterEach(() => {
@@ -90,5 +93,39 @@ describe('Tenant Self-Service Onboarding & Platform Registry', () => {
 
     expect(blocked.success).toBe(false);
     expect(blocked.code).toBe('FORBIDDEN');
+  });
+
+  it('toggles tenant operational status with tenant:manage RBAC and persists across cold starts', async () => {
+    const dbRows = new Map<string, unknown>();
+    setDomainPersistenceAdapter({
+      async load<T>(tenantId: string, domainKey: string): Promise<T | null> {
+        const val = dbRows.get(`${tenantId}:${domainKey}`);
+        return val === undefined ? null : (structuredClone(val) as T);
+      },
+      async save<T>(tenantId: string, domainKey: string, payload: T): Promise<void> {
+        dbRows.set(`${tenantId}:${domainKey}`, structuredClone(payload));
+      },
+    });
+
+    setTestAuthContextOverride({
+      userId: 'user-parent-1',
+      tenantId: 'tenant-dpga-delhi',
+      roleKey: 'parent',
+    });
+    const blocked = await togglePlatformTenantStatusAction('tenant-dpga-delhi');
+    expect(blocked.success).toBe(false);
+
+    setTestAuthContextOverride({
+      userId: 'super-1',
+      tenantId: 'tenant-dpga-delhi',
+      roleKey: 'platform_super_admin',
+    });
+    const toggled = await togglePlatformTenantStatusAction('tenant-dpga-delhi');
+    expect(toggled.success).toBe(true);
+    expect(toggled.tenants?.find((t) => t.id === 'tenant-dpga-delhi')?.status).toBe('SUSPENDED');
+
+    repository.clearMemoryCacheForTests();
+    const reloaded = await repository.listPlatformTenants();
+    expect(reloaded.find((t) => t.id === 'tenant-dpga-delhi')?.status).toBe('SUSPENDED');
   });
 });

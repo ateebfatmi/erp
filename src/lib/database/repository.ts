@@ -4322,6 +4322,22 @@ class ErpRepository {
     return list.map((t) => ({ ...t }));
   }
 
+  async togglePlatformTenantStatus(tenantId: string): Promise<TenantAccount[]> {
+    const current = await this.listPlatformTenants();
+    const next = current.map((t) =>
+      t.id === tenantId
+        ? { ...t, status: (t.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE') as TenantAccount['status'] }
+        : t
+    );
+    await this.commitDomain(
+      this.provisionedTenantsByRegistry,
+      'platform-global',
+      'platform_tenants',
+      next
+    );
+    return next.map((t) => ({ ...t }));
+  }
+
   async provisionTenantWorkspace(payload: {
     schoolName: string;
     subdomain: string;

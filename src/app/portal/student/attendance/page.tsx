@@ -6,14 +6,22 @@ import { StudentAttendanceView } from '@/components/modules/attendance/student-a
 
 export default async function StudentAttendancePage() {
   const auth = await getVerifiedAuthContext();
-  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const [enrollments, latestDate, allPunches] = await Promise.all([
+    repository.getEnrollments(auth.tenantId),
+    repository.getLatestAttendanceDate(auth.tenantId),
+    repository.getRfidPunches(auth.tenantId),
+  ]);
   const enr = enrollments[0];
   const studentName = enr?.student?.full_name || 'Aarav Mehta';
   const classLabel = enr ? `${enr.class_name || 'Class 10'}-${enr.section_name || 'A'}` : 'Class 10-A';
   const admissionNo = enr?.student?.admission_number || 'DPGA/2021/1042';
-  const latestDate = await repository.getLatestAttendanceDate(auth.tenantId);
   const todayRecords = await repository.getAttendanceByDate(auth.tenantId, latestDate);
   const enrAtt = enr ? todayRecords.find((r) => r.enrollment_id === enr.id) : undefined;
+  const studentPunches = allPunches.filter(
+    (p) =>
+      p.personType === 'student' &&
+      (p.personName.toLowerCase() === studentName.toLowerCase() || p.personId === enr?.student_id)
+  );
 
   return (
     <div className="space-y-6">
@@ -37,6 +45,7 @@ export default async function StudentAttendancePage() {
         classLabel={classLabel}
         admissionNo={admissionNo}
         latestRollCallStatus={enrAtt?.status || 'present'}
+        initialRfidPunches={studentPunches}
       />
     </div>
   );

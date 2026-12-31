@@ -493,7 +493,15 @@ export function UnifiedStaffHub({
             </div>
             <Badge className="bg-indigo-600 text-white text-[10px]">Real-Time Sync</Badge>
           </div>
-          <StaffAttendanceManager viewMode="admin" initialLogs={initialStaffAttendanceLogs} />
+          <StaffAttendanceManager
+            viewMode="admin"
+            initialLogs={initialStaffAttendanceLogs}
+            facultyRoster={employees.map((emp) => ({
+              staffId: emp.employee_code || emp.id,
+              staffName: emp.full_name,
+              department: emp.department_name || 'Academics',
+            }))}
+          />
         </div>
       )}
 

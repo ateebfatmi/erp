@@ -12,6 +12,8 @@ import {
   FileCheck,
 } from 'lucide-react';
 
+import type { HardwarePunchEvent } from '@/modules/attendance/rfid-gate';
+
 const MOCK_PUNCHES = [
   { date: '25 Nov 2024', time: '07:48 AM', gate: 'Main North Gate Turnstile #2', type: 'ENTRY', status: 'ON_TIME' },
   { date: '24 Nov 2024', time: '07:44 AM', gate: 'Main North Gate Turnstile #1', type: 'ENTRY', status: 'ON_TIME' },
@@ -54,6 +56,7 @@ interface StudentAttendanceViewProps {
   classLabel?: string;
   admissionNo?: string;
   latestRollCallStatus?: string;
+  initialRfidPunches?: HardwarePunchEvent[];
 }
 
 export function StudentAttendanceView({
@@ -61,7 +64,25 @@ export function StudentAttendanceView({
   classLabel = 'Class 10-A',
   admissionNo = 'DPGA/2021/1042',
   latestRollCallStatus = 'present',
+  initialRfidPunches = [],
 }: StudentAttendanceViewProps) {
+  const livePunches = initialRfidPunches.map((p) => {
+    const dt = new Date(p.timestamp);
+    const validDate = !Number.isNaN(dt.getTime());
+    return {
+      date: validDate
+        ? dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+        : p.timestamp.slice(0, 10),
+      time: validDate
+        ? dt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+        : '07:45 AM',
+      gate: `${p.machineId} (${p.direction})`,
+      type: p.direction === 'OUT' ? 'EXIT' : 'ENTRY',
+      status: p.punctualityStatus === 'ON_TIME' ? 'ON_TIME' : p.punctualityStatus === 'EXITED' ? 'ON_TIME' : 'LATE',
+    };
+  });
+  const mergedPunches = [...livePunches, ...MOCK_PUNCHES].slice(0, 8);
+  const badgeLabel = initialRfidPunches[0]?.badgeUid || 'RFID-84920';
   const totalWorkingDays = 204;
   const daysPresent = 192;
   const approvedLeaves = 10;
@@ -214,7 +235,7 @@ export function StudentAttendanceView({
                   Live RFID Gate Log
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-500">
-                  Smart ID Card: <span className="font-mono text-slate-700">RFID-84920</span>
+                  Smart ID Card: <span className="font-mono text-slate-700">{badgeLabel}</span>
                 </CardDescription>
               </div>
               <Badge variant="outline" className="text-[10px] font-mono">
@@ -223,7 +244,7 @@ export function StudentAttendanceView({
             </CardHeader>
             <CardContent className="p-0">
               <div className="divide-y divide-slate-100 text-xs">
-                {MOCK_PUNCHES.map((punch, idx) => (
+                {mergedPunches.map((punch, idx) => (
                   <div key={idx} className="p-3.5 space-y-1 hover:bg-slate-50/60 transition-colors">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-slate-900">{punch.date}</span>

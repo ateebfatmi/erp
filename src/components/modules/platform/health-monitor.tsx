@@ -84,24 +84,38 @@ export function HealthMonitor() {
     setFeedback('Pinging cluster endpoints and query latency across all cloud zones...');
 
     const start = performance.now();
+    let dbConnected = true;
+    let measuredDbLatency = 0;
     try {
-      await fetch('/api/health', { cache: 'no-store' });
+      const resp = await fetch('/api/health', { cache: 'no-store' });
+      const data = (await resp.json().catch(() => null)) as
+        | { database?: string; latencyMs?: number }
+        | null;
+      dbConnected = resp.ok && data?.database === 'connected';
+      if (typeof data?.latencyMs === 'number') {
+        measuredDbLatency = data.latencyMs;
+      }
     } catch {
-      // Fallback to baseline telemetry below if offline
+      dbConnected = false;
     }
     const elapsed = Math.max(1, Math.round(performance.now() - start));
 
     setProbes((prev) =>
       prev.map((p, idx) => ({
         ...p,
+        status: p.id.includes('db') && !dbConnected ? 'DEGRADED' : 'OPERATIONAL',
         latencyMs: p.id.includes('db')
-          ? Math.max(4, Math.min(28, elapsed + idx * 2))
-          : Math.max(8, Math.min(45, elapsed + 6 + idx * 3)),
+          ? measuredDbLatency || elapsed
+          : Math.max(6, Math.min(45, elapsed + idx * 3)),
       }))
     );
     setLastChecked(new Date().toLocaleTimeString('en-IN'));
     setIsProbing(false);
-    setFeedback(`All 5 core infrastructure nodes verified healthy (${elapsed}ms edge round-trip)!`);
+    setFeedback(
+      dbConnected
+        ? `All 5 core infrastructure nodes verified healthy (${elapsed}ms edge round-trip)!`
+        : `Edge routes operational (${elapsed}ms), Supabase PostgreSQL probe reported degraded connectivity.`
+    );
     setTimeout(() => setFeedback(null), 5000);
   };
 

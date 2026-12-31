@@ -28,6 +28,7 @@ import {
 interface StaffAttendanceManagerProps {
   viewMode?: 'admin' | 'teacher';
   initialLogs?: StaffAttendanceRecord[];
+  facultyRoster?: Array<{ staffId: string; staffName: string; department: string }>;
   currentTeacher?: {
     staffId: string;
     staffName: string;
@@ -96,6 +97,7 @@ const MOCK_FACULTY_ROSTER = [
 export function StaffAttendanceManager({
   viewMode = 'admin',
   initialLogs = INITIAL_STAFF_ATTENDANCE_LOGS,
+  facultyRoster,
   currentTeacher = {
     staffId: 'EMP-001',
     staffName: 'Dr. Ramesh Sharma',
@@ -103,6 +105,7 @@ export function StaffAttendanceManager({
     designation: 'PGT Senior Teacher',
   },
 }: StaffAttendanceManagerProps) {
+  const activeRoster = facultyRoster && facultyRoster.length > 0 ? facultyRoster : MOCK_FACULTY_ROSTER;
   const [logs, setLogs] = useState<StaffAttendanceRecord[]>(initialLogs);
   const [activeTab, setActiveTab] = useState<'today' | 'muster'>('today');
   const [searchQuery, setSearchQuery] = useState('');
@@ -111,13 +114,15 @@ export function StaffAttendanceManager({
   const [, startTransition] = useTransition();
 
   // Clock-in form state
-  const [clockInStaffId, setClockInStaffId] = useState(currentTeacher.staffId);
+  const [clockInStaffId, setClockInStaffId] = useState(
+    () => (facultyRoster && facultyRoster.length > 0 ? facultyRoster[0].staffId : currentTeacher.staffId)
+  );
   const [punchTime, setPunchTime] = useState('07:44');
   const [terminalType, setTerminalType] = useState<TerminalType>('MOBILE_GEOFENCE');
   const [simulateOutOfBounds, setSimulateOutOfBounds] = useState(false);
 
   // Compile Muster Roll
-  const musterRoll = compileStaffMusterRoll(MOCK_FACULTY_ROSTER, logs, '2026-04', 24);
+  const musterRoll = compileStaffMusterRoll(activeRoster, logs, '2026-04', 24);
 
   // Today metrics
   const totalLogged = logs.length;
@@ -138,7 +143,7 @@ export function StaffAttendanceManager({
   // Handle Punch In
   const handleClockInSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const faculty = MOCK_FACULTY_ROSTER.find((f) => f.staffId === clockInStaffId) || {
+    const faculty = activeRoster.find((f) => f.staffId === clockInStaffId) || {
       staffId: currentTeacher.staffId,
       staffName: currentTeacher.staffName,
       department: currentTeacher.department,
@@ -240,7 +245,7 @@ export function StaffAttendanceManager({
             <Users className="w-4 h-4 text-blue-500" />
           </div>
           <div className="text-2xl font-bold text-foreground mt-1">
-            {totalLogged} / {MOCK_FACULTY_ROSTER.length}
+            {totalLogged} / {activeRoster.length}
           </div>
           <div className="text-[11px] text-muted-foreground mt-0.5">Shift: 07:45 AM - 02:15 PM</div>
         </div>
@@ -425,7 +430,7 @@ export function StaffAttendanceManager({
                     onChange={(e) => setClockInStaffId(e.target.value)}
                     className="w-full bg-muted/50 border border-input rounded-lg p-2 text-xs text-foreground focus:outline-none"
                   >
-                    {MOCK_FACULTY_ROSTER.map((f) => (
+                    {activeRoster.map((f) => (
                       <option key={f.staffId} value={f.staffId}>
                         {f.staffName} ({f.department})
                       </option>

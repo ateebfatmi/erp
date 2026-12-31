@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +27,11 @@ import {
   evaluatePlanQuota,
   calculatePlatformMetrics,
 } from '@/modules/platform/tenant-management';
+import {
+  provisionTenantOnboardingAction,
+  togglePlatformTenantStatusAction,
+} from '@/modules/platform/actions';
+import type { BoardAffiliation } from '@/lib/database/types';
 
 const INITIAL_TENANTS: TenantAccount[] = [
   {
@@ -103,6 +109,7 @@ export function TenantManager({
   const [searchQuery, setSearchQuery] = useState('');
   const [planFilter, setPlanFilter] = useState<'ALL' | SaaSPlanTier>(initialPlan);
   const [showProvisionModal, setShowProvisionModal] = useState(false);
+  const [isPending, startTransition] = useTransition();
   useEscapeKey(showProvisionModal, () => setShowProvisionModal(false));
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -126,19 +133,24 @@ export function TenantManager({
   });
 
   const handleToggleStatus = (tenantId: string) => {
-    setTenants((prev) =>
-      prev.map((t) => {
-        if (t.id !== tenantId) return t;
-        const newStatus = t.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-        return { ...t, status: newStatus };
-      })
-    );
-    setFeedback('Tenant operational status updated.');
-    setTimeout(() => setFeedback(null), 4000);
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await togglePlatformTenantStatusAction(tenantId);
+      if (!res.success || !res.tenants) {
+        toast.error(res.error || 'Failed to update tenant status');
+        return;
+      }
+      setTenants(res.tenants);
+      const msg = 'Tenant operational status updated.';
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   const handleProvisionTenant = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPending) return;
     const slugCheck = validateSubdomainSlug(newSubdomain);
     if (!slugCheck.valid) {
       setFormError(slugCheck.error || 'Invalid subdomain');
@@ -150,31 +162,46 @@ export function TenantManager({
       return;
     }
 
-    const newTenant: TenantAccount = {
-      id: `t-${newSubdomain}`,
-      name: newName,
-      subdomain: newSubdomain.toLowerCase(),
-      affiliation: newAffiliation,
-      planTier: newPlan,
-      status: 'ACTIVE',
-      currentStudentCount: 50,
-      currentCampusCount: 1,
-      storageUsedGB: 1,
-      city: newCity || 'New Delhi',
-      state: 'Delhi',
-      primaryContact: '+91 98000 00000',
-      renewalDate: '2025-11-25',
-    };
+    const mappedBoard: BoardAffiliation =
+      newAffiliation === 'STATE_BOARD'
+        ? 'State Board'
+        : newAffiliation === 'ICSE'
+          ? 'ICSE'
+          : newAffiliation === 'IB'
+            ? 'IB'
+            : 'CBSE';
 
-    setTenants([newTenant, ...tenants]);
-    setFeedback(`School "${newName}" provisioned successfully at https://${newSubdomain}.vidyaos.app!`);
-    setShowProvisionModal(false);
-    setNewName('');
-    setNewSubdomain('');
-    setNewCity('');
-    setFormError(null);
+    startTransition(async () => {
+      const res = await provisionTenantOnboardingAction({
+        schoolName: newName,
+        subdomain: newSubdomain,
+        affiliation: mappedBoard,
+        campusName: `${newName.trim()} Main Campus`,
+        campusCode: newSubdomain.trim().slice(0, 4).toUpperCase() || 'MAIN',
+        sessionName: '2026-2027',
+        planTier: newPlan,
+      });
 
-    setTimeout(() => setFeedback(null), 6000);
+      if (!res.success || !res.provisioned) {
+        setFormError(res.error || 'Unable to provision tenant workspace.');
+        return;
+      }
+
+      const createdTenant: TenantAccount = {
+        ...res.provisioned.tenant,
+        city: newCity || res.provisioned.tenant.city,
+      };
+      setTenants((prev) => [createdTenant, ...prev]);
+      const msg = `School "${createdTenant.name}" provisioned successfully at https://${createdTenant.subdomain}.vidyaos.app!`;
+      setFeedback(msg);
+      toast.success(msg);
+      setShowProvisionModal(false);
+      setNewName('');
+      setNewSubdomain('');
+      setNewCity('');
+      setFormError(null);
+      setTimeout(() => setFeedback(null), 6000);
+    });
   };
 
   return (
@@ -421,7 +448,26 @@ export function TenantManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
-                {filteredTenants.map((t) => {
+                {filteredTenants.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-xs text-slate-500">
+                      <p className="mb-2">No school tenants match the current search or plan filter.</p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setPlanFilter('ALL');
+                        }}
+                        className="text-xs"
+                      >
+                        Reset Filters
+                      </Button>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTenants.map((t) => {
                   const quota = evaluatePlanQuota(t);
                   const plan = SAAS_PLANS[t.planTier];
                   return (
@@ -488,7 +534,8 @@ export function TenantManager({
                           <Button
                             variant="outline"
                             size="sm"
-                            className="text-[11px] h-7 px-2"
+                            disabled={isPending}
+                            className="text-[11px] h-7 px-2 disabled:opacity-60"
                             onClick={() => handleToggleStatus(t.id)}
                           >
                             <Power className="h-3 w-3 mr-1 text-slate-500" />
@@ -503,7 +550,8 @@ export function TenantManager({
                       </td>
                     </tr>
                   );
-                })}
+                })
+                )}
               </tbody>
             </table>
           </div>
