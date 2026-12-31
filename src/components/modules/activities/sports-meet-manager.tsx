@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,12 +24,16 @@ import {
   INITIAL_RACE_HEATS,
   INITIAL_SPORTS_TALLIES,
   calculateLiveSportsShield,
-  recordHeatResults,
   validateScheduleCollisions,
 } from '@/modules/activities/sports-meet';
+import {
+  recordSportsHeatResultAction,
+  type PortalSportsMeetState,
+} from '@/modules/activities/actions';
 
 interface SportsMeetManagerProps {
   role?: 'admin' | 'student';
+  initialState?: PortalSportsMeetState;
 }
 
 const HOUSE_THEMES: Record<HouseName, { bg: string; text: string; border: string; badge: string; accent: string }> = {
@@ -62,11 +67,16 @@ const HOUSE_THEMES: Record<HouseName, { bg: string; text: string; border: string
   },
 };
 
-export function SportsMeetManager({ role = 'admin' }: SportsMeetManagerProps) {
+export function SportsMeetManager({ role = 'admin', initialState }: SportsMeetManagerProps) {
   const [events] = useState<AthleticEvent[]>(INITIAL_ATHLETIC_EVENTS);
-  const [heats, setHeats] = useState<RaceHeat[]>(INITIAL_RACE_HEATS);
-  const [tallies, setTallies] = useState<Record<HouseName, { gold: number; silver: number; bronze: number; points: number }>>(INITIAL_SPORTS_TALLIES);
-  const [selectedHeatId, setSelectedHeatId] = useState<string>(INITIAL_RACE_HEATS[0].id);
+  const [heats, setHeats] = useState<RaceHeat[]>(() => initialState?.heats ?? INITIAL_RACE_HEATS);
+  const [tallies, setTallies] = useState<Record<HouseName, { gold: number; silver: number; bronze: number; points: number }>>(
+    () => initialState?.tallies ?? INITIAL_SPORTS_TALLIES
+  );
+  const [selectedHeatId, setSelectedHeatId] = useState<string>(
+    () => (initialState?.heats ?? INITIAL_RACE_HEATS)[0]?.id ?? INITIAL_RACE_HEATS[0].id
+  );
+  const [isPending, startTransition] = useTransition();
 
   // Result entry modal state
   const [recordingHeat, setRecordingHeat] = useState<RaceHeat | null>(null);
@@ -93,10 +103,10 @@ export function SportsMeetManager({ role = 'admin' }: SportsMeetManagerProps) {
 
   const handleSubmitResults = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!recordingHeat) return;
+    if (!recordingHeat || isPending) return;
 
-    // Sort finish order by entered times
-    const finishOrder = recordingHeat.athletes.map((a) => ({
+    const heatSnapshot = recordingHeat;
+    const finishOrder = heatSnapshot.athletes.map((a) => ({
       athleteId: a.athleteId,
       finishTimeOrDistance: finishInputs[a.athleteId] || '12.00s',
     }));
@@ -108,32 +118,21 @@ export function SportsMeetManager({ role = 'admin' }: SportsMeetManagerProps) {
       return valA - valB;
     });
 
-    const isRelay = recordingHeat.id.includes('relay');
-    const { updatedHeat, housePoints } = recordHeatResults(recordingHeat, finishOrder, isRelay);
+    startTransition(async () => {
+      const res = await recordSportsHeatResultAction(heatSnapshot.id, finishOrder);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Failed to certify heat results');
+        return;
+      }
 
-    // Update heats state
-    setHeats((prev) => prev.map((h) => (h.id === updatedHeat.id ? updatedHeat : h)));
-
-    // Update tallies
-    setTallies((prev) => {
-      const next = { ...prev };
-      (Object.keys(housePoints) as HouseName[]).forEach((h) => {
-        next[h] = {
-          ...next[h],
-          points: next[h].points + housePoints[h],
-          gold: housePoints[h] >= (isRelay ? 10 : 5) ? next[h].gold + 1 : next[h].gold,
-          silver: housePoints[h] === (isRelay ? 6 : 3) ? next[h].silver + 1 : next[h].silver,
-          bronze: housePoints[h] === (isRelay ? 2 : 1) ? next[h].bronze + 1 : next[h].bronze,
-        };
-      });
-      return next;
+      setHeats(res.state.heats);
+      setTallies(res.state.tallies);
+      setRecordingHeat(null);
+      const msg = `Official results certified for ${heatSnapshot.heatLabel}! Points credited to House tallies.`;
+      setNotification(msg);
+      toast.success(msg);
+      setTimeout(() => setNotification(null), 4000);
     });
-
-    setRecordingHeat(null);
-    setNotification(
-      `Official results certified for ${recordingHeat.heatLabel}! Points credited to House tallies.`
-    );
-    setTimeout(() => setNotification(null), 4000);
   };
 
   const handlePrint = () => {
@@ -483,10 +482,11 @@ export function SportsMeetManager({ role = 'admin' }: SportsMeetManagerProps) {
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5 cursor-pointer text-xs"
+                  disabled={isPending}
+                  className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5 cursor-pointer text-xs disabled:opacity-60"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Certify & Publish Results</span>
+                  <span>{isPending ? 'Certifying...' : 'Certify & Publish Results'}</span>
                 </Button>
               </div>
             </form>

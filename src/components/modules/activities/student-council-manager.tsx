@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -20,14 +20,16 @@ import {
   StudentBallotCast,
   INITIAL_COUNCIL_CANDIDATES,
   INITIAL_STUDENT_BALLOTS,
-  castCouncilVote,
   calculateCouncilResults,
 } from '@/modules/activities/student-council';
+import { castStudentCouncilVoteAction } from '@/modules/activities/actions';
 import { HouseName } from '@/modules/activities/house-system';
+import type { PortalStudentCouncilState } from '@/lib/database/repository';
 
 interface StudentCouncilManagerProps {
   role?: 'student' | 'admin';
   voterAdmissionNo?: string;
+  initialState?: PortalStudentCouncilState;
 }
 
 const HOUSE_THEMES: Record<HouseName, { bg: string; text: string; border: string; badge: string }> = {
@@ -40,12 +42,18 @@ const HOUSE_THEMES: Record<HouseName, { bg: string; text: string; border: string
 export function StudentCouncilManager({
   role = 'student',
   voterAdmissionNo = 'ADM-2024-001',
+  initialState,
 }: StudentCouncilManagerProps) {
-  const [candidates, setCandidates] = useState<CouncilCandidate[]>(INITIAL_COUNCIL_CANDIDATES);
-  const [ballots, setBallots] = useState<StudentBallotCast[]>(INITIAL_STUDENT_BALLOTS);
+  const [candidates, setCandidates] = useState<CouncilCandidate[]>(
+    initialState?.candidates || INITIAL_COUNCIL_CANDIDATES
+  );
+  const [ballots, setBallots] = useState<StudentBallotCast[]>(
+    initialState?.ballots || INITIAL_STUDENT_BALLOTS
+  );
   const [activeTab, setActiveTab] = useState<'ballot' | 'results'>('ballot');
   const [selectedPost, setSelectedPost] = useState<CouncilPost>('HEAD_BOY');
   const [notification, setNotification] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   const posts: CouncilPost[] = ['HEAD_BOY', 'HEAD_GIRL', 'SPORTS_CAPTAIN', 'CULTURAL_SECRETARY'];
   const results = calculateCouncilResults(candidates);
@@ -55,22 +63,24 @@ export function StudentCouncilManager({
   };
 
   const handleVote = (candidate: CouncilCandidate) => {
-    try {
-      const { updatedCandidates, newBallot } = castCouncilVote({
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await castStudentCouncilVoteAction({
         voterAdmissionNo,
         postId: candidate.post,
         candidateId: candidate.id,
-        candidates,
-        existingBallots: ballots,
       });
-
-      setCandidates(updatedCandidates);
-      setBallots((prev) => [newBallot, ...prev]);
-      setNotification(`Your vote for ${candidate.name} (${POST_TITLES[candidate.post]}) has been securely recorded!`);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Voting error');
+        return;
+      }
+      setCandidates(res.state.candidates);
+      setBallots(res.state.ballots);
+      const msg = `Your vote for ${candidate.name} (${POST_TITLES[candidate.post]}) has been securely recorded!`;
+      setNotification(msg);
+      toast.success(msg);
       setTimeout(() => setNotification(null), 4000);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Voting error');
-    }
+    });
   };
 
   const handlePrint = () => {

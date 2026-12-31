@@ -7,10 +7,14 @@ import { HouseManager } from '@/components/modules/activities/house-manager';
 
 export default async function StudentActivitiesPage() {
   const auth = await getVerifiedAuthContext();
-  const [sahodayaEvents, championship] = await Promise.all([
+  const [sahodayaEvents, championship, sportsState, councilState, enrollments] = await Promise.all([
     repository.getSahodayaEvents(auth.tenantId),
     repository.getHouseChampionshipState(auth.tenantId),
+    repository.getSportsMeetState(auth.tenantId),
+    repository.getStudentCouncilState(auth.tenantId),
+    repository.getEnrollments(auth.tenantId),
   ]);
+  const voterAdm = enrollments[0]?.student?.admission_number || 'ADM-2024-001';
 
   return (
     <div className="space-y-6">
@@ -38,6 +42,9 @@ export default async function StudentActivitiesPage() {
         role="student"
         initialSahodayaEvents={sahodayaEvents}
         initialChampionship={championship}
+        initialSportsState={sportsState}
+        initialCouncilState={councilState}
+        voterAdmissionNo={voterAdm}
       />
     </div>
   );

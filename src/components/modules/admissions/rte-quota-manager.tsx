@@ -1,15 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   RteApplicant,
   RteCategory,
   calculateRteQuota,
-  verifyRteApplicant,
   calculateStateReimbursementClaim,
-  runRteDrawOfLots,
   INITIAL_RTE_APPLICANTS,
 } from '@/modules/admissions/rte-quota';
+import {
+  confirmRteAdmissionAction,
+  executeRteDrawAction,
+  verifyRteApplicantAction,
+} from '@/modules/admissions/actions';
 import {
   CheckCircle2,
   AlertTriangle,
@@ -32,15 +36,24 @@ const CATEGORY_LABELS: Record<RteCategory, { label: string; badge: string }> = {
   ORPHAN: { label: 'Orphan / Vulnerable Child', badge: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20' },
 };
 
-export function RteQuotaManager() {
+export function RteQuotaManager({
+  initialApplicants,
+}: {
+  initialApplicants?: RteApplicant[];
+} = {}) {
   const [totalIntake, setTotalIntake] = useState(120);
-  const [applicants, setApplicants] = useState<RteApplicant[]>(INITIAL_RTE_APPLICANTS);
+  const [applicants, setApplicants] = useState<RteApplicant[]>(
+    initialApplicants && initialApplicants.length > 0
+      ? initialApplicants
+      : INITIAL_RTE_APPLICANTS
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [activeTab, setActiveTab] = useState<'applicants' | 'draw' | 'reimbursement'>('applicants');
   const [stateCapPerChild, setStateCapPerChild] = useState(26000);
   const [schoolTuitionPerChild, setSchoolTuitionPerChild] = useState(55000);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   // Quota calculation
   const quota = calculateRteQuota(totalIntake);
@@ -66,38 +79,52 @@ export function RteQuotaManager() {
 
   // Verification action
   const handleVerify = (id: string) => {
-    setApplicants((prev) =>
-      prev.map((a) => {
-        if (a.id !== id) return a;
-        const res = verifyRteApplicant(a);
-        return {
-          ...a,
-          verificationStatus: res.status,
-        };
-      })
-    );
-    setFeedback('Applicant statutory eligibility re-verified against income & neighbourhood criteria.');
-    setTimeout(() => setFeedback(null), 4000);
+    startTransition(async () => {
+      const res = await verifyRteApplicantAction(id);
+      if (!res.success || !res.applicants) {
+        toast.error(res.error || 'Could not verify RTE applicant.');
+        return;
+      }
+      setApplicants(res.applicants);
+      const msg =
+        'Applicant statutory eligibility verified against income & neighbourhood criteria.';
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   // Confirm admission action
   const handleConfirmAdmission = (id: string) => {
-    setApplicants((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, allocationStatus: 'ADMISSION_CONFIRMED' } : a))
-    );
-    setFeedback('Admission confirmed under 25% RTE Free Education Quota. Zero fee ledger assigned.');
-    setTimeout(() => setFeedback(null), 4000);
+    startTransition(async () => {
+      const res = await confirmRteAdmissionAction(id);
+      if (!res.success || !res.applicants) {
+        toast.error(res.error || 'Could not confirm RTE quota admission.');
+        return;
+      }
+      setApplicants(res.applicants);
+      const msg =
+        'Admission confirmed under 25% RTE Free Education Quota. Zero fee ledger assigned.';
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   // Run Draw of Lots
   const handleExecuteDrawOfLots = () => {
-    const { allotted, waitlisted } = runRteDrawOfLots(applicants, quota.mandatoryRteSeats);
-    const combined = [...allotted, ...waitlisted];
-    // Keep applicants not eligible unchanged
-    const map = new Map(combined.map((c) => [c.id, c]));
-    setApplicants((prev) => prev.map((a) => map.get(a.id) || a));
-    setFeedback(`Computerized Draw of Lots completed. ${allotted.length} applicants allotted seats based on neighbourhood distance.`);
-    setTimeout(() => setFeedback(null), 5000);
+    startTransition(async () => {
+      const res = await executeRteDrawAction(quota.mandatoryRteSeats);
+      if (!res.success || !res.applicants) {
+        toast.error(res.error || 'Unable to execute RTE draw of lots.');
+        return;
+      }
+      setApplicants(res.applicants);
+      const msg = `Computerized Draw of Lots completed. ${res.allottedCount || 0} applicants allotted seats based on neighbourhood distance.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (
@@ -110,6 +137,8 @@ export function RteQuotaManager() {
             <span className="font-semibold">{feedback}</span>
           </div>
           <button
+            type="button"
+            aria-label="Dismiss notification"
             onClick={() => setFeedback(null)}
             className="text-xs text-emerald-700 hover:text-emerald-950 font-bold"
           >
@@ -381,18 +410,22 @@ export function RteQuotaManager() {
                       <td className="p-3 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
+                            type="button"
+                            disabled={isPending}
                             onClick={() => handleVerify(a.id)}
-                            className="px-2 py-1 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded text-xs font-semibold"
+                            className="px-2 py-1 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded text-xs font-semibold disabled:opacity-50"
                           >
                             Verify
                           </button>
 
                           {isEligible && !isConfirmed && (
                             <button
+                              type="button"
+                              disabled={isPending}
                               onClick={() => handleConfirmAdmission(a.id)}
-                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-bold"
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-bold disabled:opacity-50"
                             >
-                              Enroll RTE
+                              {isPending ? 'Saving...' : 'Enroll RTE'}
                             </button>
                           )}
                         </div>
@@ -421,11 +454,13 @@ export function RteQuotaManager() {
             </div>
 
             <button
+              type="button"
+              disabled={isPending}
               onClick={handleExecuteDrawOfLots}
-              className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-all"
+              className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-all disabled:opacity-50"
             >
               <Shuffle className="w-3.5 h-3.5" />
-              <span>Run Automated Draw of Lots</span>
+              <span>{isPending ? 'Executing Draw...' : 'Run Automated Draw of Lots'}</span>
             </button>
           </div>
 

@@ -3,10 +3,18 @@
 import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { assertAuthorized, hasRolePermission } from '@/lib/permissions/evaluator';
-import { repository, type PortalEbsbState, type PortalHouseChampionshipState } from '@/lib/database/repository';
+import {
+  repository,
+  type PortalEbsbState,
+  type PortalHouseChampionshipState,
+  type PortalSportsMeetState,
+  type PortalStudentCouncilState,
+} from '@/lib/database/repository';
+export type { PortalSportsMeetState, PortalStudentCouncilState };
 import type { EBSBPillar } from './ebsb';
 import type { AgeGroup, SahodayaCategory, SahodayaEvent } from './sahodaya';
 import type { HouseName } from './house-system';
+import type { CouncilPost } from './student-council';
 
 function isEducatorOrAdmin(roleKey: string): boolean {
   return (
@@ -205,6 +213,46 @@ export async function concludeHouseEventAction(payload: {
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to publish House Championship results.',
+    };
+  }
+}
+
+export async function castStudentCouncilVoteAction(payload: {
+  voterAdmissionNo: string;
+  postId: CouncilPost;
+  candidateId: string;
+}): Promise<{ success: boolean; state?: PortalStudentCouncilState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    const state = await repository.castStudentCouncilBallot(auth.tenantId, payload);
+    safeRevalidateActivities();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to record council ballot.',
+    };
+  }
+}
+
+export async function recordSportsHeatResultAction(
+  heatId: string,
+  finishOrder: Array<{ athleteId: string; finishTimeOrDistance: string }>
+): Promise<{ success: boolean; state?: PortalSportsMeetState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    if (!isEducatorOrAdmin(auth.roleKey)) {
+      return { success: false, error: 'Only faculty officials can certify track heat results.' };
+    }
+    const state = await repository.recordSportsHeatResult(auth.tenantId, heatId, finishOrder);
+    safeRevalidateActivities();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to record track heat results.',
     };
   }
 }

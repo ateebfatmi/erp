@@ -5,6 +5,7 @@ import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { assertAuthorized } from '@/lib/permissions/evaluator';
 import { repository } from '@/lib/database/repository';
 import { transitionLeadStatus, type AdmissionLead } from './crm';
+import type { RteApplicant } from './rte-quota';
 
 export async function createAdmissionLeadAction(payload: {
   studentName: string;
@@ -84,6 +85,74 @@ export async function advanceAdmissionLeadAction(payload: {
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to advance applicant stage.',
+    };
+  }
+}
+
+export async function verifyRteApplicantAction(
+  applicantId: string
+): Promise<{ success: boolean; applicants?: RteApplicant[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'admissions:approve');
+    const applicants = await repository.verifyRteApplicantRecord(auth.tenantId, applicantId);
+    try {
+      revalidatePath('/portal/admin/admissions/rte');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, applicants };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to verify RTE applicant.',
+    };
+  }
+}
+
+export async function confirmRteAdmissionAction(
+  applicantId: string
+): Promise<{ success: boolean; applicants?: RteApplicant[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'admissions:approve');
+    const applicants = await repository.confirmRteAdmissionRecord(auth.tenantId, applicantId);
+    try {
+      revalidatePath('/portal/admin/admissions/rte');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, applicants };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to confirm RTE seat admission.',
+    };
+  }
+}
+
+export async function executeRteDrawAction(
+  mandatoryRteSeats: number
+): Promise<{
+  success: boolean;
+  allottedCount?: number;
+  applicants?: RteApplicant[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'admissions:approve');
+    const res = await repository.executeRteDrawOfLots(auth.tenantId, mandatoryRteSeats);
+    try {
+      revalidatePath('/portal/admin/admissions/rte');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, allottedCount: res.allottedCount, applicants: res.applicants };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to run RTE lottery draw.',
     };
   }
 }

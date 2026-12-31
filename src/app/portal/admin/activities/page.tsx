@@ -9,9 +9,11 @@ import { HouseManager } from '@/components/modules/activities/house-manager';
 
 export default async function AdminActivitiesPage() {
   const auth = await getVerifiedAuthContext();
-  const [sahodayaEvents, championship] = await Promise.all([
+  const [sahodayaEvents, championship, sportsState, councilState] = await Promise.all([
     repository.getSahodayaEvents(auth.tenantId),
     repository.getHouseChampionshipState(auth.tenantId),
+    repository.getSportsMeetState(auth.tenantId),
+    repository.getStudentCouncilState(auth.tenantId),
   ]);
 
   return (
@@ -53,6 +55,8 @@ export default async function AdminActivitiesPage() {
         role="admin"
         initialSahodayaEvents={sahodayaEvents}
         initialChampionship={championship}
+        initialSportsState={sportsState}
+        initialCouncilState={councilState}
       />
     </div>
   );

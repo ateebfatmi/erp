@@ -304,6 +304,36 @@ import {
   type StudentCounselingProfile,
   type UniversityApplication,
 } from '@/modules/academics/career-counseling';
+import {
+  INITIAL_COUNCIL_CANDIDATES,
+  INITIAL_STUDENT_BALLOTS,
+  castCouncilVote,
+  type CouncilCandidate,
+  type CouncilPost,
+  type StudentBallotCast,
+} from '@/modules/activities/student-council';
+import {
+  INITIAL_RACE_HEATS,
+  INITIAL_SPORTS_TALLIES,
+  recordHeatResults,
+  type RaceHeat,
+} from '@/modules/activities/sports-meet';
+import {
+  INITIAL_RTE_APPLICANTS,
+  runRteDrawOfLots,
+  verifyRteApplicant,
+  type RteApplicant,
+} from '@/modules/admissions/rte-quota';
+
+export interface PortalStudentCouncilState {
+  candidates: CouncilCandidate[];
+  ballots: StudentBallotCast[];
+}
+
+export interface PortalSportsMeetState {
+  heats: RaceHeat[];
+  tallies: Record<HouseName, { gold: number; silver: number; bronze: number; points: number }>;
+}
 
 export interface PortalTransportTripsState {
   trips: TransportTripSheet[];
@@ -630,6 +660,9 @@ class ErpRepository {
   private atlStateByTenant = new Map<string, PortalAtlState>();
   private transportTripsByTenant = new Map<string, PortalTransportTripsState>();
   private careerProfilesByTenant = new Map<string, StudentCounselingProfile[]>();
+  private studentCouncilByTenant = new Map<string, PortalStudentCouncilState>();
+  private sportsMeetByTenant = new Map<string, PortalSportsMeetState>();
+  private rteApplicantsByTenant = new Map<string, RteApplicant[]>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -715,6 +748,9 @@ class ErpRepository {
       this.atlStateByTenant,
       this.transportTripsByTenant,
       this.careerProfilesByTenant,
+      this.studentCouncilByTenant,
+      this.sportsMeetByTenant,
+      this.rteApplicantsByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -5618,6 +5654,135 @@ class ErpRepository {
     );
     await this.commitDomain(this.careerProfilesByTenant, tenantId, 'career_counseling_profiles', next);
     return structuredClone(next);
+  }
+
+  // 22. Student Council Ballots, Sports Meet Heats & RTE 25% Quota Compliance
+  async getStudentCouncilState(tenantId: string): Promise<PortalStudentCouncilState> {
+    const state = await this.hydrateDomain(
+      this.studentCouncilByTenant,
+      tenantId,
+      'student_council_state',
+      (): PortalStudentCouncilState => ({
+        candidates: structuredClone(INITIAL_COUNCIL_CANDIDATES),
+        ballots: structuredClone(INITIAL_STUDENT_BALLOTS),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async castStudentCouncilBallot(
+    tenantId: string,
+    payload: { voterAdmissionNo: string; postId: CouncilPost; candidateId: string }
+  ): Promise<PortalStudentCouncilState> {
+    const current = await this.getStudentCouncilState(tenantId);
+    const { updatedCandidates, newBallot } = castCouncilVote({
+      voterAdmissionNo: payload.voterAdmissionNo,
+      postId: payload.postId,
+      candidateId: payload.candidateId,
+      candidates: current.candidates,
+      existingBallots: current.ballots,
+    });
+    const next: PortalStudentCouncilState = {
+      candidates: updatedCandidates,
+      ballots: [newBallot, ...current.ballots],
+    };
+    await this.commitDomain(this.studentCouncilByTenant, tenantId, 'student_council_state', next);
+    return structuredClone(next);
+  }
+
+  async getSportsMeetState(tenantId: string): Promise<PortalSportsMeetState> {
+    const state = await this.hydrateDomain(
+      this.sportsMeetByTenant,
+      tenantId,
+      'sports_meet_state',
+      (): PortalSportsMeetState => ({
+        heats: structuredClone(INITIAL_RACE_HEATS),
+        tallies: structuredClone(INITIAL_SPORTS_TALLIES),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async recordSportsHeatResult(
+    tenantId: string,
+    heatId: string,
+    finishOrder: Array<{ athleteId: string; finishTimeOrDistance: string }>
+  ): Promise<PortalSportsMeetState> {
+    const current = await this.getSportsMeetState(tenantId);
+    const targetHeat = current.heats.find((h) => h.id === heatId);
+    if (!targetHeat) {
+      throw new Error('Selected sports heat not found.');
+    }
+    const isRelay = targetHeat.id.includes('relay');
+    const { updatedHeat, housePoints } = recordHeatResults(targetHeat, finishOrder, isRelay);
+    const nextTallies = structuredClone(current.tallies);
+    (Object.keys(housePoints) as HouseName[]).forEach((h) => {
+      nextTallies[h] = {
+        ...nextTallies[h],
+        points: nextTallies[h].points + housePoints[h],
+        gold: housePoints[h] >= (isRelay ? 10 : 5) ? nextTallies[h].gold + 1 : nextTallies[h].gold,
+        silver:
+          housePoints[h] === (isRelay ? 6 : 3) ? nextTallies[h].silver + 1 : nextTallies[h].silver,
+        bronze:
+          housePoints[h] === (isRelay ? 2 : 1) ? nextTallies[h].bronze + 1 : nextTallies[h].bronze,
+      };
+    });
+    const next: PortalSportsMeetState = {
+      heats: current.heats.map((h) => (h.id === updatedHeat.id ? updatedHeat : h)),
+      tallies: nextTallies,
+    };
+    await this.commitDomain(this.sportsMeetByTenant, tenantId, 'sports_meet_state', next);
+    return structuredClone(next);
+  }
+
+  async getRteApplicants(tenantId: string): Promise<RteApplicant[]> {
+    const list = await this.hydrateDomain(
+      this.rteApplicantsByTenant,
+      tenantId,
+      'rte_quota_applicants',
+      (): RteApplicant[] => structuredClone(INITIAL_RTE_APPLICANTS)
+    );
+    return structuredClone(list);
+  }
+
+  async verifyRteApplicantRecord(tenantId: string, applicantId: string): Promise<RteApplicant[]> {
+    const current = await this.getRteApplicants(tenantId);
+    const next = current.map((a) => {
+      if (a.id !== applicantId) return a;
+      const res = verifyRteApplicant(a);
+      return { ...a, verificationStatus: res.status };
+    });
+    await this.commitDomain(this.rteApplicantsByTenant, tenantId, 'rte_quota_applicants', next);
+    return structuredClone(next);
+  }
+
+  async confirmRteAdmissionRecord(tenantId: string, applicantId: string): Promise<RteApplicant[]> {
+    const current = await this.getRteApplicants(tenantId);
+    const next = current.map((a) =>
+      a.id === applicantId ? { ...a, allocationStatus: 'ADMISSION_CONFIRMED' as const } : a
+    );
+    await this.commitDomain(this.rteApplicantsByTenant, tenantId, 'rte_quota_applicants', next);
+    return structuredClone(next);
+  }
+
+  async executeRteDrawOfLots(
+    tenantId: string,
+    mandatoryRteSeats: number
+  ): Promise<{ allottedCount: number; applicants: RteApplicant[] }> {
+    const current = await this.getRteApplicants(tenantId);
+    const { allotted, waitlisted } = runRteDrawOfLots(current, mandatoryRteSeats);
+    const combined = [...allotted, ...waitlisted];
+    const map = new Map(combined.map((c) => [c.id, c]));
+    const next = current.map((a) => {
+      const updated = map.get(a.id);
+      if (!updated) return a;
+      if (a.allocationStatus === 'ADMISSION_CONFIRMED') {
+        return { ...updated, allocationStatus: 'ADMISSION_CONFIRMED' as const };
+      }
+      return updated;
+    });
+    await this.commitDomain(this.rteApplicantsByTenant, tenantId, 'rte_quota_applicants', next);
+    return { allottedCount: allotted.length, applicants: structuredClone(next) };
   }
 }
 

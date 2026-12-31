@@ -28,19 +28,29 @@ import { SportsMeetManager } from './sports-meet-manager';
 import { StudentCouncilManager } from './student-council-manager';
 import { SahodayaManager } from './sahodaya-manager';
 import type { SahodayaEvent } from '@/modules/activities/sahodaya';
-import type { PortalHouseChampionshipState } from '@/lib/database/repository';
+import type {
+  PortalHouseChampionshipState,
+  PortalSportsMeetState,
+  PortalStudentCouncilState,
+} from '@/lib/database/repository';
 import { concludeHouseEventAction } from '@/modules/activities/actions';
 
 interface Props {
   role?: 'admin' | 'student';
   initialSahodayaEvents?: SahodayaEvent[];
   initialChampionship?: PortalHouseChampionshipState;
+  initialSportsState?: PortalSportsMeetState;
+  initialCouncilState?: PortalStudentCouncilState;
+  voterAdmissionNo?: string;
 }
 
 export function HouseManager({
   role = 'admin',
   initialSahodayaEvents,
   initialChampionship,
+  initialSportsState,
+  initialCouncilState,
+  voterAdmissionNo,
 }: Props) {
   const [events, setEvents] = useState<HouseEvent[]>(
     initialChampionship?.events || INITIAL_HOUSE_EVENTS
@@ -162,9 +172,13 @@ export function HouseManager({
       </div>
 
       {activeTab === 'sports-day' ? (
-        <SportsMeetManager role={role} />
+        <SportsMeetManager role={role} initialState={initialSportsState} />
       ) : activeTab === 'student-council' ? (
-        <StudentCouncilManager role={role} />
+        <StudentCouncilManager
+          role={role}
+          initialState={initialCouncilState}
+          voterAdmissionNo={voterAdmissionNo}
+        />
       ) : activeTab === 'sahodaya' ? (
         <SahodayaManager initialEvents={initialSahodayaEvents} />
       ) : (
