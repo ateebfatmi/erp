@@ -8,10 +8,11 @@ import { LibraryCirculationDesk } from '@/components/modules/library/circulation
 
 export default async function LibraryPage() {
   const auth = await getVerifiedAuthContext();
-  const [books, enrollments, employees] = await Promise.all([
+  const [books, enrollments, employees, circulationState] = await Promise.all([
     repository.getLibraryBooks(auth.tenantId),
     repository.getEnrollments(auth.tenantId),
     repository.getEmployees(auth.tenantId),
+    repository.getLibraryCirculationState(auth.tenantId),
   ]);
 
   const bookOptions = books.map((b) => b.title);
@@ -46,6 +47,7 @@ export default async function LibraryPage() {
         <LibraryCirculationDesk
           bookOptions={bookOptions}
           borrowerOptions={borrowerOptions}
+          initialLoans={circulationState.loans}
         />
       </div>
 

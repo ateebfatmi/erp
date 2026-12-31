@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +19,11 @@ import {
   BookMarked,
 } from 'lucide-react';
 import { calculateOverdueFine, BookLoan } from '@/modules/library/circulation';
+import {
+  renewLibraryLoanAction,
+  reserveStudentLibraryBookAction,
+} from '@/modules/library/actions';
+import type { PortalCatalogBook, PortalLibraryState } from '@/lib/database/repository';
 
 interface CatalogBook {
   id: string;
@@ -137,26 +142,49 @@ const CATALOG_BOOKS: CatalogBook[] = [
 interface StudentLibraryManagerProps {
   studentName?: string;
   admissionNo?: string;
+  initialState?: PortalLibraryState;
+}
+
+function filterLoansForStudent(allLoans: BookLoan[], studentName: string, admissionNo: string): BookLoan[] {
+  const mine = allLoans.filter(
+    (l) =>
+      l.status !== 'returned' &&
+      (l.borrowerCode === admissionNo ||
+        l.borrowerName.toLowerCase() === studentName.toLowerCase())
+  );
+  if (mine.length > 0) return mine;
+  return INITIAL_STUDENT_LOANS.map((loan) => ({
+    ...loan,
+    borrowerName: studentName,
+    borrowerCode: admissionNo,
+  }));
 }
 
 export function StudentLibraryManager({
   studentName = 'Aarav Mehta',
   admissionNo = 'DPGA/2021/1042',
+  initialState,
 }: StudentLibraryManagerProps) {
   const [loans, setLoans] = useState<BookLoan[]>(() =>
-    INITIAL_STUDENT_LOANS.map((loan) => ({
-      ...loan,
-      borrowerName: studentName,
-      borrowerCode: admissionNo,
-    }))
+    initialState
+      ? filterLoansForStudent(initialState.loans, studentName, admissionNo)
+      : INITIAL_STUDENT_LOANS.map((loan) => ({
+          ...loan,
+          borrowerName: studentName,
+          borrowerCode: admissionNo,
+        }))
   );
-  const [catalog, setCatalog] = useState<CatalogBook[]>(CATALOG_BOOKS);
+  const [catalog, setCatalog] = useState<CatalogBook[]>(
+    () => (initialState?.catalog as CatalogBook[]) ?? CATALOG_BOOKS
+  );
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedSubject, setSelectedSubject] = useState<string>('ALL');
   const [activeTab, setActiveTab] = useState<'issued' | 'catalog' | 'history'>('issued');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   const handleRenewBook = (loanId: string) => {
+    if (isPending) return;
     const target = loans.find((l) => l.id === loanId);
     if (!target) return;
     if (target.status === 'overdue' && !target.finePaid && target.fineAmount > 0) {
@@ -166,38 +194,41 @@ export function StudentLibraryManager({
       return;
     }
 
-    setLoans((prev) =>
-      prev.map((l) => {
-        if (l.id === loanId) {
-          const currentDue = new Date(l.dueDate);
-          currentDue.setDate(currentDue.getDate() + 7);
-          const newDueDate = currentDue.toISOString().split('T')[0];
-          return {
-            ...l,
-            dueDate: newDueDate,
-            status: 'active',
-          };
-        }
-        return l;
-      })
-    );
-    const msg = `Book loan renewed for "${target.bookTitle}"! 7 days added to due date.`;
-    setFeedback(msg);
-    toast.success(msg);
-    setTimeout(() => setFeedback(null), 4000);
+    startTransition(async () => {
+      const res = await renewLibraryLoanAction(loanId, 7);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Unable to renew loan');
+        return;
+      }
+      setLoans(filterLoansForStudent(res.state.loans, studentName, admissionNo));
+      setCatalog(res.state.catalog as PortalCatalogBook[]);
+      const msg = `Book loan renewed for "${target.bookTitle}"! Due date extended to ${res.nextDueDate}.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   const handleReserveBook = (book: CatalogBook) => {
-    if (book.availableCopies <= 0) return;
+    if (book.availableCopies <= 0 || isPending) return;
 
-    setCatalog((prev) =>
-      prev.map((b) => (b.id === book.id ? { ...b, availableCopies: b.availableCopies - 1 } : b))
-    );
-
-    const msg = `Book "${book.title}" reserved! Collect from ${book.rackLocation} at the Circulation Counter within 24 hours.`;
-    setFeedback(msg);
-    toast.success(msg);
-    setTimeout(() => setFeedback(null), 5000);
+    startTransition(async () => {
+      const res = await reserveStudentLibraryBookAction({
+        bookId: book.id,
+        borrowerName: studentName,
+        borrowerCode: admissionNo,
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Unable to reserve library copy');
+        return;
+      }
+      setLoans(filterLoansForStudent(res.state.loans, studentName, admissionNo));
+      setCatalog(res.state.catalog as PortalCatalogBook[]);
+      const msg = `Book "${book.title}" reserved! Collect from ${book.rackLocation} at the Circulation Counter within 24 hours.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   const filteredCatalog = catalog.filter((book) => {
@@ -317,7 +348,7 @@ export function StudentLibraryManager({
               Active Books in Hand
             </CardTitle>
             <CardDescription className="text-xs text-slate-500">
-              Books currently issued against your Admission Number (DPGA/2021/1042). Standard loan duration is 14 days.
+              Books currently issued against your Admission Number ({admissionNo}). Standard loan duration is 14 days.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -375,8 +406,9 @@ export function StudentLibraryManager({
                         <Button
                           size="sm"
                           variant="outline"
+                          disabled={isPending}
                           onClick={() => handleRenewBook(loan.id)}
-                          className="border-slate-300 text-xs flex items-center gap-1.5 hover:bg-slate-50"
+                          className="border-slate-300 text-xs flex items-center gap-1.5 hover:bg-slate-50 disabled:opacity-60"
                         >
                           <RefreshCw className="h-3.5 w-3.5 text-blue-600" />
                           Renew for 7 Days
@@ -433,6 +465,23 @@ export function StudentLibraryManager({
             </div>
 
             {/* Catalog Grid */}
+            {filteredCatalog.length === 0 ? (
+              <div className="text-center py-10 text-slate-500 border border-dashed border-slate-200 rounded-xl">
+                <p className="text-xs font-medium mb-2">No books match your search filter.</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSelectedSubject('ALL');
+                  }}
+                  className="text-xs"
+                >
+                  Clear Catalog Filters
+                </Button>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredCatalog.map((book) => (
                 <div
@@ -477,7 +526,7 @@ export function StudentLibraryManager({
 
                     <Button
                       size="sm"
-                      disabled={book.availableCopies <= 0}
+                      disabled={book.availableCopies <= 0 || isPending}
                       onClick={() => handleReserveBook(book)}
                       className={`text-xs ${
                         book.availableCopies > 0
@@ -486,12 +535,13 @@ export function StudentLibraryManager({
                       }`}
                     >
                       <BookmarkPlus className="h-3.5 w-3.5 mr-1" />
-                      Reserve Copy
+                      {isPending ? 'Reserving...' : 'Reserve Copy'}
                     </Button>
                   </div>
                 </div>
               ))}
             </div>
+            )}
           </CardContent>
         </Card>
       )}

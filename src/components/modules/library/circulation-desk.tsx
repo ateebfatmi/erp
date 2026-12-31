@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -17,14 +17,11 @@ import {
   RotateCw,
   FileSpreadsheet,
 } from 'lucide-react';
+import type { BookLoan } from '@/modules/library/circulation';
 import {
-  BookLoan,
-  calculateOverdueFine,
-  validateBorrowerEligibility,
-} from '@/modules/library/circulation';
-import {
-  issueLibraryBookAction,
-  returnLibraryBookAction,
+  issueLibraryLoanAction,
+  renewLibraryLoanAction,
+  returnLibraryLoanAction,
 } from '@/modules/library/actions';
 
 const INITIAL_LOANS: BookLoan[] = [
@@ -92,20 +89,35 @@ const DEFAULT_BORROWER_OPTIONS = [
 export function LibraryCirculationDesk({
   bookOptions = DEFAULT_BOOK_OPTIONS,
   borrowerOptions = DEFAULT_BORROWER_OPTIONS,
+  initialLoans,
 }: {
   bookOptions?: string[];
   borrowerOptions?: string[];
+  initialLoans?: BookLoan[];
 } = {}) {
   const resolvedBooks = bookOptions.length > 0 ? bookOptions : DEFAULT_BOOK_OPTIONS;
   const resolvedBorrowers = borrowerOptions.length > 0 ? borrowerOptions : DEFAULT_BORROWER_OPTIONS;
-  const [loans, setLoans] = useState<BookLoan[]>(INITIAL_LOANS);
+  const [loans, setLoans] = useState<BookLoan[]>(
+    () => (initialLoans && initialLoans.length > 0 ? initialLoans : INITIAL_LOANS)
+  );
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'overdue' | 'returned'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState(resolvedBooks[0]);
   const [newBorrower, setNewBorrower] = useState(resolvedBorrowers[0]);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const accSeqRef = useRef(120);
+  const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isModalOpen]);
 
   const activeLoansCount = loans.filter((l) => l.status !== 'returned').length;
   const overdueCount = loans.filter((l) => l.status === 'overdue').length;
@@ -125,56 +137,42 @@ export function LibraryCirculationDesk({
     });
   }, [loans, statusFilter, searchQuery]);
 
-  const handleReturnBook = async (loanId: string) => {
+  const handleReturnBook = (loanId: string) => {
+    if (isPending) return;
     const target = loans.find((l) => l.id === loanId);
-    const todayIso = new Date().toISOString().split('T')[0];
-    const fineAudit = target ? calculateOverdueFine(target.dueDate, todayIso) : null;
-    const fineCollected = Math.max(target?.fineAmount || 0, fineAudit?.fineAmount || 0);
-
-    if (target) {
-      try {
-        await returnLibraryBookAction(target.bookTitle);
-      } catch {
-        // Maintain client state update cleanly even if offline
+    startTransition(async () => {
+      const res = await returnLibraryLoanAction(loanId);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Failed to settle book return');
+        return;
       }
-    }
-
-    setLoans((prev) =>
-      prev.map((l) => {
-        if (l.id === loanId) {
-          return {
-            ...l,
-            status: 'returned',
-            returnDate: todayIso,
-            fineAmount: fineCollected,
-            finePaid: true,
-          };
-        }
-        return l;
-      })
-    );
-    const msg = fineCollected > 0
-      ? `Book returned. Overdue fine of ₹${fineCollected} settled.`
-      : `Book "${target?.bookTitle}" returned on time.`;
-    setFeedback(msg);
-    toast.success(msg);
-    setTimeout(() => setFeedback(null), 3500);
+      setLoans(res.state.loans);
+      const fineCollected = res.fineCollected ?? 0;
+      const msg = fineCollected > 0
+        ? `Book returned. Overdue fine of ₹${fineCollected} settled.`
+        : `Book "${target?.bookTitle}" returned on time.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 3500);
+    });
   };
 
   const handleRenewLoan = (loanId: string) => {
+    if (isPending) return;
     const target = loans.find((l) => l.id === loanId);
     if (!target || target.status !== 'active') return;
-    const nextDue = new Date(target.dueDate);
-    nextDue.setDate(nextDue.getDate() + 14);
-    const nextDueIso = nextDue.toISOString().split('T')[0];
-
-    setLoans((prev) =>
-      prev.map((l) => (l.id === loanId ? { ...l, dueDate: nextDueIso } : l))
-    );
-    const msg = `Loan renewed for ${target.borrowerName} until ${nextDueIso}.`;
-    setFeedback(msg);
-    toast.success(msg);
-    setTimeout(() => setFeedback(null), 3500);
+    startTransition(async () => {
+      const res = await renewLibraryLoanAction(loanId, 14);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Failed to renew loan');
+        return;
+      }
+      setLoans(res.state.loans);
+      const msg = `Loan renewed for ${target.borrowerName} until ${res.nextDueDate}.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 3500);
+    });
   };
 
   const handleExportCsv = () => {
@@ -203,58 +201,25 @@ export function LibraryCirculationDesk({
     toast.success('Library circulation register exported to CSV');
   };
 
-  const handleIssueBook = async (e: React.FormEvent) => {
+  const handleIssueBook = (e: React.FormEvent) => {
     e.preventDefault();
-    const borrowerName = newBorrower.split('(')[0].trim();
-    const borrowerCode = newBorrower.match(/\((.*?)\)/)?.[1] || 'DPGA/2026/001';
-    const borrowerType: 'student' | 'staff' = borrowerCode.includes('-T') ? 'staff' : 'student';
-
-    const existingActiveCount = loans.filter(
-      (l) => l.borrowerCode === borrowerCode && l.status !== 'returned'
-    ).length;
-    const unpaidFines = loans
-      .filter((l) => l.borrowerCode === borrowerCode && !l.finePaid)
-      .reduce((sum, l) => sum + l.fineAmount, 0);
-
-    const eligibility = validateBorrowerEligibility(borrowerType, existingActiveCount, unpaidFines);
-    if (!eligibility.isEligible) {
-      toast.error(eligibility.reason || 'Borrower ineligible for checkout');
-      return;
-    }
-
-    try {
-      await issueLibraryBookAction(newTitle);
-    } catch {
-      // Fall back to optimistic local register entry
-    }
-
-    const today = new Date();
-    const due = new Date();
-    due.setDate(today.getDate() + 14);
-    accSeqRef.current += 1;
-
-    const newLoan: BookLoan = {
-      id: `loan-${Date.now()}`,
-      bookId: `book-${Date.now()}`,
-      bookTitle: newTitle,
-      accessionNumber: `ACC/LIB/2026/${accSeqRef.current}`,
-      borrowerId: `${borrowerType}-${accSeqRef.current}`,
-      borrowerName,
-      borrowerType,
-      borrowerCode,
-      issueDate: today.toISOString().split('T')[0],
-      dueDate: due.toISOString().split('T')[0],
-      status: 'active',
-      fineAmount: 0,
-      finePaid: false,
-    };
-
-    setLoans([newLoan, ...loans]);
-    setIsModalOpen(false);
-    const msg = `Volume "${newTitle}" checked out to ${newLoan.borrowerName} until ${newLoan.dueDate}.`;
-    setFeedback(msg);
-    toast.success(msg);
-    setTimeout(() => setFeedback(null), 3500);
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await issueLibraryLoanAction({
+        bookTitle: newTitle,
+        borrowerLabel: newBorrower,
+      });
+      if (!res.success || !res.state || !res.created) {
+        toast.error(res.error || 'Borrower ineligible or unable to issue book');
+        return;
+      }
+      setLoans(res.state.loans);
+      setIsModalOpen(false);
+      const msg = `Volume "${newTitle}" checked out to ${res.created.borrowerName} until ${res.created.dueDate}.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 3500);
+    });
   };
 
   const expectedDuePreview = useMemo(() => {
@@ -380,7 +345,19 @@ export function LibraryCirculationDesk({
                 {filteredLoans.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-slate-500 text-xs">
-                      No library loan records match the active filter.
+                      <p className="mb-2">No library loan records match the active filter.</p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setStatusFilter('all');
+                        }}
+                        className="text-xs"
+                      >
+                        Reset Filters
+                      </Button>
                     </td>
                   </tr>
                 ) : (
@@ -425,8 +402,9 @@ export function LibraryCirculationDesk({
                               <Button
                                 variant="ghost"
                                 size="sm"
+                                disabled={isPending}
                                 onClick={() => handleRenewLoan(loan.id)}
-                                className="h-7 px-2 text-[11px] gap-1 text-indigo-700 hover:bg-indigo-50"
+                                className="h-7 px-2 text-[11px] gap-1 text-indigo-700 hover:bg-indigo-50 disabled:opacity-60"
                                 title="Extend due date by 14 days"
                               >
                                 <RotateCw className="h-3 w-3" /> Renew
@@ -435,8 +413,9 @@ export function LibraryCirculationDesk({
                             <Button
                               variant="outline"
                               size="sm"
+                              disabled={isPending}
                               onClick={() => handleReturnBook(loan.id)}
-                              className="h-7 px-2 text-[11px] gap-1 text-slate-700 hover:text-emerald-700 hover:border-emerald-300"
+                              className="h-7 px-2 text-[11px] gap-1 text-slate-700 hover:text-emerald-700 hover:border-emerald-300 disabled:opacity-60"
                             >
                               <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Return Book
                             </Button>
@@ -464,6 +443,8 @@ export function LibraryCirculationDesk({
                 Issue Book to Student / Faculty
               </h3>
               <button
+                type="button"
+                aria-label="Close issue book modal"
                 onClick={() => setIsModalOpen(false)}
                 className="text-slate-400 hover:text-slate-600 text-sm"
               >
@@ -518,8 +499,13 @@ export function LibraryCirculationDesk({
                 >
                   Cancel
                 </Button>
-                <Button type="submit" size="sm" className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white">
-                  Confirm Issue
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isPending}
+                  className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-60"
+                >
+                  {isPending ? 'Issuing...' : 'Confirm Issue'}
                 </Button>
               </div>
             </form>

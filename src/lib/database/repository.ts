@@ -142,6 +142,160 @@ import {
   type LOCCandidate,
 } from '@/modules/assessment/board-loc';
 import {
+  calculateOverdueFine,
+  validateBorrowerEligibility,
+  type BookLoan,
+} from '@/modules/library/circulation';
+
+export interface PortalCatalogBook {
+  id: string;
+  isbn: string;
+  title: string;
+  author: string;
+  subject: string;
+  rackLocation: string;
+  totalCopies: number;
+  availableCopies: number;
+  recommendedFor: string;
+}
+
+export interface PortalLibraryState {
+  loans: BookLoan[];
+  catalog: PortalCatalogBook[];
+}
+
+const INITIAL_LIBRARY_LOANS: BookLoan[] = [
+  {
+    id: 'loan-1',
+    bookId: 'book-01',
+    bookTitle: 'Concepts of Physics (Vol 1) - H.C. Verma',
+    accessionNumber: 'ACC/PHY/2026/089',
+    borrowerId: 'stu-01',
+    borrowerName: 'Aarav Mehta',
+    borrowerType: 'student',
+    borrowerCode: 'DPGA/2021/1042',
+    issueDate: '2026-11-05',
+    dueDate: '2026-11-19',
+    status: 'overdue',
+    fineAmount: 20,
+    finePaid: false,
+  },
+  {
+    id: 'loan-2',
+    bookId: 'book-02',
+    bookTitle: 'Mathematics for Class 10 - R.D. Sharma',
+    accessionNumber: 'ACC/MTH/2026/044',
+    borrowerId: 'stu-02',
+    borrowerName: 'Diya Kapoor',
+    borrowerType: 'student',
+    borrowerCode: 'DPGA/2021/1055',
+    issueDate: '2026-11-14',
+    dueDate: '2026-11-28',
+    status: 'active',
+    fineAmount: 0,
+    finePaid: false,
+  },
+  {
+    id: 'loan-3',
+    bookId: 'book-03',
+    bookTitle: 'NCERT Exemplar Problems - Science Class 10',
+    accessionNumber: 'ACC/SCI/2026/112',
+    borrowerId: 'emp-002',
+    borrowerName: 'Mrs. Sunita Deshmukh',
+    borrowerType: 'staff',
+    borrowerCode: 'DPGA-T02',
+    issueDate: '2026-11-10',
+    dueDate: '2026-12-10',
+    status: 'active',
+    fineAmount: 0,
+    finePaid: false,
+  },
+  {
+    id: 'loan-4',
+    bookId: 'book-04',
+    bookTitle: 'NCERT Exemplar Problems - Mathematics Class 10',
+    accessionNumber: 'ACC/MTH/2026/112',
+    borrowerId: 'stu-01',
+    borrowerName: 'Aarav Mehta',
+    borrowerType: 'student',
+    borrowerCode: 'DPGA/2021/1042',
+    issueDate: '2026-11-18',
+    dueDate: '2026-12-02',
+    status: 'active',
+    fineAmount: 0,
+    finePaid: false,
+  },
+];
+
+const INITIAL_LIBRARY_CATALOG: PortalCatalogBook[] = [
+  {
+    id: 'cat-1',
+    isbn: '978-8177091878',
+    title: 'Concepts of Physics (Vol 1)',
+    author: 'Dr. H.C. Verma',
+    subject: 'Physics',
+    rackLocation: 'Rack 3-B',
+    totalCopies: 8,
+    availableCopies: 3,
+    recommendedFor: 'Class 10 & 11 Science Stream',
+  },
+  {
+    id: 'cat-2',
+    isbn: '978-9352744046',
+    title: 'Mathematics for Class 10 (CBSE Guide)',
+    author: 'Dr. R.D. Sharma',
+    subject: 'Mathematics',
+    rackLocation: 'Rack 2-A',
+    totalCopies: 12,
+    availableCopies: 5,
+    recommendedFor: 'Board Exam Preparation',
+  },
+  {
+    id: 'cat-3',
+    isbn: '978-9387410053',
+    title: 'Computer Science with Python',
+    author: 'Sumita Arora',
+    subject: 'Computer Science',
+    rackLocation: 'Rack 5-C',
+    totalCopies: 6,
+    availableCopies: 2,
+    recommendedFor: 'CBSE AI & CS Curriculum',
+  },
+  {
+    id: 'cat-4',
+    isbn: '978-8121924986',
+    title: 'Science for Class 10 (Chemistry Part 2)',
+    author: 'Lakhmir Singh & Manjit Kaur',
+    subject: 'Chemistry',
+    rackLocation: 'Rack 3-A',
+    totalCopies: 10,
+    availableCopies: 0,
+    recommendedFor: 'Class 10 Board Core Concept',
+  },
+  {
+    id: 'cat-5',
+    isbn: '978-0143424123',
+    title: 'Wings of Fire: An Autobiography',
+    author: 'Dr. A.P.J. Abdul Kalam',
+    subject: 'Literature / Biography',
+    rackLocation: 'Rack 1-D',
+    totalCopies: 5,
+    availableCopies: 4,
+    recommendedFor: 'General Student Inspiration',
+  },
+  {
+    id: 'cat-6',
+    isbn: '978-9350942512',
+    title: 'India and the Contemporary World - II (History)',
+    author: 'NCERT Editorial Board',
+    subject: 'Social Science',
+    rackLocation: 'Rack 4-A',
+    totalCopies: 15,
+    availableCopies: 7,
+    recommendedFor: 'CBSE Term Syllabus',
+  },
+];
+import {
   createVisitorPass,
   issueStudentEarlyGatepass,
   confirmStudentExit,
@@ -699,6 +853,7 @@ class ErpRepository {
   private transportRoutesByTenant = new Map<string, TransportRouteRecord[]>();
   private safetyAuditByTenant = new Map<string, SafetyAuditItem[]>();
   private boardLocCandidatesByTenant = new Map<string, LOCCandidate[]>();
+  private libraryCirculationByTenant = new Map<string, PortalLibraryState>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -792,6 +947,7 @@ class ErpRepository {
       this.transportRoutesByTenant,
       this.safetyAuditByTenant,
       this.boardLocCandidatesByTenant,
+      this.libraryCirculationByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -6188,6 +6344,220 @@ class ErpRepository {
     );
     await this.commitDomain(this.boardLocCandidatesByTenant, tenantId, 'board_loc_candidates', next);
     return structuredClone(next);
+  }
+
+  async getLibraryCirculationState(tenantId: string): Promise<PortalLibraryState> {
+    const state = await this.hydrateDomain<PortalLibraryState>(
+      this.libraryCirculationByTenant,
+      tenantId,
+      'library_circulation_state',
+      () => ({
+        loans: structuredClone(INITIAL_LIBRARY_LOANS),
+        catalog: structuredClone(INITIAL_LIBRARY_CATALOG),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async issueLibraryLoan(
+    tenantId: string,
+    payload: { bookTitle: string; borrowerLabel: string }
+  ): Promise<{ created: BookLoan; state: PortalLibraryState }> {
+    const current = await this.getLibraryCirculationState(tenantId);
+    const borrowerName = payload.borrowerLabel.split('(')[0].trim() || 'Student Borrower';
+    const borrowerCode = payload.borrowerLabel.match(/\((.*?)\)/)?.[1] || 'DPGA/2026/001';
+    const borrowerType: 'student' | 'staff' = borrowerCode.includes('-T') ? 'staff' : 'student';
+
+    const existingActiveCount = current.loans.filter(
+      (l) => l.borrowerCode === borrowerCode && l.status !== 'returned'
+    ).length;
+    const unpaidFines = current.loans
+      .filter((l) => l.borrowerCode === borrowerCode && !l.finePaid)
+      .reduce((sum, l) => sum + l.fineAmount, 0);
+
+    const eligibility = validateBorrowerEligibility(borrowerType, existingActiveCount, unpaidFines);
+    if (!eligibility.isEligible) {
+      throw new Error(eligibility.reason || 'Borrower ineligible for checkout.');
+    }
+
+    const today = new Date();
+    const due = new Date();
+    due.setDate(today.getDate() + 14);
+    const seq = 120 + current.loans.length + 1;
+    const created: BookLoan = {
+      id: `loan-${Date.now()}-${seq}`,
+      bookId: `book-${seq}`,
+      bookTitle: payload.bookTitle,
+      accessionNumber: `ACC/LIB/2026/${seq}`,
+      borrowerId: `${borrowerType}-${seq}`,
+      borrowerName,
+      borrowerType,
+      borrowerCode,
+      issueDate: today.toISOString().split('T')[0],
+      dueDate: due.toISOString().split('T')[0],
+      status: 'active',
+      fineAmount: 0,
+      finePaid: false,
+    };
+
+    const normalizedTitle = payload.bookTitle.trim().toLowerCase();
+    const nextCatalog = current.catalog.map((b) =>
+      b.title.toLowerCase() === normalizedTitle || normalizedTitle.includes(b.title.toLowerCase())
+        ? { ...b, availableCopies: Math.max(0, b.availableCopies - 1) }
+        : b
+    );
+    await this.adjustLibraryBookCopies(tenantId, payload.bookTitle, -1);
+
+    const next: PortalLibraryState = {
+      loans: [created, ...current.loans],
+      catalog: nextCatalog,
+    };
+    await this.commitDomain(
+      this.libraryCirculationByTenant,
+      tenantId,
+      'library_circulation_state',
+      next
+    );
+    return { created: structuredClone(created), state: structuredClone(next) };
+  }
+
+  async returnLibraryLoan(
+    tenantId: string,
+    loanId: string
+  ): Promise<{ fineCollected: number; state: PortalLibraryState }> {
+    const current = await this.getLibraryCirculationState(tenantId);
+    const target = current.loans.find((l) => l.id === loanId);
+    if (!target) {
+      throw new Error('Library loan record not found.');
+    }
+    const todayIso = new Date().toISOString().split('T')[0];
+    const fineAudit = calculateOverdueFine(target.dueDate, todayIso);
+    const fineCollected = Math.max(target.fineAmount || 0, fineAudit.fineAmount || 0);
+
+    const nextLoans = current.loans.map((l) =>
+      l.id === loanId
+        ? {
+            ...l,
+            status: 'returned' as const,
+            returnDate: todayIso,
+            fineAmount: fineCollected,
+            finePaid: true,
+          }
+        : l
+    );
+
+    const normalizedTitle = target.bookTitle.trim().toLowerCase();
+    const nextCatalog = current.catalog.map((b) =>
+      b.title.toLowerCase() === normalizedTitle || normalizedTitle.includes(b.title.toLowerCase())
+        ? { ...b, availableCopies: Math.min(b.totalCopies, b.availableCopies + 1) }
+        : b
+    );
+    await this.adjustLibraryBookCopies(tenantId, target.bookTitle, 1);
+
+    const next: PortalLibraryState = { loans: nextLoans, catalog: nextCatalog };
+    await this.commitDomain(
+      this.libraryCirculationByTenant,
+      tenantId,
+      'library_circulation_state',
+      next
+    );
+    return { fineCollected, state: structuredClone(next) };
+  }
+
+  async renewLibraryLoan(
+    tenantId: string,
+    loanId: string,
+    extraDays: 7 | 14
+  ): Promise<{ nextDueDate: string; state: PortalLibraryState }> {
+    const current = await this.getLibraryCirculationState(tenantId);
+    const target = current.loans.find((l) => l.id === loanId);
+    if (!target) {
+      throw new Error('Library loan record not found.');
+    }
+    if (target.status === 'returned') {
+      throw new Error('Cannot renew an already returned loan.');
+    }
+    if (target.status === 'overdue' && !target.finePaid && target.fineAmount > 0) {
+      throw new Error(
+        `Cannot renew "${target.bookTitle}": settle ₹${target.fineAmount} overdue fine at the Library Counter first.`
+      );
+    }
+
+    const nextDue = new Date(target.dueDate);
+    nextDue.setDate(nextDue.getDate() + extraDays);
+    const nextDueDate = nextDue.toISOString().split('T')[0];
+
+    const next: PortalLibraryState = {
+      ...current,
+      loans: current.loans.map((l) =>
+        l.id === loanId ? { ...l, dueDate: nextDueDate, status: 'active' as const } : l
+      ),
+    };
+    await this.commitDomain(
+      this.libraryCirculationByTenant,
+      tenantId,
+      'library_circulation_state',
+      next
+    );
+    return { nextDueDate, state: structuredClone(next) };
+  }
+
+  async reserveStudentLibraryBook(
+    tenantId: string,
+    payload: { bookId: string; borrowerName: string; borrowerCode: string }
+  ): Promise<{ created: BookLoan; state: PortalLibraryState }> {
+    const current = await this.getLibraryCirculationState(tenantId);
+    const book = current.catalog.find((b) => b.id === payload.bookId);
+    if (!book || book.availableCopies <= 0) {
+      throw new Error('No available copies left for reservation.');
+    }
+
+    const activeCount = current.loans.filter(
+      (l) => l.borrowerCode === payload.borrowerCode && l.status !== 'returned'
+    ).length;
+    const unpaidFines = current.loans
+      .filter((l) => l.borrowerCode === payload.borrowerCode && !l.finePaid)
+      .reduce((sum, l) => sum + l.fineAmount, 0);
+
+    const eligibility = validateBorrowerEligibility('student', activeCount, unpaidFines);
+    if (!eligibility.isEligible) {
+      throw new Error(eligibility.reason || 'Student borrowing limit or fine threshold reached.');
+    }
+
+    const today = new Date();
+    const due = new Date();
+    due.setDate(today.getDate() + 14);
+    const seq = 200 + current.loans.length + 1;
+    const created: BookLoan = {
+      id: `loan-${Date.now()}-${seq}`,
+      bookId: book.id,
+      bookTitle: book.title,
+      accessionNumber: `ACC/RES/2026/${seq}`,
+      borrowerId: payload.borrowerCode,
+      borrowerName: payload.borrowerName,
+      borrowerType: 'student',
+      borrowerCode: payload.borrowerCode,
+      issueDate: today.toISOString().split('T')[0],
+      dueDate: due.toISOString().split('T')[0],
+      status: 'active',
+      fineAmount: 0,
+      finePaid: false,
+    };
+
+    const next: PortalLibraryState = {
+      loans: [created, ...current.loans],
+      catalog: current.catalog.map((b) =>
+        b.id === book.id ? { ...b, availableCopies: Math.max(0, b.availableCopies - 1) } : b
+      ),
+    };
+    await this.adjustLibraryBookCopies(tenantId, book.title, -1);
+    await this.commitDomain(
+      this.libraryCirculationByTenant,
+      tenantId,
+      'library_circulation_state',
+      next
+    );
+    return { created: structuredClone(created), state: structuredClone(next) };
   }
 }
 

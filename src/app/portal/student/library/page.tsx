@@ -7,7 +7,10 @@ import { StudentLibraryManager } from '@/components/modules/library/student-libr
 
 export default async function StudentLibraryPage() {
   const auth = await getVerifiedAuthContext();
-  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const [enrollments, libraryState] = await Promise.all([
+    repository.getEnrollments(auth.tenantId),
+    repository.getLibraryCirculationState(auth.tenantId),
+  ]);
   const enr = enrollments[0];
   const studentName = enr?.student?.full_name || 'Aarav Mehta';
   const admissionNo = enr?.student?.admission_number || 'DPGA/2021/1042';
@@ -34,7 +37,11 @@ export default async function StudentLibraryPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <StudentLibraryManager studentName={studentName} admissionNo={admissionNo} />
+      <StudentLibraryManager
+        studentName={studentName}
+        admissionNo={admissionNo}
+        initialState={libraryState}
+      />
     </div>
   );
 }
