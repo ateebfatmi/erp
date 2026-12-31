@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,11 +28,13 @@ import {
   DocumentCategory,
   IssuedCertificateRecord,
   INITIAL_DISPATCH_RECORDS,
-  issueCertificate,
-  revokeCertificate,
   verifyCertificate,
   filterCertificates,
 } from '@/modules/documents/dispatch';
+import {
+  issueDocumentDispatchAction,
+  revokeDocumentDispatchAction,
+} from '@/modules/documents/actions';
 
 export interface StudentPreset {
   id: string;
@@ -78,12 +82,17 @@ const DEFAULT_STUDENTS: StudentPreset[] = [
 
 export function DocumentStudioManager({
   studentOptions,
+  initialRecords,
 }: {
   studentOptions?: StudentPreset[];
+  initialRecords?: IssuedCertificateRecord[];
 } = {}) {
   const recipients = studentOptions && studentOptions.length > 0 ? studentOptions : DEFAULT_STUDENTS;
   const [activeTab, setActiveTab] = useState<'studio' | 'register' | 'verify'>('studio');
-  const [records, setRecords] = useState<IssuedCertificateRecord[]>(INITIAL_DISPATCH_RECORDS);
+  const [records, setRecords] = useState<IssuedCertificateRecord[]>(
+    () => (initialRecords && initialRecords.length > 0 ? initialRecords : INITIAL_DISPATCH_RECORDS)
+  );
+  const [isPending, startTransition] = useTransition();
 
   // Studio form state
   const [selectedDocType, setSelectedDocType] = useState<DocumentCategory>('BONAFIDE');
@@ -109,40 +118,62 @@ export function DocumentStudioManager({
   // Revocation modal state
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [revocationReasonInput, setRevocationReasonInput] = useState<string>('');
+  useEscapeKey(Boolean(revokingId), () => {
+    setRevokingId(null);
+    setRevocationReasonInput('');
+  });
 
   const handleIssueCertificate = () => {
-    const newRecord = issueCertificate({
-      documentType: selectedDocType,
-      studentOrStaffId: selectedStudent.id,
-      recipientName: selectedStudent.name,
-      admissionOrEmployeeNo: selectedStudent.admissionNo,
-      className: selectedStudent.className,
-      academicSession,
-      issuedBy: signatory,
-      reasonOrRemarks: customReason,
-    });
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await issueDocumentDispatchAction({
+        documentType: selectedDocType,
+        studentOrStaffId: selectedStudent.id,
+        recipientName: selectedStudent.name,
+        admissionOrEmployeeNo: selectedStudent.admissionNo,
+        className: selectedStudent.className,
+        academicSession,
+        issuedBy: signatory,
+        reasonOrRemarks: customReason,
+      });
+      if (!res.success || !res.records || !res.created) {
+        toast.error(res.error || 'Failed to issue certificate');
+        return;
+      }
 
-    setRecords([newRecord, ...records]);
-    setFeedback(`Successfully issued ${newRecord.dispatchNumber} for ${newRecord.recipientName}`);
-    setTimeout(() => setFeedback(null), 5000);
+      setRecords(res.records);
+      const msg = `Successfully issued ${res.created.dispatchNumber} for ${res.created.recipientName}`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   const handleConfirmRevocation = () => {
-    if (!revokingId || !revocationReasonInput.trim()) return;
+    if (!revokingId || !revocationReasonInput.trim() || isPending) return;
+    const targetId = revokingId;
+    const reason = revocationReasonInput.trim();
 
-    const { updatedRecords, revokedRecord } = revokeCertificate(
-      records,
-      revokingId,
-      revocationReasonInput.trim()
-    );
+    startTransition(async () => {
+      const res = await revokeDocumentDispatchAction({
+        recordId: targetId,
+        reason,
+      });
+      if (!res.success || !res.records) {
+        toast.error(res.error || 'Failed to revoke certificate');
+        return;
+      }
 
-    setRecords(updatedRecords);
-    setRevokingId(null);
-    setRevocationReasonInput('');
-    if (revokedRecord) {
-      setFeedback(`Certificate ${revokedRecord.dispatchNumber} has been REVOKED.`);
-      setTimeout(() => setFeedback(null), 5000);
-    }
+      setRecords(res.records);
+      setRevokingId(null);
+      setRevocationReasonInput('');
+      if (res.revokedRecord) {
+        const msg = `Certificate ${res.revokedRecord.dispatchNumber} has been REVOKED.`;
+        setFeedback(msg);
+        toast.success(msg);
+        setTimeout(() => setFeedback(null), 5000);
+      }
+    });
   };
 
   const handleVerify = () => {
@@ -334,11 +365,12 @@ export function DocumentStudioManager({
 
                 <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
                   <Button
+                    disabled={isPending}
                     onClick={handleIssueCertificate}
-                    className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center justify-center gap-2"
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center justify-center gap-2 disabled:opacity-60"
                   >
                     <PlusCircle className="h-4 w-4" />
-                    Issue & Enter in Dispatch Register
+                    {isPending ? 'Recording Issuance...' : 'Issue & Enter in Dispatch Register'}
                   </Button>
                   <a
                     href={getPdfRoute(selectedDocType, selectedStudent.id)}
@@ -579,8 +611,21 @@ export function DocumentStudioManager({
                 <tbody className="divide-y divide-slate-200 bg-white">
                   {filteredRecords.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-slate-400">
-                        No dispatch records found matching criteria.
+                      <td colSpan={7} className="py-8 text-center text-slate-500">
+                        <p className="text-xs mb-2">No dispatch records found matching criteria.</p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSearchQuery('');
+                            setCategoryFilter('ALL');
+                            setStatusFilter('ALL');
+                          }}
+                          className="text-xs"
+                        >
+                          Reset Filters
+                        </Button>
                       </td>
                     </tr>
                   ) : (
@@ -634,7 +679,7 @@ export function DocumentStudioManager({
                             onClick={() => {
                               setVerificationInput(r.verificationCode);
                               setActiveTab('verify');
-                              handleVerify();
+                              setVerificationResult(verifyCertificate(records, r.verificationCode));
                             }}
                           >
                             Verify
@@ -676,10 +721,11 @@ export function DocumentStudioManager({
                   />
                   <Button
                     size="sm"
-                    className="bg-rose-600 hover:bg-rose-700 text-white text-xs"
+                    disabled={isPending}
+                    className="bg-rose-600 hover:bg-rose-700 text-white text-xs disabled:opacity-60"
                     onClick={handleConfirmRevocation}
                   >
-                    Confirm Revoke
+                    {isPending ? 'Revoking...' : 'Confirm Revoke'}
                   </Button>
                   <Button
                     size="sm"

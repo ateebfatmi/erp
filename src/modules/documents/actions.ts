@@ -8,6 +8,18 @@ import {
   type PortalCertificateRequest,
   type PortalIssuedCertificate,
 } from '@/lib/database/repository';
+import type { DocumentCategory, IssuedCertificateRecord } from './dispatch';
+
+function safeRevalidateDocumentPaths() {
+  try {
+    revalidatePath('/portal/admin/certificates');
+    revalidatePath('/portal/admin/documents');
+    revalidatePath('/portal/student/certificates');
+    revalidatePath('/portal/parent/certificates');
+  } catch {
+    // Safe no-op in tests
+  }
+}
 
 export async function issueCertificateAction(payload: {
   studentName: string;
@@ -106,6 +118,72 @@ export async function approveCertificateRequestAction(requestId: string): Promis
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to approve certificate request.',
+    };
+  }
+}
+
+export async function issueDocumentDispatchAction(payload: {
+  documentType: DocumentCategory;
+  studentOrStaffId: string;
+  recipientName: string;
+  admissionOrEmployeeNo: string;
+  className: string;
+  academicSession: string;
+  issuedBy: string;
+  reasonOrRemarks: string;
+}): Promise<{
+  success: boolean;
+  created?: IssuedCertificateRecord;
+  records?: IssuedCertificateRecord[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'certificates:generate');
+    if (!payload.recipientName.trim()) {
+      return { success: false, error: 'Recipient name is required.' };
+    }
+    const res = await repository.issueDocumentDispatchRecord(auth.tenantId, {
+      ...payload,
+      recipientName: payload.recipientName.trim(),
+      issuedBy: payload.issuedBy.trim() || 'Principal Office',
+    });
+    safeRevalidateDocumentPaths();
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to issue official certificate.',
+    };
+  }
+}
+
+export async function revokeDocumentDispatchAction(payload: {
+  recordId: string;
+  reason: string;
+}): Promise<{
+  success: boolean;
+  revokedRecord?: IssuedCertificateRecord | null;
+  records?: IssuedCertificateRecord[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'certificates:generate');
+    if (!payload.reason.trim()) {
+      return { success: false, error: 'Mandatory revocation reason is required.' };
+    }
+    const res = await repository.revokeDocumentDispatchRecord(
+      auth.tenantId,
+      payload.recordId,
+      payload.reason
+    );
+    safeRevalidateDocumentPaths();
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to revoke issued document.',
     };
   }
 }

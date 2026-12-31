@@ -150,6 +150,13 @@ import {
   analyzeStockHealth,
   type StockItem,
 } from '@/modules/inventory/depreciation';
+import {
+  INITIAL_DISPATCH_RECORDS,
+  issueCertificate as issueStudioDocument,
+  revokeCertificate as revokeStudioDocument,
+  type DocumentCategory,
+  type IssuedCertificateRecord,
+} from '@/modules/documents/dispatch';
 
 export interface PortalInventoryPoResult {
   poNumber: string;
@@ -918,6 +925,7 @@ class ErpRepository {
   private boardLocCandidatesByTenant = new Map<string, LOCCandidate[]>();
   private libraryCirculationByTenant = new Map<string, PortalLibraryState>();
   private inventoryStocksByTenant = new Map<string, StockItem[]>();
+  private documentDispatchByTenant = new Map<string, IssuedCertificateRecord[]>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -1013,6 +1021,7 @@ class ErpRepository {
       this.boardLocCandidatesByTenant,
       this.libraryCirculationByTenant,
       this.inventoryStocksByTenant,
+      this.documentDispatchByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -6662,6 +6671,60 @@ class ErpRepository {
         unit: target.unit,
       },
       stocks: structuredClone(next),
+    };
+  }
+
+  async getDocumentDispatchRecords(tenantId: string): Promise<IssuedCertificateRecord[]> {
+    const records = await this.hydrateDomain<IssuedCertificateRecord[]>(
+      this.documentDispatchByTenant,
+      tenantId,
+      'document_studio_records',
+      () => structuredClone(INITIAL_DISPATCH_RECORDS)
+    );
+    return structuredClone(records);
+  }
+
+  async issueDocumentDispatchRecord(
+    tenantId: string,
+    payload: {
+      documentType: DocumentCategory;
+      studentOrStaffId: string;
+      recipientName: string;
+      admissionOrEmployeeNo: string;
+      className: string;
+      academicSession: string;
+      issuedBy: string;
+      reasonOrRemarks: string;
+    }
+  ): Promise<{ created: IssuedCertificateRecord; records: IssuedCertificateRecord[] }> {
+    const current = await this.getDocumentDispatchRecords(tenantId);
+    const created = issueStudioDocument(payload);
+    const next = [created, ...current];
+    await this.commitDomain(
+      this.documentDispatchByTenant,
+      tenantId,
+      'document_studio_records',
+      next
+    );
+    return { created: structuredClone(created), records: structuredClone(next) };
+  }
+
+  async revokeDocumentDispatchRecord(
+    tenantId: string,
+    recordId: string,
+    reason: string
+  ): Promise<{ revokedRecord: IssuedCertificateRecord | null; records: IssuedCertificateRecord[] }> {
+    const current = await this.getDocumentDispatchRecords(tenantId);
+    const { updatedRecords, revokedRecord } = revokeStudioDocument(current, recordId, reason.trim());
+    await this.commitDomain(
+      this.documentDispatchByTenant,
+      tenantId,
+      'document_studio_records',
+      updatedRecords
+    );
+    return {
+      revokedRecord: revokedRecord ? structuredClone(revokedRecord) : null,
+      records: structuredClone(updatedRecords),
     };
   }
 }

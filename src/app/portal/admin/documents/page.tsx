@@ -10,7 +10,10 @@ import {
 
 export default async function AdminDocumentsPage() {
   const auth = await getVerifiedAuthContext();
-  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const [enrollments, initialRecords] = await Promise.all([
+    repository.getEnrollments(auth.tenantId),
+    repository.getDocumentDispatchRecords(auth.tenantId),
+  ]);
 
   const studentOptions: StudentPreset[] = enrollments.map((enr) => {
     const fullName = enr.student?.full_name || 'Student';
@@ -47,7 +50,7 @@ export default async function AdminDocumentsPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <DocumentStudioManager studentOptions={studentOptions} />
+      <DocumentStudioManager studentOptions={studentOptions} initialRecords={initialRecords} />
     </div>
   );
 }
