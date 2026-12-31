@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,22 +15,30 @@ import {
 import {
   TeacherDiaryEntry,
   INITIAL_DIARY_ENTRIES,
-  verifyWeeklyDiaryBatch,
 } from '@/modules/academics/teacher-diary';
+import {
+  addTeacherDiaryEntryAction,
+  verifyTeacherDiaryWeekAction,
+} from '@/modules/academics/actions';
 
 interface Props {
   role?: 'teacher' | 'admin';
   teacherName?: string;
+  initialEntries?: TeacherDiaryEntry[];
 }
 
 export function TeacherDiaryManager({
   role = 'teacher',
   teacherName = 'Mrs. Sunita Deshmukh',
+  initialEntries,
 }: Props) {
-  const [entries, setEntries] = useState<TeacherDiaryEntry[]>(INITIAL_DIARY_ENTRIES);
+  const [entries, setEntries] = useState<TeacherDiaryEntry[]>(
+    initialEntries && initialEntries.length > 0 ? initialEntries : INITIAL_DIARY_ENTRIES
+  );
   const [selectedWeek, setSelectedWeek] = useState<number>(32);
   const [activeTab, setActiveTab] = useState<'logbook' | 'newEntry' | 'review'>('logbook');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   // New Diary Entry State
   const [newDate, setNewDate] = useState('2024-11-27');
@@ -51,45 +60,54 @@ export function TeacherDiaryManager({
 
   const handleAddEntry = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTopic) return;
+    if (!newTopic.trim()) return;
 
-    const newEntry: TeacherDiaryEntry = {
-      id: `dry-${Date.now()}`,
-      teacherId: 'emp-002',
-      teacherName,
-      weekNumber: selectedWeek,
-      date: newDate,
-      periodNo: newPeriod,
-      classGrade: newClass,
-      section: newSection,
-      subject: newSubject,
-      topicTaught: newTopic,
-      pedagogicalAid: newPedagogy || 'Textbook, blackboard diagrams & smart classroom display',
-      homeworkAssigned: newHomework || 'Complete exercise practice questions',
-      remedialNotes: newRemedial || 'Addressed individual student doubts post-lecture',
-      supervisorStatus: 'SUBMITTED',
-    };
+    startTransition(async () => {
+      const res = await addTeacherDiaryEntryAction({
+        teacherName,
+        weekNumber: selectedWeek,
+        date: newDate,
+        periodNo: newPeriod,
+        classGrade: newClass,
+        section: newSection,
+        subject: newSubject,
+        topicTaught: newTopic.trim(),
+        pedagogicalAid: newPedagogy,
+        homeworkAssigned: newHomework,
+        remedialNotes: newRemedial,
+      });
 
-    setEntries([...entries, newEntry]);
-    setNewTopic('');
-    setNewPedagogy('');
-    setNewHomework('');
-    setNewRemedial('');
-    setActiveTab('logbook');
-    setFeedback(`Period ${newPeriod} lecture log added to Weekly Diary for Class ${newClass}-${newSection}.`);
-    setTimeout(() => setFeedback(null), 5000);
+      if (!res.success || !res.entries) {
+        toast.error(res.error || 'Could not save teaching diary entry.');
+        return;
+      }
+
+      setEntries(res.entries);
+      setNewTopic('');
+      setNewPedagogy('');
+      setNewHomework('');
+      setNewRemedial('');
+      setActiveTab('logbook');
+      const msg = `Period ${newPeriod} lecture log saved to Weekly Diary for Class ${newClass}-${newSection}.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   const handleSignOff = () => {
-    const verified = verifyWeeklyDiaryBatch(weekEntries, supervisorRemark);
-    setEntries((prev) =>
-      prev.map((e) => {
-        const found = verified.find((v) => v.id === e.id);
-        return found || e;
-      })
-    );
-    setFeedback(`Academic Week ${selectedWeek} Teaching Diary digitally signed and approved by Principal.`);
-    setTimeout(() => setFeedback(null), 5000);
+    startTransition(async () => {
+      const res = await verifyTeacherDiaryWeekAction(selectedWeek, supervisorRemark);
+      if (!res.success || !res.entries) {
+        toast.error(res.error || 'Unable to verify weekly teaching diary.');
+        return;
+      }
+      setEntries(res.entries);
+      const msg = `Academic Week ${selectedWeek} Teaching Diary digitally signed and approved by Principal.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (
@@ -365,9 +383,10 @@ export function TeacherDiaryManager({
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
                 >
-                  Save Entry to Teaching Diary
+                  {isPending ? 'Saving Entry...' : 'Save Entry to Teaching Diary'}
                 </Button>
               </div>
             </form>

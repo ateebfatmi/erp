@@ -237,6 +237,23 @@ import {
   type CalendarEvent,
 } from '@/modules/academics/academic-calendar';
 import type { RouteStop } from '@/modules/transport/telematics';
+import {
+  INITIAL_DIARY_ENTRIES,
+  verifyWeeklyDiaryBatch,
+  type TeacherDiaryEntry,
+} from '@/modules/academics/teacher-diary';
+import {
+  INITIAL_HOUSE_EVENTS,
+  INITIAL_MEDAL_TALLIES,
+  recordEventResult,
+  type HouseEvent,
+  type HouseName,
+} from '@/modules/activities/house-system';
+
+export interface PortalHouseChampionshipState {
+  events: HouseEvent[];
+  tallies: Record<HouseName, { gold: number; silver: number; bronze: number }>;
+}
 
 export interface PortalBusTelemetryState {
   routeName: string;
@@ -479,6 +496,8 @@ class ErpRepository {
   private alumniSessionsByTenant = new Map<string, MentorshipSessionRequest[]>();
   private calendarEventsByTenant = new Map<string, CalendarEvent[]>();
   private busTelemetryByTenant = new Map<string, PortalBusTelemetryState>();
+  private teacherDiaryByTenant = new Map<string, TeacherDiaryEntry[]>();
+  private houseChampionshipByTenant = new Map<string, PortalHouseChampionshipState>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -553,6 +572,8 @@ class ErpRepository {
       this.alumniSessionsByTenant,
       this.calendarEventsByTenant,
       this.busTelemetryByTenant,
+      this.teacherDiaryByTenant,
+      this.houseChampionshipByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -4386,6 +4407,115 @@ class ErpRepository {
     };
     await this.commitDomain(this.busTelemetryByTenant, tenantId, 'gps_telemetry_state', next);
     return structuredClone(next);
+  }
+
+  // 15. Teacher Weekly Diary & Inter-House Championship Standings
+  async getTeacherDiaryEntries(tenantId: string): Promise<TeacherDiaryEntry[]> {
+    const list = await this.hydrateDomain(
+      this.teacherDiaryByTenant,
+      tenantId,
+      'teacher_diary_entries',
+      (): TeacherDiaryEntry[] => structuredClone(INITIAL_DIARY_ENTRIES)
+    );
+    return structuredClone(list);
+  }
+
+  async addTeacherDiaryEntry(
+    tenantId: string,
+    payload: Omit<TeacherDiaryEntry, 'id' | 'supervisorStatus'>
+  ): Promise<{ created: TeacherDiaryEntry; entries: TeacherDiaryEntry[] }> {
+    const current = await this.getTeacherDiaryEntries(tenantId);
+    const created: TeacherDiaryEntry = {
+      ...payload,
+      id: `dry-${Date.now()}`,
+      supervisorStatus: 'SUBMITTED',
+    };
+    const next = [...current, created];
+    await this.commitDomain(this.teacherDiaryByTenant, tenantId, 'teacher_diary_entries', next);
+    return { created: structuredClone(created), entries: structuredClone(next) };
+  }
+
+  async verifyTeacherDiaryWeek(
+    tenantId: string,
+    weekNumber: number,
+    supervisorRemarks: string
+  ): Promise<TeacherDiaryEntry[]> {
+    const current = await this.getTeacherDiaryEntries(tenantId);
+    const weekEntries = current.filter((e) => e.weekNumber === weekNumber);
+    const verified = verifyWeeklyDiaryBatch(weekEntries, supervisorRemarks);
+    const next = current.map((e) => verified.find((v) => v.id === e.id) || e);
+    await this.commitDomain(this.teacherDiaryByTenant, tenantId, 'teacher_diary_entries', next);
+    return structuredClone(next);
+  }
+
+  async getHouseChampionshipState(tenantId: string): Promise<PortalHouseChampionshipState> {
+    const state = await this.hydrateDomain(
+      this.houseChampionshipByTenant,
+      tenantId,
+      'house_championship_state',
+      (): PortalHouseChampionshipState => ({
+        events: structuredClone(INITIAL_HOUSE_EVENTS),
+        tallies: structuredClone(INITIAL_MEDAL_TALLIES),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async concludeHouseEvent(
+    tenantId: string,
+    payload: {
+      eventId: string;
+      firstHouse: HouseName;
+      secondHouse: HouseName;
+      thirdHouse: HouseName;
+      honorees: string[];
+    }
+  ): Promise<{
+    state: PortalHouseChampionshipState;
+    pointsAwarded: Record<HouseName, number>;
+    concludedTitle: string;
+  }> {
+    const current = await this.getHouseChampionshipState(tenantId);
+    const target = current.events.find((e) => e.id === payload.eventId);
+    if (!target) {
+      throw new Error('Selected Inter-House event not found.');
+    }
+    const { concludedEvent, pointsAwarded } = recordEventResult(
+      target,
+      payload.firstHouse,
+      payload.secondHouse,
+      payload.thirdHouse,
+      payload.honorees
+    );
+    const next: PortalHouseChampionshipState = {
+      events: current.events.map((ev) => (ev.id === concludedEvent.id ? concludedEvent : ev)),
+      tallies: {
+        ...current.tallies,
+        [payload.firstHouse]: {
+          ...current.tallies[payload.firstHouse],
+          gold: current.tallies[payload.firstHouse].gold + 1,
+        },
+        [payload.secondHouse]: {
+          ...current.tallies[payload.secondHouse],
+          silver: current.tallies[payload.secondHouse].silver + 1,
+        },
+        [payload.thirdHouse]: {
+          ...current.tallies[payload.thirdHouse],
+          bronze: current.tallies[payload.thirdHouse].bronze + 1,
+        },
+      },
+    };
+    await this.commitDomain(
+      this.houseChampionshipByTenant,
+      tenantId,
+      'house_championship_state',
+      next
+    );
+    return {
+      state: structuredClone(next),
+      pointsAwarded,
+      concludedTitle: concludedEvent.title,
+    };
   }
 }
 

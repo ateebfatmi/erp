@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,21 +23,31 @@ import {
   INITIAL_HOUSE_EVENTS,
   INITIAL_MEDAL_TALLIES,
   calculateMedalStandings,
-  recordEventResult,
 } from '@/modules/activities/house-system';
 import { SportsMeetManager } from './sports-meet-manager';
 import { StudentCouncilManager } from './student-council-manager';
 import { SahodayaManager } from './sahodaya-manager';
 import type { SahodayaEvent } from '@/modules/activities/sahodaya';
+import type { PortalHouseChampionshipState } from '@/lib/database/repository';
+import { concludeHouseEventAction } from '@/modules/activities/actions';
 
 interface Props {
   role?: 'admin' | 'student';
   initialSahodayaEvents?: SahodayaEvent[];
+  initialChampionship?: PortalHouseChampionshipState;
 }
 
-export function HouseManager({ role = 'admin', initialSahodayaEvents }: Props) {
-  const [events, setEvents] = useState<HouseEvent[]>(INITIAL_HOUSE_EVENTS);
-  const [tallies, setTallies] = useState(INITIAL_MEDAL_TALLIES);
+export function HouseManager({
+  role = 'admin',
+  initialSahodayaEvents,
+  initialChampionship,
+}: Props) {
+  const [events, setEvents] = useState<HouseEvent[]>(
+    initialChampionship?.events || INITIAL_HOUSE_EVENTS
+  );
+  const [tallies, setTallies] = useState(
+    initialChampionship?.tallies || INITIAL_MEDAL_TALLIES
+  );
   const [selectedEventToConclude, setSelectedEventToConclude] = useState<HouseEvent | null>(null);
   const [firstHouse, setFirstHouse] = useState<HouseName>('ASHOKA');
   const [secondHouse, setSecondHouse] = useState<HouseName>('TAGORE');
@@ -44,41 +55,44 @@ export function HouseManager({ role = 'admin', initialSahodayaEvents }: Props) {
   const [honoreeText, setHonoreeText] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'cock-house' | 'sports-day' | 'student-council' | 'sahodaya'>('cock-house');
+  const [isPending, startTransition] = useTransition();
 
   const standings = calculateMedalStandings(tallies);
 
   const handleConcludeEvent = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEventToConclude) return;
+    if (new Set([firstHouse, secondHouse, thirdHouse]).size < 3) {
+      toast.error('Please pick distinct houses for 1st, 2nd, and 3rd podium positions.');
+      return;
+    }
 
     const honorees = honoreeText.split(',').map((s) => s.trim()).filter(Boolean);
-    const { concludedEvent, pointsAwarded } = recordEventResult(
-      selectedEventToConclude,
-      firstHouse,
-      secondHouse,
-      thirdHouse,
-      honorees
-    );
+    const eventId = selectedEventToConclude.id;
 
-    // Update events
-    setEvents((prev) =>
-      prev.map((evt) => (evt.id === concludedEvent.id ? concludedEvent : evt))
-    );
+    startTransition(async () => {
+      const res = await concludeHouseEventAction({
+        eventId,
+        firstHouse,
+        secondHouse,
+        thirdHouse,
+        honorees,
+      });
 
-    // Update tallies
-    setTallies((prev) => ({
-      ...prev,
-      [firstHouse]: { ...prev[firstHouse], gold: prev[firstHouse].gold + 1 },
-      [secondHouse]: { ...prev[secondHouse], silver: prev[secondHouse].silver + 1 },
-      [thirdHouse]: { ...prev[thirdHouse], bronze: prev[thirdHouse].bronze + 1 },
-    }));
+      if (!res.success || !res.state || !res.pointsAwarded) {
+        toast.error(res.error || 'Unable to publish House Championship results.');
+        return;
+      }
 
-    setFeedback(
-      `Event "${concludedEvent.title}" concluded! Gold: ${firstHouse} (+${pointsAwarded[firstHouse]} pts), Silver: ${secondHouse} (+${pointsAwarded[secondHouse]} pts), Bronze: ${thirdHouse} (+${pointsAwarded[thirdHouse]} pts).`
-    );
-    setSelectedEventToConclude(null);
-    setHonoreeText('');
-    setTimeout(() => setFeedback(null), 5000);
+      setEvents(res.state.events);
+      setTallies(res.state.tallies);
+      const msg = `Event "${res.concludedTitle || 'Competition'}" concluded! Gold: ${firstHouse} (+${res.pointsAwarded[firstHouse]} pts), Silver: ${secondHouse} (+${res.pointsAwarded[secondHouse]} pts), Bronze: ${thirdHouse} (+${res.pointsAwarded[thirdHouse]} pts).`;
+      setFeedback(msg);
+      toast.success('House Championship podium standings updated!');
+      setSelectedEventToConclude(null);
+      setHonoreeText('');
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   return (
@@ -451,9 +465,10 @@ export function HouseManager({ role = 'admin', initialSahodayaEvents }: Props) {
                   <Button
                     type="submit"
                     size="sm"
+                    disabled={isPending}
                     className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
                   >
-                    Publish Results & Award Points
+                    {isPending ? 'Publishing...' : 'Publish Results & Award Points'}
                   </Button>
                 </div>
               </form>

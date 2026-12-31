@@ -2,10 +2,11 @@
 
 import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
-import { assertAuthorized } from '@/lib/permissions/evaluator';
+import { assertAuthorized, hasRolePermission } from '@/lib/permissions/evaluator';
 import { repository } from '@/lib/database/repository';
 import type { PtmSlot } from './ptm';
 import type { LessonPlan, SyllabusUnit } from './syllabus';
+import type { TeacherDiaryEntry } from './teacher-diary';
 
 export async function bookPtmSlotAction(payload: {
   slotId: string;
@@ -192,6 +193,95 @@ export async function saveSchoolSettingsAction(patch: {
     return {
       success: false as const,
       error: err instanceof Error ? err.message : 'Unable to save school settings.',
+    };
+  }
+}
+
+export async function addTeacherDiaryEntryAction(payload: {
+  teacherName: string;
+  weekNumber: number;
+  date: string;
+  periodNo: number;
+  classGrade: number;
+  section: string;
+  subject: string;
+  topicTaught: string;
+  pedagogicalAid?: string;
+  homeworkAssigned?: string;
+  remedialNotes?: string;
+}): Promise<{
+  success: boolean;
+  created?: TeacherDiaryEntry;
+  entries?: TeacherDiaryEntry[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    const canLog =
+      hasRolePermission(auth.roleKey, 'exams:enter_marks') ||
+      hasRolePermission(auth.roleKey, 'classes:manage');
+    if (!canLog) {
+      return { success: false, error: 'Only faculty or admins can log Teacher Diary entries.' };
+    }
+    if (!payload.topicTaught.trim()) {
+      return { success: false, error: 'Topic taught is required for the teaching diary.' };
+    }
+
+    const res = await repository.addTeacherDiaryEntry(auth.tenantId, {
+      teacherId: auth.userId || 'emp-002',
+      teacherName: payload.teacherName.trim() || 'Mrs. Sunita Deshmukh',
+      weekNumber: Number(payload.weekNumber) || 32,
+      date: payload.date,
+      periodNo: Math.min(8, Math.max(1, Number(payload.periodNo) || 1)),
+      classGrade: Math.min(12, Math.max(1, Number(payload.classGrade) || 10)),
+      section: payload.section.trim() || 'A',
+      subject: payload.subject.trim() || 'Mathematics',
+      topicTaught: payload.topicTaught.trim(),
+      pedagogicalAid:
+        payload.pedagogicalAid?.trim() || 'Textbook, blackboard diagrams & smart classroom display',
+      homeworkAssigned:
+        payload.homeworkAssigned?.trim() || 'Complete exercise practice questions',
+      remedialNotes:
+        payload.remedialNotes?.trim() || 'Addressed individual student doubts post-lecture',
+    });
+
+    try {
+      revalidatePath('/portal/teacher/diary');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, created: res.created, entries: res.entries };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to save teacher diary entry.',
+    };
+  }
+}
+
+export async function verifyTeacherDiaryWeekAction(
+  weekNumber: number,
+  supervisorRemarks: string
+): Promise<{ success: boolean; entries?: TeacherDiaryEntry[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:promote');
+    const entries = await repository.verifyTeacherDiaryWeek(
+      auth.tenantId,
+      weekNumber,
+      supervisorRemarks.trim() || 'Verified by Principal Office.'
+    );
+    try {
+      revalidatePath('/portal/teacher/diary');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, entries };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to verify weekly teaching diary.',
     };
   }
 }

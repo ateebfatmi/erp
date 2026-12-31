@@ -2,12 +2,16 @@ import React from 'react';
 import { BookOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveActiveFaculty } from '@/lib/portal/faculty-context';
 import { TeacherDiaryManager } from '@/components/modules/academics/teacher-diary-manager';
 
 export default async function TeacherDiaryPage() {
   const auth = await getVerifiedAuthContext();
-  const faculty = await resolveActiveFaculty(auth.tenantId);
+  const [faculty, initialEntries] = await Promise.all([
+    resolveActiveFaculty(auth.tenantId),
+    repository.getTeacherDiaryEntries(auth.tenantId),
+  ]);
   const facultyBadge = faculty
     ? `${faculty.full_name} (${faculty.designation_name})`
     : 'Mrs. Sunita Deshmukh (PGT Mathematics)';
@@ -39,6 +43,7 @@ export default async function TeacherDiaryPage() {
       <TeacherDiaryManager
         role="teacher"
         teacherName={faculty?.full_name || 'Mrs. Sunita Deshmukh'}
+        initialEntries={initialEntries}
       />
     </div>
   );

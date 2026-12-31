@@ -3,9 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { assertAuthorized, hasRolePermission } from '@/lib/permissions/evaluator';
-import { repository, type PortalEbsbState } from '@/lib/database/repository';
+import { repository, type PortalEbsbState, type PortalHouseChampionshipState } from '@/lib/database/repository';
 import type { EBSBPillar } from './ebsb';
 import type { AgeGroup, SahodayaCategory, SahodayaEvent } from './sahodaya';
+import type { HouseName } from './house-system';
 
 function isEducatorOrAdmin(roleKey: string): boolean {
   return (
@@ -165,6 +166,45 @@ export async function updateSahodayaEventAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to update Sahodaya event.',
+    };
+  }
+}
+
+export async function concludeHouseEventAction(payload: {
+  eventId: string;
+  firstHouse: HouseName;
+  secondHouse: HouseName;
+  thirdHouse: HouseName;
+  honorees: string[];
+}): Promise<{
+  success: boolean;
+  state?: PortalHouseChampionshipState;
+  pointsAwarded?: Record<HouseName, number>;
+  concludedTitle?: string;
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    if (!isEducatorOrAdmin(auth.roleKey)) {
+      return { success: false, error: 'Only faculty or administrators can publish podium results.' };
+    }
+    if (
+      new Set([payload.firstHouse, payload.secondHouse, payload.thirdHouse]).size < 3
+    ) {
+      return {
+        success: false,
+        error: '1st, 2nd, and 3rd podium positions must belong to distinct houses.',
+      };
+    }
+
+    const res = await repository.concludeHouseEvent(auth.tenantId, payload);
+    safeRevalidateActivities();
+    return { success: true, ...res };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to publish House Championship results.',
     };
   }
 }

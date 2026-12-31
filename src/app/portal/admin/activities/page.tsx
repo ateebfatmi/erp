@@ -9,7 +9,10 @@ import { HouseManager } from '@/components/modules/activities/house-manager';
 
 export default async function AdminActivitiesPage() {
   const auth = await getVerifiedAuthContext();
-  const sahodayaEvents = await repository.getSahodayaEvents(auth.tenantId);
+  const [sahodayaEvents, championship] = await Promise.all([
+    repository.getSahodayaEvents(auth.tenantId),
+    repository.getHouseChampionshipState(auth.tenantId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -46,7 +49,11 @@ export default async function AdminActivitiesPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <HouseManager role="admin" initialSahodayaEvents={sahodayaEvents} />
+      <HouseManager
+        role="admin"
+        initialSahodayaEvents={sahodayaEvents}
+        initialChampionship={championship}
+      />
     </div>
   );
 }
