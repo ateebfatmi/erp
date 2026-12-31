@@ -405,7 +405,11 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
         </div>
       </header>
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        role={effectiveRole}
+      />
     </>
   );
 }
