@@ -562,6 +562,7 @@ export function DocumentStudioManager({
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  aria-label="Search dispatch register"
                   placeholder="Search by student name, admission no, or dispatch code..."
                   className="pl-9 text-xs bg-white"
                 />

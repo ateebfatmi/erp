@@ -281,6 +281,7 @@ export function LibraryCirculationDesk({
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search library loans"
                 placeholder="Search title, accession, borrower..."
                 className="h-8 pl-8 text-xs w-52"
               />

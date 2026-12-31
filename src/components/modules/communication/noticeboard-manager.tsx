@@ -174,6 +174,7 @@ export function NoticeboardManager({
             <div className="relative md:col-span-2">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <Input
+                aria-label="Search circulars"
                 placeholder="Search circulars by title, circular no, or keyword..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}

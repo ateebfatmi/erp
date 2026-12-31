@@ -303,6 +303,7 @@ export function StaffAttendanceManager({
                   <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
                   <input
                     type="text"
+                    aria-label="Search faculty attendance"
                     placeholder="Search faculty or dept..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}

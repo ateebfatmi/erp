@@ -311,6 +311,7 @@ export function DoubleEntryLedgerViewer({
                   <Input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
+                    aria-label="Search vouchers"
                     placeholder="Search voucher no., narration, ledger..."
                     className="pl-8 h-8 text-xs w-60"
                   />

@@ -354,6 +354,7 @@ export function LessonPlanManager({ role = 'teacher', initialPlans }: Props) {
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
               <Input
+                aria-label="Search lesson plans"
                 placeholder="Search chapter, code or teacher..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}

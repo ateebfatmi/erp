@@ -443,6 +443,7 @@ export function StudentLibraryManager({
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  aria-label="Search library catalog"
                   placeholder="Search by book title, author, or ISBN..."
                   className="pl-9 text-xs bg-white"
                 />

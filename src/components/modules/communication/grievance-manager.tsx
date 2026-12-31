@@ -278,6 +278,7 @@ export function GrievanceManager({
                 <Input
                   value={ticketSearch}
                   onChange={(e) => setTicketSearch(e.target.value)}
+                  aria-label="Search grievance tickets"
                   placeholder="Search ticket no., student, subject..."
                   className="pl-8 h-8 text-xs"
                 />

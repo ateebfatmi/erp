@@ -591,6 +591,7 @@ export function UnifiedAcademicSetupHub({ initialTab = 'classes' }: UnifiedAcade
               </h3>
               <button
                 type="button"
+                aria-label="Close academic setup dialog"
                 onClick={() => setModalKind(null)}
                 className="text-slate-400 hover:text-slate-600"
               >

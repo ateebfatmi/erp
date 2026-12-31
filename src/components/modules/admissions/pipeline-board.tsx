@@ -288,6 +288,7 @@ export function AdmissionsPipelineBoard({
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search admission applicants"
                 placeholder="Search applicant or parent..."
                 className="h-8 pl-8 text-xs"
               />

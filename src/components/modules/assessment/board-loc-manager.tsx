@@ -255,6 +255,7 @@ export function BoardLOCManager({ initialCandidates }: BoardLOCManagerProps) {
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
           <Input
+            aria-label="Search Board LOC candidates"
             placeholder="Search candidate name, reg no, roll..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}

@@ -291,6 +291,7 @@ export function FeeConcessionsManager({
               <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
               <input
                 type="text"
+                aria-label="Search concession records"
                 placeholder="Search student, admission no, class..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}

@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   Cpu,
   Sparkles,
@@ -76,6 +77,9 @@ export function AtalTinkeringLabManager({
   const [showAddProjectModal, setShowAddProjectModal] = useState(false);
   const [showAddEquipmentModal, setShowAddEquipmentModal] = useState(false);
   const [showAddMocModal, setShowAddMocModal] = useState(false);
+  useEscapeKey(showAddProjectModal, () => setShowAddProjectModal(false));
+  useEscapeKey(showAddEquipmentModal, () => setShowAddEquipmentModal(false));
+  useEscapeKey(showAddMocModal, () => setShowAddMocModal(false));
 
   // Form states for new project
   const [projTitle, setProjTitle] = useState('');

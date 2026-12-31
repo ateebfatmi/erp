@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   HeartHandshake,
   Sparkles,
@@ -65,6 +66,9 @@ export function InclusiveResourceRoomManager({
   const [showAddSessionModal, setShowAddSessionModal] = useState(false);
   const [showAddEquipmentModal, setShowAddEquipmentModal] = useState(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+  useEscapeKey(showAddSessionModal, () => setShowAddSessionModal(false));
+  useEscapeKey(showAddEquipmentModal, () => setShowAddEquipmentModal(false));
+  useEscapeKey(showCheckoutModal, () => setShowCheckoutModal(false));
   const [selectedEquipmentForCheckout, setSelectedEquipmentForCheckout] = useState<SensoryEquipment | null>(null);
   const [checkoutStudentName, setCheckoutStudentName] = useState('');
   const [checkoutStudentId, setCheckoutStudentId] = useState('');
