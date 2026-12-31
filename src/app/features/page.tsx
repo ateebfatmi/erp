@@ -24,11 +24,19 @@ export default function FeaturesPage() {
           <GraduationCap className="h-5 w-5 text-blue-600" />
           <span>VidyaOS</span>
         </Link>
-        <Link href="/">
-          <Button variant="ghost" size="sm" className="gap-1 text-xs">
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/pricing" className="hidden sm:inline-block">
+            <Button variant="ghost" size="sm" className="text-xs">Pricing</Button>
+          </Link>
+          <Link href="/demo" className="hidden sm:inline-block">
+            <Button variant="ghost" size="sm" className="text-xs">Interactive Demo</Button>
+          </Link>
+          <Link href="/">
+            <Button variant="ghost" size="sm" className="gap-1 text-xs">
+              <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
+            </Button>
+          </Link>
+        </div>
       </nav>
 
       <div className="py-16 px-6 max-w-6xl mx-auto space-y-12">
@@ -54,6 +62,26 @@ export default function FeaturesPage() {
               </Card>
             );
           })}
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-base font-bold text-slate-900">Ready to see all 21 modules in action?</h2>
+            <p className="text-xs text-slate-500">
+              Explore the interactive sandbox or provision your school workspace in under 2 minutes.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link href="/demo">
+              <Button variant="outline" size="sm" className="text-xs font-semibold">
+                Try Live Demo
+              </Button>
+            </Link>
+            <Link href="/onboarding">
+              <Button size="sm" className="text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">
+                Start Free Onboarding
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
     </div>

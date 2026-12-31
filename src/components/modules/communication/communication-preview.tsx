@@ -72,10 +72,11 @@ export function CommunicationPreview() {
             <label className="block text-xs font-medium text-slate-700 mb-1">Select Official Template</label>
             <div className="space-y-1.5">
               {TEMPLATES.map((tmpl) => (
-                <div
+                <button
                   key={tmpl.id}
+                  type="button"
                   onClick={() => setSelectedTemplate(tmpl)}
-                  className={`p-3 rounded-lg border text-xs cursor-pointer transition-all ${
+                  className={`w-full text-left p-3 rounded-lg border text-xs cursor-pointer transition-all ${
                     selectedTemplate.id === tmpl.id
                       ? 'border-blue-600 bg-blue-50/70 font-semibold text-blue-900 shadow-2xs'
                       : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
@@ -87,7 +88,7 @@ export function CommunicationPreview() {
                       {tmpl.channel}
                     </Badge>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </div>
