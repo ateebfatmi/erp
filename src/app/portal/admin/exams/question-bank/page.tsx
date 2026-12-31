@@ -5,6 +5,15 @@ import { UnifiedExamHub } from '@/components/modules/assessment/unified-exam-hub
 
 export default async function AdminQuestionBankPage() {
   const auth = await getVerifiedAuthContext();
-  const initialQuestions = await repository.getQuestionBank(auth.tenantId);
-  return <UnifiedExamHub initialTab="question-bank" initialQuestions={initialQuestions} />;
+  const [initialQuestions, initialLocCandidates] = await Promise.all([
+    repository.getQuestionBank(auth.tenantId),
+    repository.getBoardLocCandidates(auth.tenantId),
+  ]);
+  return (
+    <UnifiedExamHub
+      initialTab="question-bank"
+      initialQuestions={initialQuestions}
+      initialLocCandidates={initialLocCandidates}
+    />
+  );
 }

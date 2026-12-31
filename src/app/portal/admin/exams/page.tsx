@@ -5,10 +5,11 @@ import { UnifiedExamHub } from '@/components/modules/assessment/unified-exam-hub
 
 export default async function ExamsPage() {
   const auth = await getVerifiedAuthContext();
-  const [examTerms, enrollments, initialQuestions] = await Promise.all([
+  const [examTerms, enrollments, initialQuestions, initialLocCandidates] = await Promise.all([
     repository.getExamTerms(auth.tenantId),
     repository.getEnrollments(auth.tenantId),
     repository.getQuestionBank(auth.tenantId),
+    repository.getBoardLocCandidates(auth.tenantId),
   ]);
 
   // Sample student: Aarav Mehta
@@ -24,6 +25,7 @@ export default async function ExamsPage() {
       sampleStudent={sampleStudent}
       marks={marks}
       initialQuestions={initialQuestions}
+      initialLocCandidates={initialLocCandidates}
     />
   );
 }

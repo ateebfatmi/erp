@@ -3,9 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { repository } from '@/lib/database/repository';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
-import { assertAuthorized } from '@/lib/permissions/evaluator';
+import { assertAuthorized, hasRolePermission } from '@/lib/permissions/evaluator';
 import type { BankQuestion, CognitiveLevel, QuestionType } from './question-bank';
 import type { CbtEvaluationResult } from './cbt-engine';
+import type { LOCCandidate } from './board-loc';
 
 export async function saveExamMarksAction(payload: {
   scheduleId: string;
@@ -89,6 +90,113 @@ export async function submitCbtExamAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to evaluate CBT attempt.',
+    };
+  }
+}
+
+function safeRevalidateLocPaths() {
+  try {
+    revalidatePath('/portal/admin/exams');
+    revalidatePath('/portal/admin/exams/loc');
+  } catch {
+    // Safe no-op in tests
+  }
+}
+
+export async function updateBoardLocCredentialsAction(payload: {
+  candidateId: string;
+  udisePEN: string;
+  aadharNumber: string;
+}): Promise<{ success: boolean; candidates?: LOCCandidate[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'exams:view_results');
+    const canEdit =
+      hasRolePermission(auth.roleKey, 'exams:enter_marks') ||
+      hasRolePermission(auth.roleKey, 'exams:publish');
+    if (!canEdit) {
+      return { success: false, error: 'Only faculty coordinators or administrators can edit LOC records.' };
+    }
+    const candidates = await repository.updateBoardLocCredentials(
+      auth.tenantId,
+      payload.candidateId,
+      payload.udisePEN,
+      payload.aadharNumber
+    );
+    safeRevalidateLocPaths();
+    return { success: true, candidates };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to update LOC identity credentials.',
+    };
+  }
+}
+
+export async function toggleBoardLocVerificationAction(payload: {
+  candidateId: string;
+  field: 'photoWithDateVerified' | 'signatureVerified';
+}): Promise<{ success: boolean; candidates?: LOCCandidate[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'exams:view_results');
+    const canEdit =
+      hasRolePermission(auth.roleKey, 'exams:enter_marks') ||
+      hasRolePermission(auth.roleKey, 'exams:publish');
+    if (!canEdit) {
+      return { success: false, error: 'Only faculty coordinators or administrators can verify candidate biometrics.' };
+    }
+    const candidates = await repository.toggleBoardLocVerification(
+      auth.tenantId,
+      payload.candidateId,
+      payload.field
+    );
+    safeRevalidateLocPaths();
+    return { success: true, candidates };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to update verification flag.',
+    };
+  }
+}
+
+export async function fixBoardLocMathConflictAction(
+  candidateId: string
+): Promise<{ success: boolean; candidates?: LOCCandidate[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'exams:view_results');
+    const canEdit =
+      hasRolePermission(auth.roleKey, 'exams:enter_marks') ||
+      hasRolePermission(auth.roleKey, 'exams:publish');
+    if (!canEdit) {
+      return { success: false, error: 'Only faculty coordinators or administrators can resolve subject conflicts.' };
+    }
+    const candidates = await repository.fixBoardLocMathConflict(auth.tenantId, candidateId);
+    safeRevalidateLocPaths();
+    return { success: true, candidates };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to resolve subject conflict.',
+    };
+  }
+}
+
+export async function approveBoardLocCandidateAction(
+  candidateId: string
+): Promise<{ success: boolean; candidates?: LOCCandidate[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'exams:publish');
+    const candidates = await repository.approveBoardLocCandidate(auth.tenantId, candidateId);
+    safeRevalidateLocPaths();
+    return { success: true, candidates };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Only the Principal or School Admin may approve and seal Board LOC records.',
     };
   }
 }

@@ -19,6 +19,7 @@ import { HolisticProgressManager } from '@/components/modules/assessment/holisti
 import { QuestionBankManager } from '@/components/modules/assessment/question-bank-manager';
 import { AdmitCardManager } from '@/components/modules/assessment/admit-card-manager';
 import type { BankQuestion } from '@/modules/assessment/question-bank';
+import type { LOCCandidate } from '@/modules/assessment/board-loc';
 
 export type ExamTabId = 'grading' | 'loc' | 'hpc' | 'question-bank' | 'admit-cards';
 
@@ -50,11 +51,13 @@ interface UnifiedExamHubProps {
   sampleStudent?: StudentEnrollment;
   marks?: ExamMark[];
   initialQuestions?: BankQuestion[];
+  initialLocCandidates?: LOCCandidate[];
 }
 
 export function UnifiedExamHub({
   initialTab = 'grading',
   initialQuestions,
+  initialLocCandidates,
   examTerms = [
     { id: 'term-1', name: 'Term 1 Mid-Term Examination', weightage_percent: 20, is_published: true },
     { id: 'term-2', name: 'Term 1 Final Examination', weightage_percent: 30, is_published: true },
@@ -287,7 +290,7 @@ export function UnifiedExamHub({
             </div>
             <Badge className="bg-blue-600 text-white text-[10px]">Portal Synced</Badge>
           </div>
-          <BoardLOCManager />
+          <BoardLOCManager initialCandidates={initialLocCandidates} />
         </div>
       )}
 

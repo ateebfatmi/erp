@@ -1,6 +1,19 @@
 import React from 'react';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { UnifiedExamHub } from '@/components/modules/assessment/unified-exam-hub';
 
-export default function AdminBoardLOCPage() {
-  return <UnifiedExamHub initialTab="loc" />;
+export default async function AdminBoardLOCPage() {
+  const auth = await getVerifiedAuthContext();
+  const [initialLocCandidates, initialQuestions] = await Promise.all([
+    repository.getBoardLocCandidates(auth.tenantId),
+    repository.getQuestionBank(auth.tenantId),
+  ]);
+  return (
+    <UnifiedExamHub
+      initialTab="loc"
+      initialLocCandidates={initialLocCandidates}
+      initialQuestions={initialQuestions}
+    />
+  );
 }

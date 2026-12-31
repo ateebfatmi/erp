@@ -137,6 +137,11 @@ import {
   type TransportRouteRecord,
 } from '@/modules/transport/routes';
 import {
+  INITIAL_LOC_CANDIDATES,
+  validateCandidateLOC,
+  type LOCCandidate,
+} from '@/modules/assessment/board-loc';
+import {
   createVisitorPass,
   issueStudentEarlyGatepass,
   confirmStudentExit,
@@ -693,6 +698,7 @@ class ErpRepository {
   private shwpWellnessByTenant = new Map<string, PortalShwpWellnessState>();
   private transportRoutesByTenant = new Map<string, TransportRouteRecord[]>();
   private safetyAuditByTenant = new Map<string, SafetyAuditItem[]>();
+  private boardLocCandidatesByTenant = new Map<string, LOCCandidate[]>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -785,6 +791,7 @@ class ErpRepository {
       this.shwpWellnessByTenant,
       this.transportRoutesByTenant,
       this.safetyAuditByTenant,
+      this.boardLocCandidatesByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -6075,6 +6082,111 @@ class ErpRepository {
         : c
     );
     await this.commitDomain(this.safetyAuditByTenant, tenantId, 'pocso_audit_checklist', next);
+    return structuredClone(next);
+  }
+
+  async getBoardLocCandidates(tenantId: string): Promise<LOCCandidate[]> {
+    const candidates = await this.hydrateDomain<LOCCandidate[]>(
+      this.boardLocCandidatesByTenant,
+      tenantId,
+      'board_loc_candidates',
+      () => structuredClone(INITIAL_LOC_CANDIDATES)
+    );
+    return structuredClone(candidates);
+  }
+
+  async updateBoardLocCredentials(
+    tenantId: string,
+    candidateId: string,
+    udisePEN: string,
+    aadharNumber: string
+  ): Promise<LOCCandidate[]> {
+    const current = await this.getBoardLocCandidates(tenantId);
+    const next = current.map((c) => {
+      if (c.id !== candidateId) return c;
+      const updated = { ...c, udisePEN: udisePEN.trim(), aadharNumber: aadharNumber.trim() };
+      const val = validateCandidateLOC(updated);
+      return {
+        ...updated,
+        validationStatus: val.isValid ? ('verified' as const) : ('data_error' as const),
+        validationErrors: val.errors,
+        feeAmount: val.calculatedFee,
+      };
+    });
+    await this.commitDomain(this.boardLocCandidatesByTenant, tenantId, 'board_loc_candidates', next);
+    return structuredClone(next);
+  }
+
+  async toggleBoardLocVerification(
+    tenantId: string,
+    candidateId: string,
+    field: 'photoWithDateVerified' | 'signatureVerified'
+  ): Promise<LOCCandidate[]> {
+    const current = await this.getBoardLocCandidates(tenantId);
+    const next = current.map((c) => {
+      if (c.id !== candidateId) return c;
+      const updated = { ...c, [field]: !c[field] };
+      const val = validateCandidateLOC(updated);
+      return {
+        ...updated,
+        validationStatus: val.isValid ? ('verified' as const) : ('data_error' as const),
+        validationErrors: val.errors,
+        feeAmount: val.calculatedFee,
+      };
+    });
+    await this.commitDomain(this.boardLocCandidatesByTenant, tenantId, 'board_loc_candidates', next);
+    return structuredClone(next);
+  }
+
+  async fixBoardLocMathConflict(tenantId: string, candidateId: string): Promise<LOCCandidate[]> {
+    const current = await this.getBoardLocCandidates(tenantId);
+    const next = current.map((c) => {
+      if (c.id !== candidateId) return c;
+      const cleanedSubjects = c.subjects.filter((s) => s.code !== '241');
+      if (!cleanedSubjects.some((s) => s.code === '087')) {
+        cleanedSubjects.push({
+          code: '087',
+          name: 'SOCIAL SCIENCE',
+          type: 'compulsory',
+          hasPractical: false,
+        });
+      }
+      if (!cleanedSubjects.some((s) => s.code === '002' || s.code === '085')) {
+        cleanedSubjects.push({
+          code: '002',
+          name: 'HINDI COURSE-A',
+          type: 'compulsory',
+          hasPractical: false,
+        });
+      }
+      const updated = {
+        ...c,
+        subjects: cleanedSubjects,
+        udisePEN: '21300450013',
+        aadharNumber: '998877665544',
+        photoWithDateVerified: true,
+        signatureVerified: true,
+      };
+      const val = validateCandidateLOC(updated);
+      return {
+        ...updated,
+        validationStatus: val.isValid ? ('verified' as const) : ('data_error' as const),
+        validationErrors: val.errors,
+        feeAmount: val.calculatedFee,
+      };
+    });
+    await this.commitDomain(this.boardLocCandidatesByTenant, tenantId, 'board_loc_candidates', next);
+    return structuredClone(next);
+  }
+
+  async approveBoardLocCandidate(tenantId: string, candidateId: string): Promise<LOCCandidate[]> {
+    const current = await this.getBoardLocCandidates(tenantId);
+    const next = current.map((c) =>
+      c.id === candidateId && c.validationErrors.length === 0
+        ? { ...c, validationStatus: 'approved_by_principal' as const }
+        : c
+    );
+    await this.commitDomain(this.boardLocCandidatesByTenant, tenantId, 'board_loc_candidates', next);
     return structuredClone(next);
   }
 }

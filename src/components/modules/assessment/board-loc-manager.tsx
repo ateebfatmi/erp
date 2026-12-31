@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useTransition } from 'react';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -19,20 +19,43 @@ import { Input } from '@/components/ui/input';
 import {
   LOCCandidate,
   INITIAL_LOC_CANDIDATES,
-  validateCandidateLOC,
   calculateLOCSummary,
   formatCWSNConcession,
   formatParikshaSangamRow,
 } from '@/modules/assessment/board-loc';
+import {
+  approveBoardLocCandidateAction,
+  fixBoardLocMathConflictAction,
+  toggleBoardLocVerificationAction,
+  updateBoardLocCredentialsAction,
+} from '@/modules/assessment/actions';
 
-export function BoardLOCManager() {
-  const [candidates, setCandidates] = useState<LOCCandidate[]>(INITIAL_LOC_CANDIDATES);
+interface BoardLOCManagerProps {
+  initialCandidates?: LOCCandidate[];
+}
+
+export function BoardLOCManager({ initialCandidates }: BoardLOCManagerProps) {
+  const [candidates, setCandidates] = useState<LOCCandidate[]>(
+    () => (initialCandidates && initialCandidates.length > 0 ? initialCandidates : INITIAL_LOC_CANDIDATES)
+  );
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [inspectingCandidateId, setInspectingCandidateId] = useState<string | null>(null);
   const [showPrintRoll, setShowPrintRoll] = useState<boolean>(false);
+  const [isPending, startTransition] = useTransition();
   const exportSeqRef = useRef(1);
+
+  useEffect(() => {
+    if (!inspectingCandidateId) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setInspectingCandidateId(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [inspectingCandidateId]);
 
   // Edit fields for candidate being inspected
   const [editPEN, setEditPEN] = useState<string>('');
@@ -59,24 +82,20 @@ export function BoardLOCManager() {
   const inspectedCandidate = candidates.find((c) => c.id === inspectingCandidateId);
 
   const handleSaveIdentityCredentials = (candidateId: string) => {
-    setCandidates((prev) =>
-      prev.map((c) => {
-        if (c.id !== candidateId) return c;
-        const updated = {
-          ...c,
-          udisePEN: editPEN.trim(),
-          aadharNumber: editAadhar.trim(),
-        };
-        const val = validateCandidateLOC(updated);
-        return {
-          ...updated,
-          validationStatus: val.isValid ? 'verified' : 'data_error',
-          validationErrors: val.errors,
-          feeAmount: val.calculatedFee,
-        };
-      })
-    );
-    toast.success('Updated U-DISE+ PEN & Aadhaar credentials and re-validated candidate against CBSE rules.');
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await updateBoardLocCredentialsAction({
+        candidateId,
+        udisePEN: editPEN,
+        aadharNumber: editAadhar,
+      });
+      if (!res.success || !res.candidates) {
+        toast.error(res.error || 'Failed to save LOC identity credentials');
+        return;
+      }
+      setCandidates(res.candidates);
+      toast.success('Updated U-DISE+ PEN & Aadhaar credentials and re-validated candidate against CBSE rules.');
+    });
   };
 
   const handleOpenInspect = (cand: LOCCandidate) => {
@@ -87,82 +106,70 @@ export function BoardLOCManager() {
 
   // Toggle Photo verification
   const handleTogglePhoto = (candidateId: string) => {
-    setCandidates((prev) =>
-      prev.map((c) => {
-        if (c.id !== candidateId) return c;
-        const updated = { ...c, photoWithDateVerified: !c.photoWithDateVerified };
-        const val = validateCandidateLOC(updated);
-        return {
-          ...updated,
-          validationStatus: val.isValid ? 'verified' : 'data_error',
-          validationErrors: val.errors,
-          feeAmount: val.calculatedFee,
-        };
-      })
-    );
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await toggleBoardLocVerificationAction({
+        candidateId,
+        field: 'photoWithDateVerified',
+      });
+      if (!res.success || !res.candidates) {
+        toast.error(res.error || 'Failed to update photo verification');
+        return;
+      }
+      setCandidates(res.candidates);
+      toast.success('Photo verification status updated.');
+    });
   };
 
   // Toggle Signature verification
   const handleToggleSignature = (candidateId: string) => {
-    setCandidates((prev) =>
-      prev.map((c) => {
-        if (c.id !== candidateId) return c;
-        const updated = { ...c, signatureVerified: !c.signatureVerified };
-        const val = validateCandidateLOC(updated);
-        return {
-          ...updated,
-          validationStatus: val.isValid ? 'verified' : 'data_error',
-          validationErrors: val.errors,
-          feeAmount: val.calculatedFee,
-        };
-      })
-    );
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await toggleBoardLocVerificationAction({
+        candidateId,
+        field: 'signatureVerified',
+      });
+      if (!res.success || !res.candidates) {
+        toast.error(res.error || 'Failed to update signature verification');
+        return;
+      }
+      setCandidates(res.candidates);
+      toast.success('Signature verification status updated.');
+    });
   };
 
   // Quick fix for Mathematics Conflict (e.g. remove Math Basic if both present)
   const handleFixMathConflict = (candidateId: string) => {
-    setCandidates((prev) =>
-      prev.map((c) => {
-        if (c.id !== candidateId) return c;
-        // Keep Math Standard 041, drop Math Basic 241
-        const cleanedSubjects = c.subjects.filter((s) => s.code !== '241');
-        // Add Social Science if missing to make 5 subjects
-        if (!cleanedSubjects.some((s) => s.code === '087')) {
-          cleanedSubjects.push({
-            code: '087',
-            name: 'SOCIAL SCIENCE',
-            type: 'compulsory',
-            hasPractical: false,
-          });
-        }
-        const updated = {
-          ...c,
-          subjects: cleanedSubjects,
-          udisePEN: '21300450013',
-          aadharNumber: '998877665544',
-          photoWithDateVerified: true,
-          signatureVerified: true,
-        };
-        const val = validateCandidateLOC(updated);
-        return {
-          ...updated,
-          validationStatus: val.isValid ? 'verified' : 'data_error',
-          validationErrors: val.errors,
-          feeAmount: val.calculatedFee,
-        };
-      })
-    );
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await fixBoardLocMathConflictAction(candidateId);
+      if (!res.success || !res.candidates) {
+        toast.error(res.error || 'Failed to resolve subject conflict');
+        return;
+      }
+      setCandidates(res.candidates);
+      const updated = res.candidates.find((c) => c.id === candidateId);
+      if (updated) {
+        setEditPEN(updated.udisePEN);
+        setEditAadhar(updated.aadharNumber);
+      }
+      toast.success('Resolved Mathematics subject conflict and re-validated CBSE LOC rules.');
+    });
   };
 
   // Approve & Seal candidate
   const handleApproveByPrincipal = (candidateId: string) => {
-    setCandidates((prev) =>
-      prev.map((c) => {
-        if (c.id !== candidateId) return c;
-        return { ...c, validationStatus: 'approved_by_principal' };
-      })
-    );
-    setInspectingCandidateId(null);
+    if (isPending) return;
+    startTransition(async () => {
+      const res = await approveBoardLocCandidateAction(candidateId);
+      if (!res.success || !res.candidates) {
+        toast.error(res.error || 'Unable to seal candidate LOC record');
+        return;
+      }
+      setCandidates(res.candidates);
+      setInspectingCandidateId(null);
+      toast.success('Candidate Board LOC record sealed by Principal Office.');
+    });
   };
 
   // Export CSV
@@ -358,7 +365,27 @@ export function BoardLOCManager() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredCandidates.map((cand) => (
+                {filteredCandidates.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-8 text-center text-slate-500">
+                      <p className="text-xs font-medium mb-2">No Board LOC candidates match your current filters.</p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setSelectedClass('all');
+                          setSelectedStatus('all');
+                        }}
+                        className="text-xs"
+                      >
+                        Reset Filters
+                      </Button>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredCandidates.map((cand) => (
                   <tr key={cand.id} className="hover:bg-slate-50/50">
                     <td className="p-3">
                       <div className="font-bold text-slate-900">{cand.candidateName}</div>
@@ -439,7 +466,8 @@ export function BoardLOCManager() {
                       </Button>
                     </td>
                   </tr>
-                ))}
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -461,6 +489,8 @@ export function BoardLOCManager() {
                 </p>
               </div>
               <button
+                type="button"
+                aria-label="Close LOC inspection modal"
                 onClick={() => setInspectingCandidateId(null)}
                 className="text-slate-400 hover:text-slate-600 font-bold"
               >
@@ -527,10 +557,11 @@ export function BoardLOCManager() {
                     type="button"
                     size="sm"
                     variant="outline"
+                    disabled={isPending}
                     onClick={() => handleSaveIdentityCredentials(inspectedCandidate.id)}
-                    className="h-8 text-[11px] shrink-0 text-blue-700 border-blue-200 hover:bg-blue-50"
+                    className="h-8 text-[11px] shrink-0 text-blue-700 border-blue-200 hover:bg-blue-50 disabled:opacity-60"
                   >
-                    Save
+                    {isPending ? 'Saving...' : 'Save'}
                   </Button>
                 </div>
               </div>
@@ -622,11 +653,12 @@ export function BoardLOCManager() {
                 {inspectedCandidate.validationErrors.length === 0 && (
                   <Button
                     size="sm"
-                    className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                    disabled={isPending}
+                    className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-60"
                     onClick={() => handleApproveByPrincipal(inspectedCandidate.id)}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                    Approve & Seal for Pariksha Sangam
+                    {isPending ? 'Sealing...' : 'Approve & Seal for Pariksha Sangam'}
                   </Button>
                 )}
               </div>
