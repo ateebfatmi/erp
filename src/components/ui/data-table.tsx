@@ -438,6 +438,20 @@ export function DataTable<T extends object>({
                       </div>
                       <p className="text-sm font-semibold text-slate-800">{emptyTitle}</p>
                       <p className="text-xs text-slate-500 max-w-sm">{emptyMessage}</p>
+                      {searchQuery.trim() && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setSearchQuery('');
+                            setCurrentPage(1);
+                          }}
+                          className="mt-2 h-7 text-xs"
+                        >
+                          Clear search filter
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -466,6 +480,7 @@ export function DataTable<T extends object>({
                           <button
                             type="button"
                             disabled={!isSelectable}
+                            aria-label={`Select row ${key}`}
                             onClick={() => toggleSelectRow(key)}
                             className={cn(
                               'text-slate-400 hover:text-indigo-600 focus:outline-none',

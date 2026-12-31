@@ -725,7 +725,8 @@ export function AtalTinkeringLabManager({
               </h3>
               <button
                 onClick={() => setShowAddProjectModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
+                aria-label="Close dialog"
+                className="text-slate-400 hover:text-slate-600 text-sm font-bold p-1 rounded focus:outline-none focus:ring-2 focus:ring-slate-400"
               >
                 ✕
               </button>
@@ -869,7 +870,8 @@ export function AtalTinkeringLabManager({
               </h3>
               <button
                 onClick={() => setShowAddEquipmentModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
+                aria-label="Close dialog"
+                className="text-slate-400 hover:text-slate-600 text-sm font-bold p-1 rounded focus:outline-none focus:ring-2 focus:ring-slate-400"
               >
                 ✕
               </button>
@@ -968,7 +970,8 @@ export function AtalTinkeringLabManager({
               </h3>
               <button
                 onClick={() => setShowAddMocModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
+                aria-label="Close dialog"
+                className="text-slate-400 hover:text-slate-600 text-sm font-bold p-1 rounded focus:outline-none focus:ring-2 focus:ring-slate-400"
               >
                 ✕
               </button>

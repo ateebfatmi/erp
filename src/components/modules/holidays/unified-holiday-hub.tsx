@@ -378,7 +378,12 @@ export function UnifiedHolidayHub({
                 <Calendar className="h-4 w-4 text-blue-600" />
                 Add School Holiday
               </CardTitle>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                aria-label="Close Add School Holiday dialog"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded"
+              >
                 ✕
               </button>
             </CardHeader>

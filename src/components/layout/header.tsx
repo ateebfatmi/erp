@@ -216,6 +216,8 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
         e.preventDefault();
         setNotifOpen(false);
         setPaletteOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setNotifOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -306,6 +308,7 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
               <select
                 value={effectiveRole}
                 onChange={(e) => handleRoleChange(e.target.value)}
+                aria-label="Switch active portal view"
                 className="bg-transparent font-bold text-blue-900 text-xs cursor-pointer focus:outline-none"
               >
                 <option value="school_admin">School Admin</option>

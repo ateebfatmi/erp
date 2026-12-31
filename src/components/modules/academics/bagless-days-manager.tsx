@@ -789,7 +789,8 @@ export function BaglessDaysManager({ role = 'admin', initialState }: Props) {
               </div>
               <button
                 onClick={() => setSelectedCertLog(null)}
-                className="text-slate-400 hover:text-slate-600 font-bold"
+                aria-label="Close modal"
+                className="text-slate-400 hover:text-slate-600 font-bold p-1 rounded"
               >
                 ✕
               </button>

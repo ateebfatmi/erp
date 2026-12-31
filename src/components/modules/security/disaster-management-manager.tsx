@@ -673,7 +673,8 @@ export function DisasterManagementManager({
               </h3>
               <button
                 onClick={() => setShowAddDrillModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
+                aria-label="Close dialog"
+                className="text-slate-400 hover:text-slate-600 text-sm font-bold p-1 rounded focus:outline-none focus:ring-2 focus:ring-slate-400"
               >
                 ✕
               </button>
@@ -809,7 +810,8 @@ export function DisasterManagementManager({
               </h3>
               <button
                 onClick={() => setShowAddCertModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
+                aria-label="Close dialog"
+                className="text-slate-400 hover:text-slate-600 text-sm font-bold p-1 rounded focus:outline-none focus:ring-2 focus:ring-slate-400"
               >
                 ✕
               </button>
@@ -911,7 +913,8 @@ export function DisasterManagementManager({
               </h3>
               <button
                 onClick={() => setShowAddEquipmentModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
+                aria-label="Close dialog"
+                className="text-slate-400 hover:text-slate-600 text-sm font-bold p-1 rounded focus:outline-none focus:ring-2 focus:ring-slate-400"
               >
                 ✕
               </button>

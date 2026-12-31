@@ -111,6 +111,7 @@ export function CwsnIepManager({ role = 'admin', initialProfiles }: CwsnIepManag
           <button
             type="button"
             onClick={() => setNotification(null)}
+            aria-label="Dismiss notification"
             className="text-emerald-700 hover:text-emerald-950 font-bold"
           >
             &times;
@@ -414,6 +415,7 @@ export function CwsnIepManager({ role = 'admin', initialProfiles }: CwsnIepManag
               <button
                 type="button"
                 onClick={() => setEditingGoal(null)}
+                aria-label="Close IEP goal dialog"
                 className="text-slate-400 hover:text-slate-700 font-bold text-lg"
               >
                 &times;
