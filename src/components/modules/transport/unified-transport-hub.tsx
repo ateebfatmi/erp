@@ -11,18 +11,21 @@ import { TransportTripsManager } from '@/components/modules/transport/transport-
 import type {
   PortalBusTelemetryState,
   PortalFleetMaintenanceState,
+  PortalTransportTripsState,
 } from '@/lib/database/repository';
 
 interface UnifiedTransportHubProps {
   initialTab?: 'telematics' | 'routes' | 'maintenance' | 'trips';
   initialTelemetry?: PortalBusTelemetryState;
   initialMaintenance?: PortalFleetMaintenanceState;
+  initialTripsState?: PortalTransportTripsState;
 }
 
 export function UnifiedTransportHub({
   initialTab = 'telematics',
   initialTelemetry,
   initialMaintenance,
+  initialTripsState,
 }: UnifiedTransportHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
@@ -82,7 +85,7 @@ export function UnifiedTransportHub({
 
       {activeTab === 'maintenance' && <FleetMaintenanceManager initialState={initialMaintenance} />}
 
-      {activeTab === 'trips' && <TransportTripsManager />}
+      {activeTab === 'trips' && <TransportTripsManager initialState={initialTripsState} />}
     </div>
   );
 }

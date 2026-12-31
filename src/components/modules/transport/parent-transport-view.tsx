@@ -33,10 +33,12 @@ export function ParentTransportView({
   studentName = 'Aarav Mehta',
   classSection = 'Class 10-A',
   liveTelemetry,
+  initialAlerts,
 }: {
   studentName?: string;
   classSection?: string;
   liveTelemetry?: PortalBusTelemetryState;
+  initialAlerts?: TransportAlert[];
 }) {
   const [telematics] = useState<LiveBusTelematics>(() => ({
     ...INITIAL_BUS_TELEMATICS,
@@ -47,7 +49,9 @@ export function ParentTransportView({
       classSection,
     },
   }));
-  const [alerts, setAlerts] = useState<TransportAlert[]>(INITIAL_TRANSPORT_ALERTS);
+  const [alerts, setAlerts] = useState<TransportAlert[]>(
+    initialAlerts && initialAlerts.length > 0 ? initialAlerts : INITIAL_TRANSPORT_ALERTS
+  );
   const [activeShift, setActiveShift] = useState<'MORNING' | 'AFTERNOON'>('MORNING');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isSosPending, startSosTransition] = useTransition();

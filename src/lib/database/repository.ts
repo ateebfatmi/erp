@@ -278,6 +278,30 @@ import {
   type MentorOfChangeSession,
   type PrototypeStage,
 } from '@/modules/academics/atal-tinkering-lab';
+import {
+  INITIAL_TRANSPORT_ALERTS,
+  createDelayBroadcast,
+  evaluateGeofenceProximity,
+  evaluateSpeedCompliance,
+  type DelayReason,
+  type TransportAlert,
+} from '@/modules/transport/delay-broadcast';
+import {
+  INITIAL_FUEL_LOGS as INITIAL_TRIP_FUEL_LOGS,
+  INITIAL_TRIP_SHEETS,
+  concludeTripSheet,
+  dispatchTripSheet,
+  logFuelRefill,
+  type FuelRefillLog,
+  type TransportTripSheet,
+  type TripShift,
+} from '@/modules/transport/trip-sheets';
+
+export interface PortalTransportTripsState {
+  trips: TransportTripSheet[];
+  fuelLogs: FuelRefillLog[];
+  alerts: TransportAlert[];
+}
 
 export interface PortalBaglessDaysState {
   sessions: BaglessDaySession[];
@@ -596,6 +620,7 @@ class ErpRepository {
   private fleetMaintenanceByTenant = new Map<string, PortalFleetMaintenanceState>();
   private baglessDaysByTenant = new Map<string, PortalBaglessDaysState>();
   private atlStateByTenant = new Map<string, PortalAtlState>();
+  private transportTripsByTenant = new Map<string, PortalTransportTripsState>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -679,6 +704,7 @@ class ErpRepository {
       this.fleetMaintenanceByTenant,
       this.baglessDaysByTenant,
       this.atlStateByTenant,
+      this.transportTripsByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -5303,6 +5329,155 @@ class ErpRepository {
     };
     await this.commitDomain(this.atlStateByTenant, tenantId, 'atl_robotics_state', next);
     return structuredClone(next);
+  }
+
+  // 20. Daily Bus Trip Sheets, Fuel Refills & Live Parent Delay Alerts
+  async getTransportTripsState(tenantId: string): Promise<PortalTransportTripsState> {
+    const state = await this.hydrateDomain(
+      this.transportTripsByTenant,
+      tenantId,
+      'transport_trip_state',
+      (): PortalTransportTripsState => ({
+        trips: structuredClone(INITIAL_TRIP_SHEETS),
+        fuelLogs: structuredClone(INITIAL_TRIP_FUEL_LOGS),
+        alerts: structuredClone(INITIAL_TRANSPORT_ALERTS),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async dispatchTransportTrip(
+    tenantId: string,
+    payload: {
+      busId: string;
+      registrationNo: string;
+      routeNumber: string;
+      shift: TripShift;
+      driverName: string;
+      conductorName: string;
+      breathalyzerTest: 'PASS' | 'FAIL';
+      odometerStartKm: number;
+      departureTime: string;
+      studentsBoardedCount: number;
+      busCapacity: number;
+    }
+  ): Promise<{ created: TransportTripSheet; state: PortalTransportTripsState }> {
+    const current = await this.getTransportTripsState(tenantId);
+    const created = dispatchTripSheet({
+      ...payload,
+      tripDate: new Date().toISOString().split('T')[0],
+      driverFitnessVerifiedBy: 'Security Lead R.P. Yadav',
+    });
+    const next: PortalTransportTripsState = {
+      ...current,
+      trips: [created, ...current.trips],
+    };
+    await this.commitDomain(this.transportTripsByTenant, tenantId, 'transport_trip_state', next);
+    return { created: structuredClone(created), state: structuredClone(next) };
+  }
+
+  async concludeTransportTrip(
+    tenantId: string,
+    tripId: string,
+    endKm: number,
+    arrivalTime: string
+  ): Promise<{ finished: TransportTripSheet; state: PortalTransportTripsState }> {
+    const current = await this.getTransportTripsState(tenantId);
+    const target = current.trips.find((t) => t.id === tripId);
+    if (!target) {
+      throw new Error('Selected bus trip manifest not found.');
+    }
+    const finished = concludeTripSheet(target, endKm, arrivalTime);
+    const next: PortalTransportTripsState = {
+      ...current,
+      trips: current.trips.map((t) => (t.id === finished.id ? finished : t)),
+    };
+    await this.commitDomain(this.transportTripsByTenant, tenantId, 'transport_trip_state', next);
+    return { finished: structuredClone(finished), state: structuredClone(next) };
+  }
+
+  async logTransportTripFuel(
+    tenantId: string,
+    payload: {
+      busId: string;
+      registrationNo: string;
+      odometerKmAtRefill: number;
+      litresFilled: number;
+      pricePerLitre: number;
+      fuelBunkBillNo: string;
+      driverSignOff: string;
+    }
+  ): Promise<{ created: FuelRefillLog; state: PortalTransportTripsState }> {
+    const current = await this.getTransportTripsState(tenantId);
+    const lastLog = current.fuelLogs.find((f) => f.busId === payload.busId);
+    const created = logFuelRefill({
+      ...payload,
+      refillDate: new Date().toISOString().split('T')[0],
+      previousOdometerKm: lastLog?.odometerKmAtRefill,
+    });
+    const next: PortalTransportTripsState = {
+      ...current,
+      fuelLogs: [created, ...current.fuelLogs],
+    };
+    await this.commitDomain(this.transportTripsByTenant, tenantId, 'transport_trip_state', next);
+    return { created: structuredClone(created), state: structuredClone(next) };
+  }
+
+  async createTransportAlertRecord(
+    tenantId: string,
+    payload:
+      | {
+          kind: 'DELAY';
+          routeId: string;
+          busNumber: string;
+          delayMinutes: number;
+          reason: DelayReason;
+          customNote: string;
+          affectedStops: string[];
+        }
+      | { kind: 'GEOFENCE'; routeId: string; busNumber: string; stopName: string }
+      | { kind: 'SPEED'; routeId: string; busNumber: string; currentSpeedKmh: number }
+  ): Promise<{ created: TransportAlert | null; state: PortalTransportTripsState }> {
+    const current = await this.getTransportTripsState(tenantId);
+    let created: TransportAlert | null = null;
+    if (payload.kind === 'DELAY') {
+      created = createDelayBroadcast({
+        routeId: payload.routeId,
+        busNumber: payload.busNumber,
+        delayMinutes: payload.delayMinutes,
+        reason: payload.reason,
+        customNote: payload.customNote,
+        affectedStops:
+          payload.affectedStops.length > 0 ? payload.affectedStops : ['All Route Stops'],
+        broadcastBy: 'Transport Control Room Supervisor',
+      });
+    } else if (payload.kind === 'GEOFENCE') {
+      const geo = evaluateGeofenceProximity({
+        distanceToStopMeters: 450,
+        busNumber: payload.busNumber,
+        routeId: payload.routeId,
+        stopName: payload.stopName,
+      });
+      created = geo.alert ?? null;
+    } else {
+      const speedCheck = evaluateSpeedCompliance({
+        currentSpeedKmh: payload.currentSpeedKmh,
+        busNumber: payload.busNumber,
+        routeId: payload.routeId,
+        speedLimitKmh: 40,
+      });
+      created = speedCheck.speedAlert ?? null;
+    }
+
+    if (!created) {
+      return { created: null, state: structuredClone(current) };
+    }
+    const next: PortalTransportTripsState = {
+      ...current,
+      alerts: [created, ...current.alerts],
+    };
+    await this.commitDomain(this.transportTripsByTenant, tenantId, 'transport_trip_state', next);
+    return { created: structuredClone(created), state: structuredClone(next) };
   }
 }
 

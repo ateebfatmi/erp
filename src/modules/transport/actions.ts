@@ -7,8 +7,11 @@ import {
   repository,
   type PortalBusTelemetryState,
   type PortalFleetMaintenanceState,
+  type PortalTransportTripsState,
 } from '@/lib/database/repository';
 import type { FuelLogEntry } from './maintenance';
+import type { DelayReason, TransportAlert } from './delay-broadcast';
+import type { FuelRefillLog, TransportTripSheet, TripShift } from './trip-sheets';
 
 function safeRevalidateTransport() {
   try {
@@ -133,6 +136,7 @@ function safeRevalidateFleet() {
     revalidatePath('/portal/admin/transport/maintenance');
     revalidatePath('/portal/admin/transport/routes');
     revalidatePath('/portal/admin/transport/trips');
+    revalidatePath('/portal/parent/transport');
   } catch {
     // Safe no-op in tests
   }
@@ -177,6 +181,123 @@ export async function completeFleetJobCardAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to complete vehicle service card.',
+    };
+  }
+}
+
+export async function dispatchTransportTripAction(payload: {
+  busId: string;
+  registrationNo: string;
+  routeNumber: string;
+  shift: TripShift;
+  driverName: string;
+  conductorName: string;
+  breathalyzerTest: 'PASS' | 'FAIL';
+  odometerStartKm: number;
+  departureTime: string;
+  studentsBoardedCount: number;
+  busCapacity: number;
+}): Promise<{
+  success: boolean;
+  created?: TransportTripSheet;
+  state?: PortalTransportTripsState;
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'transport:manage');
+    const res = await repository.dispatchTransportTrip(auth.tenantId, payload);
+    safeRevalidateFleet();
+    return { success: true, created: res.created, state: res.state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to dispatch bus trip.',
+    };
+  }
+}
+
+export async function concludeTransportTripAction(
+  tripId: string,
+  endKm: number,
+  arrivalTime: string
+): Promise<{
+  success: boolean;
+  finished?: TransportTripSheet;
+  state?: PortalTransportTripsState;
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'transport:manage');
+    const res = await repository.concludeTransportTrip(auth.tenantId, tripId, endKm, arrivalTime);
+    safeRevalidateFleet();
+    return { success: true, finished: res.finished, state: res.state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to conclude bus trip.',
+    };
+  }
+}
+
+export async function logTransportTripFuelAction(payload: {
+  busId: string;
+  registrationNo: string;
+  odometerKmAtRefill: number;
+  litresFilled: number;
+  pricePerLitre: number;
+  fuelBunkBillNo: string;
+  driverSignOff: string;
+}): Promise<{
+  success: boolean;
+  created?: FuelRefillLog;
+  state?: PortalTransportTripsState;
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'transport:manage');
+    const res = await repository.logTransportTripFuel(auth.tenantId, payload);
+    safeRevalidateFleet();
+    return { success: true, created: res.created, state: res.state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to log diesel refill receipt.',
+    };
+  }
+}
+
+export async function broadcastTransportAlertAction(
+  payload:
+    | {
+        kind: 'DELAY';
+        routeId: string;
+        busNumber: string;
+        delayMinutes: number;
+        reason: DelayReason;
+        customNote: string;
+        affectedStops: string[];
+      }
+    | { kind: 'GEOFENCE'; routeId: string; busNumber: string; stopName: string }
+    | { kind: 'SPEED'; routeId: string; busNumber: string; currentSpeedKmh: number }
+): Promise<{
+  success: boolean;
+  created?: TransportAlert | null;
+  state?: PortalTransportTripsState;
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'transport:manage');
+    const res = await repository.createTransportAlertRecord(auth.tenantId, payload);
+    safeRevalidateFleet();
+    return { success: true, created: res.created, state: res.state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to broadcast transport alert.',
     };
   }
 }

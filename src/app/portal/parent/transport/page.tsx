@@ -14,10 +14,12 @@ export default async function ParentTransportPage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const [{ child, childrenOptions, childName, classLabel }, liveTelemetry] = await Promise.all([
-    resolveParentChildContext(auth.tenantId, resolved.childId),
-    repository.getBusTelemetry(auth.tenantId),
-  ]);
+  const [{ child, childrenOptions, childName, classLabel }, liveTelemetry, tripsState] =
+    await Promise.all([
+      resolveParentChildContext(auth.tenantId, resolved.childId),
+      repository.getBusTelemetry(auth.tenantId),
+      repository.getTransportTripsState(auth.tenantId),
+    ]);
 
   return (
     <div className="space-y-6">
@@ -50,6 +52,7 @@ export default async function ParentTransportPage({
         studentName={childName}
         classSection={classLabel}
         liveTelemetry={liveTelemetry}
+        initialAlerts={tripsState.alerts}
       />
     </div>
   );

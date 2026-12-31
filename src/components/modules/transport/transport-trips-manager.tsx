@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -23,9 +23,6 @@ import {
   TransportAlert,
   DelayReason,
   INITIAL_TRANSPORT_ALERTS,
-  createDelayBroadcast,
-  evaluateGeofenceProximity,
-  evaluateSpeedCompliance,
 } from '@/modules/transport/delay-broadcast';
 import {
   TransportTripSheet,
@@ -34,10 +31,14 @@ import {
   MileageHealth,
   INITIAL_TRIP_SHEETS,
   INITIAL_FUEL_LOGS,
-  dispatchTripSheet,
-  concludeTripSheet,
-  logFuelRefill,
 } from '@/modules/transport/trip-sheets';
+import {
+  broadcastTransportAlertAction,
+  concludeTransportTripAction,
+  dispatchTransportTripAction,
+  logTransportTripFuelAction,
+} from '@/modules/transport/actions';
+import type { PortalTransportTripsState } from '@/lib/database/repository';
 
 const MILEAGE_BADGES: Record<MileageHealth, { label: string; badge: string }> = {
   OPTIMAL: { label: 'Optimal (>= 4.5 km/L)', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
@@ -45,11 +46,22 @@ const MILEAGE_BADGES: Record<MileageHealth, { label: string; badge: string }> = 
   LOW_EFFICIENCY_FLAGGED: { label: 'Low Mileage (< 3.5 km/L)', badge: 'bg-rose-100 text-rose-800 border-rose-300 font-bold' },
 };
 
-export function TransportTripsManager() {
+export function TransportTripsManager({
+  initialState,
+}: {
+  initialState?: PortalTransportTripsState;
+} = {}) {
   const [activeTab, setActiveTab] = useState<'trips' | 'fuel' | 'delays'>('trips');
-  const [trips, setTrips] = useState<TransportTripSheet[]>(INITIAL_TRIP_SHEETS);
-  const [fuelLogs, setFuelLogs] = useState<FuelRefillLog[]>(INITIAL_FUEL_LOGS);
-  const [alerts, setAlerts] = useState<TransportAlert[]>(INITIAL_TRANSPORT_ALERTS);
+  const [trips, setTrips] = useState<TransportTripSheet[]>(
+    initialState?.trips || INITIAL_TRIP_SHEETS
+  );
+  const [fuelLogs, setFuelLogs] = useState<FuelRefillLog[]>(
+    initialState?.fuelLogs || INITIAL_FUEL_LOGS
+  );
+  const [alerts, setAlerts] = useState<TransportAlert[]>(
+    initialState?.alerts || INITIAL_TRANSPORT_ALERTS
+  );
+  const [isPending, startTransition] = useTransition();
 
   // Delay & Geofence Broadcast Modal State
   const [isDelayModalOpen, setIsDelayModalOpen] = useState(false);
@@ -93,117 +105,147 @@ export function TransportTripsManager() {
 
   const handleDispatchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const newTrip = dispatchTripSheet({
-      busId,
-      registrationNo: regNo,
-      routeNumber: routeNo,
-      shift,
-      tripDate: new Date().toISOString().split('T')[0],
-      driverName: driver,
-      conductorName: conductor,
-      breathalyzerTest: breathalyzer,
-      odometerStartKm: Number(startKm),
-      departureTime: depTime,
-      studentsBoardedCount: Number(studentsCount),
-      busCapacity: Number(capacity),
-      driverFitnessVerifiedBy: 'Security Lead R.P. Yadav',
+    startTransition(async () => {
+      const res = await dispatchTransportTripAction({
+        busId,
+        registrationNo: regNo,
+        routeNumber: routeNo,
+        shift,
+        driverName: driver,
+        conductorName: conductor,
+        breathalyzerTest: breathalyzer,
+        odometerStartKm: Number(startKm),
+        departureTime: depTime,
+        studentsBoardedCount: Number(studentsCount),
+        busCapacity: Number(capacity),
+      });
+      if (!res.success || !res.state || !res.created) {
+        toast.error(res.error || 'Could not dispatch bus trip.');
+        return;
+      }
+      setTrips(res.state.trips);
+      setIsDispatchModalOpen(false);
+      if (res.created.status === 'HELD_SAFETY_VIOLATION') {
+        toast.error(`SAFETY ALERT: ${res.created.safetyViolationReason}`);
+      } else {
+        setNotification(
+          `Bus ${res.created.busId} successfully dispatched on ${res.created.routeNumber}.`
+        );
+        setTimeout(() => setNotification(null), 4000);
+      }
     });
-
-    setTrips((prev) => [newTrip, ...prev]);
-    setIsDispatchModalOpen(false);
-
-    if (newTrip.status === 'HELD_SAFETY_VIOLATION') {
-      toast.error(`SAFETY ALERT: ${newTrip.safetyViolationReason}`);
-    } else {
-      setNotification(`Bus ${newTrip.busId} successfully dispatched on ${newTrip.routeNumber}.`);
-      setTimeout(() => setNotification(null), 4000);
-    }
   };
 
   const handleConcludeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!concludingTrip) return;
 
-    try {
-      const finished = concludeTripSheet(concludingTrip, Number(endKm), arrTime);
-      setTrips((prev) => prev.map((t) => (t.id === finished.id ? finished : t)));
+    const targetId = concludingTrip.id;
+    startTransition(async () => {
+      const res = await concludeTransportTripAction(targetId, Number(endKm), arrTime);
+      if (!res.success || !res.state || !res.finished) {
+        toast.error(res.error || 'Error concluding trip');
+        return;
+      }
+      setTrips(res.state.trips);
       setConcludingTrip(null);
-      setNotification(`Trip ${finished.id} safely concluded. Total distance run: ${finished.totalKmTravelled} km.`);
+      setNotification(
+        `Trip ${res.finished.id} safely concluded. Total distance run: ${res.finished.totalKmTravelled} km.`
+      );
       setTimeout(() => setNotification(null), 4000);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Error concluding trip');
-    }
+    });
   };
 
   const handleFuelSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const lastLog = fuelLogs.find((f) => f.busId === fuelBusId);
-    const newLog = logFuelRefill({
-      busId: fuelBusId,
-      registrationNo: fuelRegNo,
-      refillDate: new Date().toISOString().split('T')[0],
-      odometerKmAtRefill: Number(fuelOdometer),
-      litresFilled: Number(litres),
-      pricePerLitre: Number(price),
-      fuelBunkBillNo: billNo,
-      driverSignOff: fuelDriver,
-      previousOdometerKm: lastLog?.odometerKmAtRefill,
+    startTransition(async () => {
+      const res = await logTransportTripFuelAction({
+        busId: fuelBusId,
+        registrationNo: fuelRegNo,
+        odometerKmAtRefill: Number(fuelOdometer),
+        litresFilled: Number(litres),
+        pricePerLitre: Number(price),
+        fuelBunkBillNo: billNo,
+        driverSignOff: fuelDriver,
+      });
+      if (!res.success || !res.state || !res.created) {
+        toast.error(res.error || 'Could not log fuel refill.');
+        return;
+      }
+      setFuelLogs(res.state.fuelLogs);
+      setIsFuelModalOpen(false);
+      setNotification(
+        `Diesel refill logged for ${res.created.busId} (${res.created.litresFilled} L @ ₹${res.created.totalFuelCost}). Mileage: ${res.created.calculatedMileageKmPerLitre || 'N/A'} km/L.`
+      );
+      setTimeout(() => setNotification(null), 4000);
     });
-
-    setFuelLogs((prev) => [newLog, ...prev]);
-    setIsFuelModalOpen(false);
-    setNotification(`Diesel refill logged for ${newLog.busId} (${newLog.litresFilled} L @ ₹${newLog.totalFuelCost}). Mileage: ${newLog.calculatedMileageKmPerLitre || 'N/A'} km/L.`);
-    setTimeout(() => setNotification(null), 4000);
   };
 
   const handleBroadcastDelaySubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const stopsArray = delayStops.split(',').map((s) => s.trim()).filter(Boolean);
-      const newAlert = createDelayBroadcast({
+    const stopsArray = delayStops.split(',').map((s) => s.trim()).filter(Boolean);
+    startTransition(async () => {
+      const res = await broadcastTransportAlertAction({
+        kind: 'DELAY',
         routeId: delayRouteId,
         busNumber: delayBusNumber,
         delayMinutes: Number(delayMinutes),
         reason: delayReason,
         customNote: delayCustomNote,
         affectedStops: stopsArray.length > 0 ? stopsArray : ['All Route Stops'],
-        broadcastBy: 'Transport Control Room Supervisor',
       });
-      setAlerts((prev) => [newAlert, ...prev]);
+      if (!res.success || !res.state || !res.created) {
+        toast.error(res.error || 'Error creating delay broadcast');
+        return;
+      }
+      setAlerts(res.state.alerts);
       setIsDelayModalOpen(false);
-      setNotification(`Multichannel Delay Broadcast dispatched for ${newAlert.busNumber} (~${newAlert.delayMinutes} min delay via ${newAlert.channels.join(', ')}).`);
+      setNotification(
+        `Multichannel Delay Broadcast dispatched for ${res.created.busNumber} (~${res.created.delayMinutes} min delay via ${res.created.channels.join(', ')}).`
+      );
+      toast.success('Delay notice published to Parent Transport Portal!');
       setTimeout(() => setNotification(null), 5000);
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Error creating delay broadcast');
-    }
+    });
   };
 
   const handleSimulateGeofence = () => {
-    const geo = evaluateGeofenceProximity({
-      distanceToStopMeters: 450,
-      busNumber: 'DL-01-AB-1044',
-      routeId: 'ROUTE-04',
-      stopName: 'Green Park Metro Gate 2',
-    });
-    if (geo.alert) {
-      setAlerts((prev) => [geo.alert!, ...prev]);
-      setNotification(`Geofence Proximity Trigger: Alert dispatched for Green Park Metro (~450m / 3 mins).`);
+    startTransition(async () => {
+      const res = await broadcastTransportAlertAction({
+        kind: 'GEOFENCE',
+        busNumber: 'DL-01-AB-1044',
+        routeId: 'ROUTE-04',
+        stopName: 'Green Park Metro Gate 2',
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Failed to record geofence alert.');
+        return;
+      }
+      setAlerts(res.state.alerts);
+      setNotification(
+        `Geofence Proximity Trigger: Alert dispatched for Green Park Metro (~450m / 3 mins).`
+      );
       setTimeout(() => setNotification(null), 4000);
-    }
+    });
   };
 
   const handleSimulateSpeedViolation = () => {
-    const speedCheck = evaluateSpeedCompliance({
-      currentSpeedKmh: 48,
-      busNumber: 'DL-01-AB-1044',
-      routeId: 'ROUTE-04',
-      speedLimitKmh: 40,
-    });
-    if (speedCheck.speedAlert) {
-      setAlerts((prev) => [speedCheck.speedAlert!, ...prev]);
-      setNotification(`CRITICAL SPEED AUDIT: Speed limit violation recorded (48 km/h > 40 km/h limit). Notice logged.`);
+    startTransition(async () => {
+      const res = await broadcastTransportAlertAction({
+        kind: 'SPEED',
+        currentSpeedKmh: 48,
+        busNumber: 'DL-01-AB-1044',
+        routeId: 'ROUTE-04',
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Failed to record speed audit.');
+        return;
+      }
+      setAlerts(res.state.alerts);
+      setNotification(
+        `CRITICAL SPEED AUDIT: Speed limit violation recorded (48 km/h > 40 km/h limit). Notice logged.`
+      );
       setTimeout(() => setNotification(null), 5000);
-    }
+    });
   };
 
   const handlePrint = () => {
@@ -221,6 +263,7 @@ export function TransportTripsManager() {
           </div>
           <button
             type="button"
+            aria-label="Dismiss notification"
             onClick={() => setNotification(null)}
             className="text-emerald-700 hover:text-emerald-950 font-bold"
           >
@@ -648,6 +691,7 @@ export function TransportTripsManager() {
               <button
                 type="button"
                 onClick={() => setIsDelayModalOpen(false)}
+                aria-label="Close modal"
                 className="text-slate-400 hover:text-slate-700 font-bold text-lg"
               >
                 &times;
@@ -753,10 +797,11 @@ export function TransportTripsManager() {
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer text-xs gap-1.5"
                 >
                   <Send className="h-3.5 w-3.5" />
-                  <span>Broadcast Bulletin Now</span>
+                  <span>{isPending ? 'Broadcasting...' : 'Broadcast Bulletin Now'}</span>
                 </Button>
               </div>
             </form>
@@ -781,6 +826,7 @@ export function TransportTripsManager() {
               <button
                 type="button"
                 onClick={() => setIsDispatchModalOpen(false)}
+                aria-label="Close modal"
                 className="text-slate-400 hover:text-slate-700 font-bold text-lg"
               >
                 &times;
@@ -960,10 +1006,11 @@ export function TransportTripsManager() {
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold gap-1.5 cursor-pointer text-xs"
                 >
                   <Navigation className="h-3.5 w-3.5" />
-                  <span>Authorize & Dispatch</span>
+                  <span>{isPending ? 'Dispatching...' : 'Authorize & Dispatch'}</span>
                 </Button>
               </div>
             </form>
@@ -985,6 +1032,7 @@ export function TransportTripsManager() {
               <button
                 type="button"
                 onClick={() => setConcludingTrip(null)}
+                aria-label="Close modal"
                 className="text-slate-400 hover:text-slate-700 font-bold text-lg"
               >
                 &times;
@@ -1034,9 +1082,10 @@ export function TransportTripsManager() {
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer text-xs"
                 >
-                  Conclude Safe Run
+                  {isPending ? 'Saving...' : 'Conclude Safe Run'}
                 </Button>
               </div>
             </form>
@@ -1059,6 +1108,7 @@ export function TransportTripsManager() {
               <button
                 type="button"
                 onClick={() => setIsFuelModalOpen(false)}
+                aria-label="Close modal"
                 className="text-slate-400 hover:text-slate-700 font-bold text-lg"
               >
                 &times;
@@ -1165,9 +1215,10 @@ export function TransportTripsManager() {
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer text-xs"
                 >
-                  Record Refill & Audit
+                  {isPending ? 'Logging Receipt...' : 'Record Refill & Audit'}
                 </Button>
               </div>
             </form>

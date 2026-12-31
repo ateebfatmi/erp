@@ -5,9 +5,10 @@ import { UnifiedTransportHub } from '@/components/modules/transport/unified-tran
 
 export default async function AdminTransportTripsPage() {
   const auth = await getVerifiedAuthContext();
-  const [initialTelemetry, initialMaintenance] = await Promise.all([
+  const [initialTelemetry, initialMaintenance, initialTripsState] = await Promise.all([
     repository.getBusTelemetry(auth.tenantId),
     repository.getFleetMaintenanceState(auth.tenantId),
+    repository.getTransportTripsState(auth.tenantId),
   ]);
 
   return (
@@ -15,6 +16,7 @@ export default async function AdminTransportTripsPage() {
       initialTab="trips"
       initialTelemetry={initialTelemetry}
       initialMaintenance={initialMaintenance}
+      initialTripsState={initialTripsState}
     />
   );
 }
