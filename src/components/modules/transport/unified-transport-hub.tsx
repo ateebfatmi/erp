@@ -8,12 +8,17 @@ import { GpsFleetTracker } from '@/components/modules/transport/gps-tracker';
 import { BusRoutesManager } from '@/components/modules/transport/bus-routes-manager';
 import { FleetMaintenanceManager } from '@/components/modules/transport/fleet-maintenance-manager';
 import { TransportTripsManager } from '@/components/modules/transport/transport-trips-manager';
+import type { PortalBusTelemetryState } from '@/lib/database/repository';
 
 interface UnifiedTransportHubProps {
   initialTab?: 'telematics' | 'routes' | 'maintenance' | 'trips';
+  initialTelemetry?: PortalBusTelemetryState;
 }
 
-export function UnifiedTransportHub({ initialTab = 'telematics' }: UnifiedTransportHubProps) {
+export function UnifiedTransportHub({
+  initialTab = 'telematics',
+  initialTelemetry,
+}: UnifiedTransportHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
   const tabs: SubTabItem[] = [
@@ -64,7 +69,7 @@ export function UnifiedTransportHub({ initialTab = 'telematics' }: UnifiedTransp
               Live AIS-140 Satellite Telemetry & Real-Time Speed Tracking
             </h2>
           </div>
-          <GpsFleetTracker />
+          <GpsFleetTracker initialTelemetry={initialTelemetry} />
         </div>
       )}
 

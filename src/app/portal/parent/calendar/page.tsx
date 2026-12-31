@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { resolveParentChildContext } from '@/lib/portal/parent-context';
 import { ParentChildSwitcher } from '@/components/modules/parent/child-switcher';
 import { AcademicCalendarManager } from '@/components/modules/academics/academic-calendar-manager';
@@ -16,10 +17,10 @@ export default async function ParentAcademicCalendarPage({
 }) {
   const auth = await getVerifiedAuthContext();
   const resolved = await searchParams;
-  const { child, childrenOptions, childName, classLabel } = await resolveParentChildContext(
-    auth.tenantId,
-    resolved.childId
-  );
+  const [{ child, childrenOptions, childName, classLabel }, initialEvents] = await Promise.all([
+    resolveParentChildContext(auth.tenantId, resolved.childId),
+    repository.getAcademicCalendarEvents(auth.tenantId),
+  ]);
 
   return (
     <div className="max-w-7xl mx-auto space-y-4">
@@ -32,7 +33,7 @@ export default async function ParentAcademicCalendarPage({
           selectedChildId={child?.id || ''}
         />
       </div>
-      <AcademicCalendarManager viewMode="parent" />
+      <AcademicCalendarManager viewMode="parent" initialEvents={initialEvents} />
     </div>
   );
 }

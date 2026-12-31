@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,8 +15,14 @@ import {
   Radio,
   Play,
   RotateCcw,
+  Loader2,
 } from 'lucide-react';
 import { checkSpeedCompliance, computeRouteProgress, RouteStop } from '@/modules/transport/telematics';
+import {
+  advanceBusTelemetryStopAction,
+  dispatchBusEtaAlertAction,
+} from '@/modules/transport/actions';
+import type { PortalBusTelemetryState } from '@/lib/database/repository';
 
 const INITIAL_STOPS: RouteStop[] = [
   {
@@ -71,12 +78,24 @@ const INITIAL_STOPS: RouteStop[] = [
   },
 ];
 
-export function GpsFleetTracker() {
-  const [stops, setStops] = useState<RouteStop[]>(INITIAL_STOPS);
-  const [currentStopIndex, setCurrentStopIndex] = useState(3); // Munirka
-  const [speed, setSpeed] = useState(36);
-  const [fuel, setFuel] = useState(74);
+export function GpsFleetTracker({
+  initialTelemetry,
+}: {
+  initialTelemetry?: PortalBusTelemetryState;
+} = {}) {
+  const [stops, setStops] = useState<RouteStop[]>(initialTelemetry?.stops || INITIAL_STOPS);
+  const [currentStopIndex, setCurrentStopIndex] = useState(
+    initialTelemetry?.currentStopIndex ?? 3
+  );
+  const [speed, setSpeed] = useState(initialTelemetry?.speed ?? 36);
+  const [fuel, setFuel] = useState(initialTelemetry?.fuel ?? 74);
   const [broadcastSent, setBroadcastSent] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  const routeName = initialTelemetry?.routeName || 'Route 12: South Delhi Morning Shuttle';
+  const vehicleNumber = initialTelemetry?.vehicleNumber || 'DL 1P C 8492';
+  const driverName = initialTelemetry?.driverName || 'Ram Singh';
+  const driverPhone = initialTelemetry?.driverPhone || '+91 98711 23456';
 
   const speedStatus = checkSpeedCompliance(speed, 40);
   const progress = computeRouteProgress(currentStopIndex, stops.length);
@@ -86,31 +105,55 @@ export function GpsFleetTracker() {
     .slice(0, currentStopIndex + 1)
     .reduce((sum, s) => sum + s.studentsCount, 0);
 
+  const applyTelemetryState = (t: PortalBusTelemetryState) => {
+    setStops(t.stops);
+    setCurrentStopIndex(t.currentStopIndex);
+    setSpeed(t.speed);
+    setFuel(t.fuel);
+  };
+
   const handleAdvanceStop = () => {
-    if (currentStopIndex < stops.length - 1) {
-      const nextIndex = currentStopIndex + 1;
-      const updated = stops.map((s, idx) => {
-        if (idx < nextIndex) return { ...s, status: 'passed' as const };
-        if (idx === nextIndex) return { ...s, status: 'current' as const };
-        return { ...s, status: 'upcoming' as const };
-      });
-      setStops(updated);
-      setCurrentStopIndex(nextIndex);
-      setSpeed(28 + ((nextIndex * 7) % 14));
-      setFuel((f) => Math.max(10, f - 2));
-    }
+    if (currentStopIndex >= stops.length - 1) return;
+    const nextIndex = currentStopIndex + 1;
+    startTransition(async () => {
+      const res = await advanceBusTelemetryStopAction(nextIndex);
+      if (!res.success || !res.telemetry) {
+        toast.error(res.error || 'Unable to advance GPS stop telemetry.');
+        return;
+      }
+      applyTelemetryState(res.telemetry);
+      toast.success(`GPS Telemetry updated: approaching ${stops[nextIndex]?.name}.`);
+    });
   };
 
   const handleReset = () => {
-    setStops(INITIAL_STOPS);
-    setCurrentStopIndex(3);
-    setSpeed(36);
-    setFuel(74);
+    startTransition(async () => {
+      const res = await advanceBusTelemetryStopAction(3);
+      if (!res.success || !res.telemetry) {
+        toast.error(res.error || 'Unable to reset route simulation.');
+        return;
+      }
+      applyTelemetryState(res.telemetry);
+    });
   };
 
   const handleSendEtaBroadcast = () => {
-    setBroadcastSent(true);
-    setTimeout(() => setBroadcastSent(false), 4000);
+    const activeStop = stops[currentStopIndex]?.name || 'Next Stop';
+    startTransition(async () => {
+      const res = await dispatchBusEtaAlertAction({
+        stopName: activeStop,
+        routeName,
+      });
+      if (!res.success) {
+        toast.error(res.error || 'Unable to dispatch live bus ETA notification.');
+        return;
+      }
+      setBroadcastSent(true);
+      toast.success(
+        `Queued WhatsApp/SMS arrival alert (${res.dispatchedCount || 1} guardians notified).`
+      );
+      setTimeout(() => setBroadcastSent(false), 4000);
+    });
   };
 
   return (
@@ -187,9 +230,9 @@ export function GpsFleetTracker() {
         <CardHeader className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-slate-900">Route 12: South Delhi Morning Shuttle</span>
-              <Badge variant="default" className="bg-amber-600 font-mono text-[10px]">DL 1P C 8492</Badge>
-              <Badge variant="outline" className="text-[10px]">Driver: Ram Singh (+91 98711 23456)</Badge>
+              <span className="text-sm font-bold text-slate-900">{routeName}</span>
+              <Badge variant="default" className="bg-amber-600 font-mono text-[10px]">{vehicleNumber}</Badge>
+              <Badge variant="outline" className="text-[10px]">Driver: {driverName} ({driverPhone})</Badge>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               Current Location: Approaching Stop #{currentStopIndex + 1} ({stops[currentStopIndex]?.name}) &bull; Progress: {progress.percentage}%
@@ -201,15 +244,22 @@ export function GpsFleetTracker() {
               variant="outline"
               size="sm"
               onClick={handleAdvanceStop}
-              disabled={currentStopIndex >= stops.length - 1}
+              disabled={isPending || currentStopIndex >= stops.length - 1}
               className="h-8 gap-1 text-xs"
             >
-              <Play className="h-3.5 w-3.5 text-blue-600" /> Next Stop
+              {isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+              ) : (
+                <Play className="h-3.5 w-3.5 text-blue-600" />
+              )}
+              Next Stop
             </Button>
             <Button
               variant="ghost"
               size="sm"
               onClick={handleReset}
+              disabled={isPending}
+              aria-label="Reset route telemetry stop"
               className="h-8 px-2 text-xs text-slate-500"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -289,9 +339,15 @@ export function GpsFleetTracker() {
               <Button
                 size="sm"
                 onClick={handleSendEtaBroadcast}
+                disabled={isPending}
                 className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5"
               >
-                <Send className="h-3.5 w-3.5" /> Dispatch ETA Alert
+                {isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Send className="h-3.5 w-3.5" />
+                )}
+                {isPending ? 'Dispatching...' : 'Dispatch ETA Alert'}
               </Button>
             </div>
           </div>

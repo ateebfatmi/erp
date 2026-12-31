@@ -28,7 +28,6 @@ import {
   calculateClusterTrophySummary,
   formatAgeGroup,
   formatCategory,
-  POSITION_POINTS,
   SahodayaCategory,
   AgeGroup,
 } from '@/modules/activities/sahodaya';

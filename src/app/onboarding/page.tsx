@@ -56,15 +56,23 @@ export default function OnboardingPage() {
   const [formData, setFormData] = useState<OnboardingFormState>(DEFAULT_FORM_STATE);
 
   useEffect(() => {
+    let active = true;
     try {
       const saved = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as Partial<OnboardingFormState>;
-        setFormData((prev) => ({ ...prev, ...parsed }));
+        Promise.resolve().then(() => {
+          if (active) {
+            setFormData((prev) => ({ ...prev, ...parsed }));
+          }
+        });
       }
     } catch {
       // Ignore storage access restrictions
     }
+    return () => {
+      active = false;
+    };
   }, []);
 
   const slugify = (val: string) =>

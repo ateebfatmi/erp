@@ -34,7 +34,6 @@ import {
   INITIAL_EBSB_ACTIVITIES,
   INITIAL_STUDENT_BHASHA_LOGS,
   calculateEBSBCompliance,
-  calculateBhashaBadge,
   formatPillarTitle,
 } from '@/modules/activities/ebsb';
 import {

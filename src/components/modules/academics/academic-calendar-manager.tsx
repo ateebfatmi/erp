@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   CalendarEvent,
   CalendarEventType,
@@ -8,6 +9,7 @@ import {
   calculateSessionWorkingDays,
   generateIcsCalendar,
 } from '@/modules/academics/academic-calendar';
+import { addCalendarEventAction } from '@/modules/holidays/actions';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -23,6 +25,7 @@ import {
 
 interface AcademicCalendarManagerProps {
   viewMode?: 'admin' | 'teacher' | 'student' | 'parent';
+  initialEvents?: CalendarEvent[];
 }
 
 const EVENT_TYPE_STYLES: Record<
@@ -95,13 +98,19 @@ const MONTH_NAMES = [
   'December',
 ];
 
-export function AcademicCalendarManager({ viewMode = 'admin' }: AcademicCalendarManagerProps) {
-  const [events, setEvents] = useState<CalendarEvent[]>(INITIAL_ACADEMIC_EVENTS);
+export function AcademicCalendarManager({
+  viewMode = 'admin',
+  initialEvents,
+}: AcademicCalendarManagerProps) {
+  const [events, setEvents] = useState<CalendarEvent[]>(
+    initialEvents && initialEvents.length > 0 ? initialEvents : INITIAL_ACADEMIC_EVENTS
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentYear, setCurrentYear] = useState(2026);
   const [currentMonth, setCurrentMonth] = useState(4); // April (start of session)
   const [viewStyle, setViewStyle] = useState<'grid' | 'list'>('grid');
+  const [isPending, startTransition] = useTransition();
 
   // New Event Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -169,22 +178,28 @@ export function AcademicCalendarManager({ viewMode = 'admin' }: AcademicCalendar
     e.preventDefault();
     if (!newTitle.trim()) return;
 
-    const newEv: CalendarEvent = {
-      id: `evt-${Date.now().toString().slice(-6)}`,
-      title: newTitle.trim(),
-      eventType: newType,
-      startDate: newStart,
-      endDate: newEnd,
-      description: newDesc.trim() || newTitle.trim(),
-      isWorkingDayForStudents: newIsStudentWork,
-      isWorkingDayForTeachers: newIsTeacherWork,
-      audience: 'ALL',
-    };
+    startTransition(async () => {
+      const res = await addCalendarEventAction({
+        title: newTitle.trim(),
+        eventType: newType,
+        startDate: newStart,
+        endDate: newEnd,
+        description: newDesc.trim() || newTitle.trim(),
+        isWorkingDayForStudents: newIsStudentWork,
+        isWorkingDayForTeachers: newIsTeacherWork,
+      });
 
-    setEvents([newEv, ...events]);
-    setIsAddModalOpen(false);
-    setNewTitle('');
-    setNewDesc('');
+      if (!res.success || !res.events) {
+        toast.error(res.error || 'Could not save calendar event.');
+        return;
+      }
+
+      setEvents(res.events);
+      setIsAddModalOpen(false);
+      setNewTitle('');
+      setNewDesc('');
+      toast.success(`Added "${res.created?.title || 'Event'}" to institutional calendar.`);
+    });
   };
 
   // Days in month calculation for the grid view
@@ -499,9 +514,21 @@ export function AcademicCalendarManager({ viewMode = 'admin' }: AcademicCalendar
         /* List View */
         <div className="bg-card border border-border rounded-xl shadow-sm divide-y divide-border overflow-hidden">
           {currentMonthEvents.length === 0 ? (
-            <div className="p-8 text-center text-muted-foreground text-xs">
+            <div className="p-8 text-center text-muted-foreground text-xs space-y-2">
               <CalendarIcon className="w-8 h-8 mx-auto text-muted-foreground/40 mb-2" />
               <p>No calendar events scheduled in {MONTH_NAMES[currentMonth - 1]} {currentYear}.</p>
+              {(selectedCategory !== 'ALL' || searchQuery.trim()) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory('ALL');
+                    setSearchQuery('');
+                  }}
+                  className="inline-flex items-center px-3 py-1 rounded-md border border-border bg-muted/40 text-foreground text-xs font-medium hover:bg-muted"
+                >
+                  Clear filters
+                </button>
+              )}
             </div>
           ) : (
             currentMonthEvents.map((ev) => {
@@ -679,9 +706,10 @@ export function AcademicCalendarManager({ viewMode = 'admin' }: AcademicCalendar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold"
+                  disabled={isPending}
+                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-lg text-xs font-semibold"
                 >
-                  Save to Calendar
+                  {isPending ? 'Saving Event...' : 'Save to Calendar'}
                 </button>
               </div>
             </form>

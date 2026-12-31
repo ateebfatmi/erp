@@ -232,6 +232,77 @@ import {
   createMentorshipRequest,
   type MentorshipSessionRequest,
 } from '@/modules/students/alumni';
+import {
+  INITIAL_ACADEMIC_EVENTS,
+  type CalendarEvent,
+} from '@/modules/academics/academic-calendar';
+import type { RouteStop } from '@/modules/transport/telematics';
+
+export interface PortalBusTelemetryState {
+  routeName: string;
+  vehicleNumber: string;
+  driverName: string;
+  driverPhone: string;
+  currentStopIndex: number;
+  speed: number;
+  fuel: number;
+  stops: RouteStop[];
+  lastDispatchAt?: string | null;
+}
+
+const INITIAL_BUS_STOPS: RouteStop[] = [
+  {
+    id: 'stop-1',
+    name: 'Rohini Sector 14 (Origin Depo)',
+    scheduledTime: '07:15 AM',
+    location: { latitude: 28.7165, longitude: 77.1235 },
+    studentsCount: 6,
+    status: 'passed',
+    actualArrival: '07:16 AM',
+  },
+  {
+    id: 'stop-2',
+    name: 'Pitampura Metro Gate 1',
+    scheduledTime: '07:35 AM',
+    location: { latitude: 28.6989, longitude: 77.1418 },
+    studentsCount: 8,
+    status: 'passed',
+    actualArrival: '07:34 AM',
+  },
+  {
+    id: 'stop-3',
+    name: 'Dhaula Kuan Enclave Bus Bay',
+    scheduledTime: '07:55 AM',
+    location: { latitude: 28.5921, longitude: 77.1615 },
+    studentsCount: 7,
+    status: 'passed',
+    actualArrival: '07:56 AM',
+  },
+  {
+    id: 'stop-4',
+    name: 'Munirka Metro Gate 2',
+    scheduledTime: '08:08 AM',
+    location: { latitude: 28.5583, longitude: 77.1742 },
+    studentsCount: 5,
+    status: 'current',
+  },
+  {
+    id: 'stop-5',
+    name: 'Vasant Vihar Priya Cinema',
+    scheduledTime: '08:16 AM',
+    location: { latitude: 28.5612, longitude: 77.1598 },
+    studentsCount: 4,
+    status: 'upcoming',
+  },
+  {
+    id: 'stop-6',
+    name: 'Delhi Public Global Academy (Main Gate)',
+    scheduledTime: '08:25 AM',
+    location: { latitude: 28.5283, longitude: 77.1528 },
+    studentsCount: 0,
+    status: 'upcoming',
+  },
+];
 
 export interface PortalEbsbState {
   activities: EBSBActivity[];
@@ -406,6 +477,8 @@ class ErpRepository {
   private sahodayaEventsByTenant = new Map<string, SahodayaEvent[]>();
   private hubsStateByTenant = new Map<string, PortalHubsState>();
   private alumniSessionsByTenant = new Map<string, MentorshipSessionRequest[]>();
+  private calendarEventsByTenant = new Map<string, CalendarEvent[]>();
+  private busTelemetryByTenant = new Map<string, PortalBusTelemetryState>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -478,6 +551,8 @@ class ErpRepository {
       this.sahodayaEventsByTenant,
       this.hubsStateByTenant,
       this.alumniSessionsByTenant,
+      this.calendarEventsByTenant,
+      this.busTelemetryByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -4226,6 +4301,91 @@ class ErpRepository {
       next
     );
     return { created: structuredClone(created), sessions: structuredClone(next) };
+  }
+
+  // 14. Institutional Academic Calendar & Live Bus Telemetry
+  async getAcademicCalendarEvents(tenantId: string): Promise<CalendarEvent[]> {
+    const list = await this.hydrateDomain(
+      this.calendarEventsByTenant,
+      tenantId,
+      'academic_calendar_events',
+      (): CalendarEvent[] => structuredClone(INITIAL_ACADEMIC_EVENTS)
+    );
+    return structuredClone(list);
+  }
+
+  async addAcademicCalendarEvent(
+    tenantId: string,
+    payload: Omit<CalendarEvent, 'id'>
+  ): Promise<{ created: CalendarEvent; events: CalendarEvent[] }> {
+    const current = await this.getAcademicCalendarEvents(tenantId);
+    const created: CalendarEvent = {
+      ...payload,
+      id: `evt-${Date.now().toString().slice(-6)}`,
+    };
+    const next = [created, ...current];
+    await this.commitDomain(
+      this.calendarEventsByTenant,
+      tenantId,
+      'academic_calendar_events',
+      next
+    );
+    return { created: structuredClone(created), events: structuredClone(next) };
+  }
+
+  async getBusTelemetry(tenantId: string): Promise<PortalBusTelemetryState> {
+    const state = await this.hydrateDomain(
+      this.busTelemetryByTenant,
+      tenantId,
+      'gps_telemetry_state',
+      (): PortalBusTelemetryState => ({
+        routeName: 'Route 12: South Delhi Morning Shuttle',
+        vehicleNumber: 'DL 1P C 8492',
+        driverName: 'Ram Singh',
+        driverPhone: '+91 98711 23456',
+        currentStopIndex: 3,
+        speed: 36,
+        fuel: 74,
+        stops: structuredClone(INITIAL_BUS_STOPS),
+        lastDispatchAt: null,
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async setBusTelemetryStop(
+    tenantId: string,
+    targetIndex: number
+  ): Promise<PortalBusTelemetryState> {
+    const current = await this.getBusTelemetry(tenantId);
+    const clampedIdx = Math.max(0, Math.min(current.stops.length - 1, targetIndex));
+    const isReset = clampedIdx === 3 && targetIndex === 3 && current.currentStopIndex >= 3;
+    const stops: RouteStop[] = current.stops.map((s, idx) => ({
+      ...s,
+      status: idx < clampedIdx ? 'passed' : idx === clampedIdx ? 'current' : 'upcoming',
+    }));
+    const next: PortalBusTelemetryState = {
+      ...current,
+      currentStopIndex: clampedIdx,
+      speed: isReset ? 36 : 28 + ((clampedIdx * 7) % 14),
+      fuel: isReset ? 74 : Math.max(10, current.fuel - 2),
+      stops,
+    };
+    await this.commitDomain(this.busTelemetryByTenant, tenantId, 'gps_telemetry_state', next);
+    return structuredClone(next);
+  }
+
+  async markBusEtaDispatched(
+    tenantId: string,
+    dispatchedAt: string
+  ): Promise<PortalBusTelemetryState> {
+    const current = await this.getBusTelemetry(tenantId);
+    const next: PortalBusTelemetryState = {
+      ...current,
+      lastDispatchAt: dispatchedAt,
+    };
+    await this.commitDomain(this.busTelemetryByTenant, tenantId, 'gps_telemetry_state', next);
+    return structuredClone(next);
   }
 }
 
