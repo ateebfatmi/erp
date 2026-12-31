@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,8 @@ import {
   User,
   ShieldCheck,
   Award,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import {
   CwsnStudentProfile,
@@ -23,14 +25,18 @@ import {
   calculateIepProgress,
   updateIepGoal,
 } from '@/modules/academics/cwsn-iep';
+import { updateCwsnIepGoalAction } from '@/modules/students/actions';
 
 interface CwsnIepManagerProps {
   role?: 'admin' | 'teacher';
+  initialProfiles?: CwsnStudentProfile[];
 }
 
-export function CwsnIepManager({ role = 'admin' }: CwsnIepManagerProps) {
-  const [profiles, setProfiles] = useState<CwsnStudentProfile[]>(INITIAL_CWSN_PROFILES);
-  const [selectedStudentId, setSelectedStudentId] = useState<string>(INITIAL_CWSN_PROFILES[0].id);
+export function CwsnIepManager({ role = 'admin', initialProfiles }: CwsnIepManagerProps) {
+  const seedProfiles =
+    initialProfiles && initialProfiles.length > 0 ? initialProfiles : INITIAL_CWSN_PROFILES;
+  const [profiles, setProfiles] = useState<CwsnStudentProfile[]>(seedProfiles);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>(seedProfiles[0].id);
 
   // Goal update modal
   const [editingGoal, setEditingGoal] = useState<IepTermGoal | null>(null);
@@ -38,11 +44,14 @@ export function CwsnIepManager({ role = 'admin' }: CwsnIepManagerProps) {
   const [goalProgress, setGoalProgress] = useState(75);
   const [educatorNotes, setEducatorNotes] = useState('');
   const [notification, setNotification] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   const currentProfile = profiles.find((p) => p.id === selectedStudentId) || profiles[0];
   const progressStats = calculateIepProgress(currentProfile.termGoals);
 
   const handleOpenEditGoal = (goal: IepTermGoal) => {
+    setErrorMsg(null);
     setEditingGoal(goal);
     setGoalStatus(goal.status);
     setGoalProgress(goal.progressPercentage);
@@ -52,21 +61,38 @@ export function CwsnIepManager({ role = 'admin' }: CwsnIepManagerProps) {
   const handleSaveGoal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingGoal) return;
+    setErrorMsg(null);
 
-    const updatedProfile = updateIepGoal(
-      currentProfile,
-      editingGoal.id,
-      goalStatus,
-      Number(goalProgress),
-      educatorNotes
-    );
+    const targetGoalId = editingGoal.id;
+    const targetStudentId = currentProfile.id;
+    const targetStudentName = currentProfile.studentName;
+    const clampedProgress = Math.min(100, Math.max(0, Number(goalProgress) || 0));
 
-    setProfiles((prev) =>
-      prev.map((p) => (p.id === updatedProfile.id ? updatedProfile : p))
-    );
-    setEditingGoal(null);
-    setNotification(`IEP Milestone Goal updated for ${currentProfile.studentName}.`);
-    setTimeout(() => setNotification(null), 3500);
+    startTransition(async () => {
+      const res = await updateCwsnIepGoalAction({
+        studentId: targetStudentId,
+        goalId: targetGoalId,
+        status: goalStatus,
+        progressPercentage: clampedProgress,
+        educatorNotes,
+      });
+
+      if (!res.success || !res.profile) {
+        setErrorMsg(res.error || 'Failed to save IEP milestone.');
+        return;
+      }
+
+      const updatedProfile =
+        res.profile ||
+        updateIepGoal(currentProfile, targetGoalId, goalStatus, clampedProgress, educatorNotes);
+
+      setProfiles((prev) =>
+        prev.map((p) => (p.id === updatedProfile.id ? updatedProfile : p))
+      );
+      setEditingGoal(null);
+      setNotification(`IEP Milestone Goal saved for ${targetStudentName}.`);
+      setTimeout(() => setNotification(null), 3500);
+    });
   };
 
   const handlePrint = () => {
@@ -395,6 +421,12 @@ export function CwsnIepManager({ role = 'admin' }: CwsnIepManagerProps) {
             </div>
 
             <form onSubmit={handleSaveGoal} className="space-y-4 text-xs">
+              {errorMsg && (
+                <div className="p-2.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-2 text-xs">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">
                   Goal Statement:
@@ -461,10 +493,15 @@ export function CwsnIepManager({ role = 'admin' }: CwsnIepManagerProps) {
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-teal-600 hover:bg-teal-700 text-white gap-1.5 cursor-pointer text-xs font-semibold"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Save IEP Observation</span>
+                  {isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isPending ? 'Saving...' : 'Save IEP Observation'}</span>
                 </Button>
               </div>
             </form>

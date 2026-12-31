@@ -18,6 +18,7 @@ import { TcRegistryManager } from '@/components/modules/students/tc-registry-man
 import type { TransferCertificateRecord } from '@/modules/students/transfer-certificate';
 import type { BehaviorRecord } from '@/modules/students/discipline';
 import type { StudentClearanceRecord } from '@/modules/students/no-dues';
+import type { CwsnStudentProfile } from '@/modules/academics/cwsn-iep';
 import { NoDuesManager } from '@/components/modules/students/no-dues-manager';
 import { DisciplineManager } from '@/components/modules/students/discipline-manager';
 import { CwsnIepManager } from '@/components/modules/academics/cwsn-iep-manager';
@@ -37,6 +38,7 @@ interface UnifiedStudentsHubProps {
   initialTransferCertificates?: TransferCertificateRecord[];
   initialBehaviorRecords?: BehaviorRecord[];
   initialNoDuesClearances?: StudentClearanceRecord[];
+  initialCwsnProfiles?: CwsnStudentProfile[];
 }
 
 export function UnifiedStudentsHub({
@@ -45,6 +47,7 @@ export function UnifiedStudentsHub({
   initialTransferCertificates,
   initialBehaviorRecords,
   initialNoDuesClearances,
+  initialCwsnProfiles,
 }: UnifiedStudentsHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
@@ -195,7 +198,7 @@ export function UnifiedStudentsHub({
             </div>
             <Badge className="bg-teal-600 text-white text-[10px]">RPwD 2016 Compliant</Badge>
           </div>
-          <CwsnIepManager />
+          <CwsnIepManager initialProfiles={initialCwsnProfiles} />
         </div>
       )}
 

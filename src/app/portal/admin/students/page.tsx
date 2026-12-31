@@ -29,6 +29,7 @@ export default async function StudentsPage({
   const transferCertificates = await repository.getTransferCertificates(auth.tenantId);
   const behaviorRecords = await repository.getBehaviorRecords(auth.tenantId);
   const noDuesClearances = await repository.getNoDuesClearances(auth.tenantId);
+  const cwsnProfiles = await repository.getCwsnProfiles(auth.tenantId);
 
   const directoryContent = (
     <div className="space-y-6">
@@ -331,6 +332,7 @@ export default async function StudentsPage({
       initialTransferCertificates={transferCertificates}
       initialBehaviorRecords={behaviorRecords}
       initialNoDuesClearances={noDuesClearances}
+      initialCwsnProfiles={cwsnProfiles}
     />
   );
 }

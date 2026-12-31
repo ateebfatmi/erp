@@ -195,6 +195,16 @@ import {
   type SaaSPlanTier,
   type TenantAccount,
 } from '@/modules/platform/tenant-management';
+import {
+  INITIAL_CWSN_PROFILES,
+  updateIepGoal,
+  type CwsnStudentProfile,
+  type IepGoalStatus,
+} from '@/modules/academics/cwsn-iep';
+import {
+  INITIAL_SCHOOL_HOLIDAYS,
+  type SchoolHoliday,
+} from '@/modules/holidays/catalog';
 
 export interface PortalApprovalTask {
   id: string;
@@ -352,6 +362,8 @@ class ErpRepository {
   private schoolSettingsByTenant = new Map<string, PortalSchoolSettings>();
   private rfidPunchesByTenant = new Map<string, HardwarePunchEvent[]>();
   private provisionedTenantsByRegistry = new Map<string, TenantAccount[]>();
+  private cwsnProfilesByTenant = new Map<string, CwsnStudentProfile[]>();
+  private schoolHolidaysByTenant = new Map<string, SchoolHoliday[]>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -418,6 +430,8 @@ class ErpRepository {
       this.schoolSettingsByTenant,
       this.rfidPunchesByTenant,
       this.provisionedTenantsByRegistry,
+      this.cwsnProfilesByTenant,
+      this.schoolHolidaysByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -3860,6 +3874,68 @@ class ErpRepository {
       session: { ...session },
       settings,
     };
+  }
+
+  // 12. CWSN Inclusive Education Plans (IEP) & School Holiday Gazette
+  async getCwsnProfiles(tenantId: string): Promise<CwsnStudentProfile[]> {
+    const list = await this.hydrateDomain(
+      this.cwsnProfilesByTenant,
+      tenantId,
+      'cwsn_iep_profiles',
+      (): CwsnStudentProfile[] => structuredClone(INITIAL_CWSN_PROFILES)
+    );
+    return structuredClone(list);
+  }
+
+  async updateCwsnIepGoal(
+    tenantId: string,
+    payload: {
+      studentId: string;
+      goalId: string;
+      status: IepGoalStatus;
+      progressPercentage: number;
+      educatorNotes?: string;
+    }
+  ): Promise<CwsnStudentProfile | null> {
+    const current = await this.getCwsnProfiles(tenantId);
+    const idx = current.findIndex((p) => p.id === payload.studentId);
+    if (idx < 0) return null;
+
+    const updated = updateIepGoal(
+      current[idx],
+      payload.goalId,
+      payload.status,
+      Math.min(100, Math.max(0, Number(payload.progressPercentage) || 0)),
+      payload.educatorNotes
+    );
+    const next = [...current];
+    next[idx] = updated;
+    await this.commitDomain(this.cwsnProfilesByTenant, tenantId, 'cwsn_iep_profiles', next);
+    return structuredClone(updated);
+  }
+
+  async getSchoolHolidays(tenantId: string): Promise<SchoolHoliday[]> {
+    const list = await this.hydrateDomain(
+      this.schoolHolidaysByTenant,
+      tenantId,
+      'school_holidays',
+      (): SchoolHoliday[] => structuredClone(INITIAL_SCHOOL_HOLIDAYS)
+    );
+    return list.map((h) => ({ ...h }));
+  }
+
+  async addSchoolHoliday(
+    tenantId: string,
+    payload: Omit<SchoolHoliday, 'id'>
+  ): Promise<{ created: SchoolHoliday; holidays: SchoolHoliday[] }> {
+    const current = await this.getSchoolHolidays(tenantId);
+    const created: SchoolHoliday = {
+      ...payload,
+      id: `h-${Date.now()}`,
+    };
+    const next = [...current, created].sort((a, b) => a.startDate.localeCompare(b.startDate));
+    await this.commitDomain(this.schoolHolidaysByTenant, tenantId, 'school_holidays', next);
+    return { created: { ...created }, holidays: next.map((h) => ({ ...h })) };
   }
 }
 

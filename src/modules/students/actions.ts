@@ -2,11 +2,12 @@
 
 import { repository } from '@/lib/database/repository';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
-import { assertAuthorized } from '@/lib/permissions/evaluator';
+import { assertAuthorized, hasRolePermission } from '@/lib/permissions/evaluator';
 import { revalidatePath } from 'next/cache';
 import { issueTransferCertificate, TransferCertificateRecord } from './transfer-certificate';
 import type { BehaviorRecord } from './discipline';
 import type { DepartmentKey, StudentClearanceRecord } from './no-dues';
+import type { CwsnStudentProfile, IepGoalStatus } from '@/modules/academics/cwsn-iep';
 
 export async function createStudentAction(formData: FormData) {
   const auth = await getVerifiedAuthContext();
@@ -189,6 +190,47 @@ export async function grantDepartmentClearanceAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to grant department clearance.',
+    };
+  }
+}
+
+export async function updateCwsnIepGoalAction(payload: {
+  studentId: string;
+  goalId: string;
+  status: IepGoalStatus;
+  progressPercentage: number;
+  educatorNotes?: string;
+}): Promise<{ success: boolean; profile?: CwsnStudentProfile; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    const allowed =
+      hasRolePermission(auth.roleKey, 'students:edit') ||
+      hasRolePermission(auth.roleKey, 'exams:enter_marks');
+    if (!allowed) {
+      return {
+        success: false,
+        error: `Role "${auth.roleKey}" cannot modify student IEP milestone records.`,
+      };
+    }
+
+    const updated = await repository.updateCwsnIepGoal(auth.tenantId, payload);
+    if (!updated) {
+      return { success: false, error: 'CWSN student profile not found.' };
+    }
+
+    try {
+      revalidatePath('/portal/admin/students');
+      revalidatePath('/portal/admin/students/cwsn');
+    } catch {
+      // Safe no-op in unit tests
+    }
+
+    return { success: true, profile: updated };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to update CWSN IEP goal.',
     };
   }
 }

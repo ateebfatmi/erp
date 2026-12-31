@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import {
   Calendar,
   Sparkles,
@@ -9,6 +9,8 @@ import {
   Landmark,
   ShieldCheck,
   RefreshCw,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { SubTabBar, SubTabItem } from '@/components/ui/sub-tab-bar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,143 +19,30 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DataTable, DataTableColumn } from '@/components/ui/data-table';
 import { formatDate } from '@/lib/utils';
+import { INITIAL_SCHOOL_HOLIDAYS, type SchoolHoliday } from '@/modules/holidays/catalog';
+import { addSchoolHolidayAction } from '@/modules/holidays/actions';
 
+export type { SchoolHoliday };
 export type HolidayTabId = 'calendar' | 'presets' | 'attendance-sync';
-
-export interface SchoolHoliday {
-  id: string;
-  name: string;
-  category: 'Gazetted' | 'Restricted' | 'Vacation' | 'Institutional';
-  startDate: string;
-  endDate: string;
-  totalDays: number;
-  applicableTo: 'All School' | 'Students Only' | 'Pre-Primary Only' | 'Staff Only';
-  isAttendanceLinked: boolean;
-}
 
 interface UnifiedHolidayHubProps {
   initialTab?: HolidayTabId;
+  initialHolidays?: SchoolHoliday[];
 }
 
-export function UnifiedHolidayHub({ initialTab = 'calendar' }: UnifiedHolidayHubProps) {
+export function UnifiedHolidayHub({
+  initialTab = 'calendar',
+  initialHolidays,
+}: UnifiedHolidayHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
-
-  // Active School Holidays
-  const [holidays, setHolidays] = useState<SchoolHoliday[]>([
-    {
-      id: 'h-1',
-      name: 'Republic Day',
-      category: 'Gazetted',
-      startDate: '2026-01-26',
-      endDate: '2026-01-26',
-      totalDays: 1,
-      applicableTo: 'All School',
-      isAttendanceLinked: true,
-    },
-    {
-      id: 'h-2',
-      name: 'Maha Shivratri',
-      category: 'Restricted',
-      startDate: '2026-02-15',
-      endDate: '2026-02-15',
-      totalDays: 1,
-      applicableTo: 'All School',
-      isAttendanceLinked: true,
-    },
-    {
-      id: 'h-3',
-      name: 'Holi (Festival of Colors)',
-      category: 'Gazetted',
-      startDate: '2026-03-04',
-      endDate: '2026-03-05',
-      totalDays: 2,
-      applicableTo: 'All School',
-      isAttendanceLinked: true,
-    },
-    {
-      id: 'h-4',
-      name: 'Id-ul-Fitr',
-      category: 'Gazetted',
-      startDate: '2026-03-21',
-      endDate: '2026-03-21',
-      totalDays: 1,
-      applicableTo: 'All School',
-      isAttendanceLinked: true,
-    },
-    {
-      id: 'h-5',
-      name: 'Annual Summer Vacation',
-      category: 'Vacation',
-      startDate: '2026-05-18',
-      endDate: '2026-06-30',
-      totalDays: 44,
-      applicableTo: 'Students Only',
-      isAttendanceLinked: true,
-    },
-    {
-      id: 'h-6',
-      name: 'Independence Day',
-      category: 'Gazetted',
-      startDate: '2026-08-15',
-      endDate: '2026-08-15',
-      totalDays: 1,
-      applicableTo: 'All School',
-      isAttendanceLinked: true,
-    },
-    {
-      id: 'h-7',
-      name: 'Mahatma Gandhi Birthday',
-      category: 'Gazetted',
-      startDate: '2026-10-02',
-      endDate: '2026-10-02',
-      totalDays: 1,
-      applicableTo: 'All School',
-      isAttendanceLinked: true,
-    },
-    {
-      id: 'h-8',
-      name: 'Dussehra (Vijay Dashami)',
-      category: 'Gazetted',
-      startDate: '2026-10-20',
-      endDate: '2026-10-21',
-      totalDays: 2,
-      applicableTo: 'All School',
-      isAttendanceLinked: true,
-    },
-    {
-      id: 'h-9',
-      name: 'Diwali (Deepavali & Govardhan Puja)',
-      category: 'Gazetted',
-      startDate: '2026-11-08',
-      endDate: '2026-11-10',
-      totalDays: 3,
-      applicableTo: 'All School',
-      isAttendanceLinked: true,
-    },
-    {
-      id: 'h-10',
-      name: 'Guru Nanak Jayanti',
-      category: 'Gazetted',
-      startDate: '2026-11-24',
-      endDate: '2026-11-24',
-      totalDays: 1,
-      applicableTo: 'All School',
-      isAttendanceLinked: true,
-    },
-    {
-      id: 'h-11',
-      name: 'Christmas Day & Winter Break',
-      category: 'Vacation',
-      startDate: '2026-12-25',
-      endDate: '2027-01-02',
-      totalDays: 9,
-      applicableTo: 'All School',
-      isAttendanceLinked: true,
-    },
-  ]);
+  const [holidays, setHolidays] = useState<SchoolHoliday[]>(
+    initialHolidays && initialHolidays.length > 0 ? initialHolidays : INITIAL_SCHOOL_HOLIDAYS
+  );
 
   // Modal State for adding new custom holiday
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [newHoliday, setNewHoliday] = useState({
     name: '',
     category: 'Institutional' as SchoolHoliday['category'],
@@ -165,28 +54,37 @@ export function UnifiedHolidayHub({ initialTab = 'calendar' }: UnifiedHolidayHub
 
   const handleAddHoliday = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newHoliday.name || !newHoliday.startDate) return;
+    if (!newHoliday.name.trim() || !newHoliday.startDate) {
+      setErrorMsg('Holiday title and start date are required.');
+      return;
+    }
+    setErrorMsg(null);
 
-    const record: SchoolHoliday = {
-      id: `h-${Date.now()}`,
-      name: newHoliday.name,
-      category: newHoliday.category,
-      startDate: newHoliday.startDate,
-      endDate: newHoliday.endDate || newHoliday.startDate,
-      totalDays: Number(newHoliday.totalDays) || 1,
-      applicableTo: newHoliday.applicableTo,
-      isAttendanceLinked: true,
-    };
+    startTransition(async () => {
+      const res = await addSchoolHolidayAction({
+        name: newHoliday.name.trim(),
+        category: newHoliday.category,
+        startDate: newHoliday.startDate,
+        endDate: newHoliday.endDate || newHoliday.startDate,
+        totalDays: Number(newHoliday.totalDays) || 1,
+        applicableTo: newHoliday.applicableTo,
+      });
 
-    setHolidays([...holidays, record].sort((a, b) => a.startDate.localeCompare(b.startDate)));
-    setIsModalOpen(false);
-    setNewHoliday({
-      name: '',
-      category: 'Institutional',
-      startDate: '',
-      endDate: '',
-      totalDays: 1,
-      applicableTo: 'All School',
+      if (!res.success || !res.holidays) {
+        setErrorMsg(res.error || 'Unable to save school holiday.');
+        return;
+      }
+
+      setHolidays(res.holidays);
+      setIsModalOpen(false);
+      setNewHoliday({
+        name: '',
+        category: 'Institutional',
+        startDate: '',
+        endDate: '',
+        totalDays: 1,
+        applicableTo: 'All School',
+      });
     });
   };
 
@@ -194,9 +92,9 @@ export function UnifiedHolidayHub({ initialTab = 'calendar' }: UnifiedHolidayHub
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
 
   const handleTriggerSync = () => {
-    setSyncStatus('Syncing 11 holidays with 2,450 student and faculty attendance records...');
+    setSyncStatus(`Syncing ${holidays.length} holidays with 2,450 student and faculty attendance records...`);
     setTimeout(() => {
-      setSyncStatus('✓ Successfully reconciled 100% attendance muster rolls with zero false-absent penalties.');
+      setSyncStatus(`✓ Successfully reconciled ${holidays.length} gazette holidays across all attendance muster rolls with zero false-absent penalties.`);
     }, 800);
   };
 
@@ -486,6 +384,12 @@ export function UnifiedHolidayHub({ initialTab = 'calendar' }: UnifiedHolidayHub
             </CardHeader>
             <CardContent className="pt-4">
               <form onSubmit={handleAddHoliday} className="space-y-3">
+                {errorMsg && (
+                  <div className="p-2.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-2 text-xs">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Holiday Title *
@@ -588,8 +492,14 @@ export function UnifiedHolidayHub({ initialTab = 'calendar' }: UnifiedHolidayHub
                   >
                     Cancel
                   </Button>
-                  <Button type="submit" size="sm" className="bg-blue-600 text-white text-xs font-semibold">
-                    Add to Calendar
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={isPending}
+                    className="bg-blue-600 text-white text-xs font-semibold gap-1.5"
+                  >
+                    {isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>{isPending ? 'Saving...' : 'Add to Calendar'}</span>
                   </Button>
                 </div>
               </form>
