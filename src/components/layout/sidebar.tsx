@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { resolvePortalRoleFromPath } from '@/lib/portal/role';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   GraduationCap,
   LayoutDashboard,
@@ -77,6 +78,8 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [selectedCampus, setSelectedCampus] = useState('Main Campus (VK-01)');
   const [isCampusMenuOpen, setIsCampusMenuOpen] = useState(false);
+
+  useEscapeKey(isCampusMenuOpen, () => setIsCampusMenuOpen(false));
 
   const campuses = [
     { id: 'vk-01', name: 'Main Campus (VK-01)', code: 'VK-01', tag: 'Primary' },
@@ -560,6 +563,9 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
       <div className="px-3 pt-3 pb-2 relative">
         <button
           type="button"
+          aria-label="Select Operating Campus"
+          aria-expanded={isCampusMenuOpen}
+          aria-haspopup="listbox"
           onClick={() => setIsCampusMenuOpen(!isCampusMenuOpen)}
           className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100/90 border border-slate-200 text-xs text-slate-700 font-medium transition-colors cursor-pointer group"
         >
@@ -621,6 +627,7 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
           <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
+            aria-label="Filter navigation desks"
             placeholder="Search desks (e.g. LOC, GPS)..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -628,6 +635,8 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
           />
           {searchQuery && (
             <button
+              type="button"
+              aria-label="Clear sidebar search"
               onClick={() => setSearchQuery('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
             >
@@ -640,6 +649,18 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
       {/* 4. Navigation Menu */}
       <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-1.5 scrollbar-thin">
         {isAdmin ? (
+          filteredAdminSections.length === 0 ? (
+            <div className="px-3 py-6 text-center space-y-2">
+              <p className="text-xs text-slate-500">No desks matched &ldquo;{searchQuery}&rdquo;.</p>
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+              >
+                Reset search
+              </button>
+            </div>
+          ) : (
           // Admin Grouped Collapsible Accordions
           filteredAdminSections.map((section) => {
             const hasActiveItem = section.items.some(
@@ -731,12 +752,25 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
               </div>
             );
           })
+          )
         ) : (
           // Role Desks for Teachers, Parents, Students, Platform Admins
           <div className="space-y-0.5">
             <div className="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
               {effectiveRole.replace(/_/g, ' ')} Desks
             </div>
+            {filteredOtherItems.length === 0 && (
+              <div className="px-3 py-6 text-center space-y-2">
+                <p className="text-xs text-slate-500">No desks matched &ldquo;{searchQuery}&rdquo;.</p>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                >
+                  Reset search
+                </button>
+              </div>
+            )}
             {filteredOtherItems.map((item) => {
               const Icon = item.icon;
               const isActive =
@@ -801,14 +835,17 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
               </div>
             </div>
           </div>
-          <Link
-            href="/portal/admin/settings"
-            onClick={() => onNavigate?.()}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors"
-            title="School Settings"
-          >
-            <Settings className="h-4 w-4" />
-          </Link>
+          {(effectiveRole === 'school_admin' || effectiveRole === 'platform_super_admin') && (
+            <Link
+              href={effectiveRole === 'platform_super_admin' ? '/platform/settings' : '/portal/admin/settings'}
+              onClick={() => onNavigate?.()}
+              className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors"
+              title={effectiveRole === 'platform_super_admin' ? 'Platform Settings' : 'School Settings'}
+              aria-label={effectiveRole === 'platform_super_admin' ? 'Platform Settings' : 'School Settings'}
+            >
+              <Settings className="h-4 w-4" />
+            </Link>
+          )}
         </div>
       </div>
     </aside>

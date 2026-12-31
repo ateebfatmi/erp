@@ -40,6 +40,11 @@ export default function PricingPage() {
               <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> Admissions & Student SIS</li>
               <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> Offline Fee Receipts</li>
             </ul>
+            <Link href="/onboarding" className="block pt-2">
+              <Button variant="outline" className="w-full text-xs font-semibold">
+                Start Starter Trial
+              </Button>
+            </Link>
           </div>
 
           <div className="p-6 rounded-xl border-2 border-blue-600 bg-white shadow-sm space-y-4 relative">
@@ -75,7 +80,26 @@ export default function PricingPage() {
               <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> Bus Fleet GPS Integration</li>
               <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> Dedicated Account Manager & 99.95% SLA</li>
             </ul>
+            <Link href="/demo" className="block pt-2">
+              <Button variant="outline" className="w-full text-xs font-semibold">
+                Schedule Architecture Call
+              </Button>
+            </Link>
           </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-sm font-bold text-slate-900">Need custom migration from your legacy ERP?</h2>
+            <p className="text-xs text-slate-500">
+              Guided CSV import, CBSE LOC sync, and multi-campus onboarding included on Growth and Enterprise plans.
+            </p>
+          </div>
+          <Link href="/demo" className="shrink-0">
+            <Button size="sm" variant="secondary" className="text-xs font-semibold">
+              Book Guided Demo
+            </Button>
+          </Link>
         </div>
       </div>
     </div>
