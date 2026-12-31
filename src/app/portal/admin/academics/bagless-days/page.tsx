@@ -1,9 +1,14 @@
 import React from 'react';
 import { Sparkles, Calendar } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { BaglessDaysManager } from '@/components/modules/academics/bagless-days-manager';
 
-export default function AdminBaglessDaysPage() {
+export default async function AdminBaglessDaysPage() {
+  const auth = await getVerifiedAuthContext();
+  const initialState = await repository.getBaglessDaysState(auth.tenantId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -11,7 +16,7 @@ export default function AdminBaglessDaysPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-amber-500" />
-            NEP 2020 10 Bagless Days & Vocational Skill Hub (Grades 6–8)
+            NEP 2020 10 Bagless Days &amp; Vocational Skill Hub (Grades 6–8)
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Institutional statutory tracking for CBSE 10 Bagless Days: pottery, woodcraft, organic farming, robotics, block printing, artisan partnerships, and skill portfolios.
@@ -26,7 +31,7 @@ export default function AdminBaglessDaysPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <BaglessDaysManager role="admin" />
+      <BaglessDaysManager role="admin" initialState={initialState} />
     </div>
   );
 }

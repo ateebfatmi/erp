@@ -7,7 +7,10 @@ import { BaglessDaysManager } from '@/components/modules/academics/bagless-days-
 
 export default async function StudentBaglessDaysPage() {
   const auth = await getVerifiedAuthContext();
-  const enrollments = await repository.getEnrollments(auth.tenantId);
+  const [enrollments, initialState] = await Promise.all([
+    repository.getEnrollments(auth.tenantId),
+    repository.getBaglessDaysState(auth.tenantId),
+  ]);
   const enr = enrollments[0];
   const classBadge = `${enr?.class_name || 'Class 10'}-${enr?.section_name || 'A'}`;
 
@@ -33,7 +36,7 @@ export default async function StudentBaglessDaysPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <BaglessDaysManager role="student" />
+      <BaglessDaysManager role="student" initialState={initialState} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   Cpu,
   Sparkles,
@@ -36,20 +37,37 @@ import {
   PrototypeStage,
   InnovationTheme,
   evaluateAtlLabHealth,
-  updateProjectStage,
   INITIAL_ATL_INVENTORY,
   INITIAL_ATL_PROJECTS,
   INITIAL_MOC_SESSIONS,
 } from '@/modules/academics/atal-tinkering-lab';
+import {
+  advanceAtlProjectStageAction,
+  createAtlEquipmentAction,
+  createAtlMocSessionAction,
+  createAtlProjectAction,
+} from '@/modules/academics/innovation-actions';
+import type { PortalAtlState } from '@/lib/database/repository';
 
 interface AtalTinkeringLabManagerProps {
   role?: 'admin' | 'student';
+  initialState?: PortalAtlState;
 }
 
-export function AtalTinkeringLabManager({ role = 'admin' }: AtalTinkeringLabManagerProps) {
-  const [inventory, setInventory] = useState<AtlEquipmentItem[]>(INITIAL_ATL_INVENTORY);
-  const [projects, setProjects] = useState<AtlProject[]>(INITIAL_ATL_PROJECTS);
-  const [mocSessions, setMocSessions] = useState<MentorOfChangeSession[]>(INITIAL_MOC_SESSIONS);
+export function AtalTinkeringLabManager({
+  role = 'admin',
+  initialState,
+}: AtalTinkeringLabManagerProps) {
+  const [inventory, setInventory] = useState<AtlEquipmentItem[]>(
+    initialState?.inventory || INITIAL_ATL_INVENTORY
+  );
+  const [projects, setProjects] = useState<AtlProject[]>(
+    initialState?.projects || INITIAL_ATL_PROJECTS
+  );
+  const [mocSessions, setMocSessions] = useState<MentorOfChangeSession[]>(
+    initialState?.mocSessions || INITIAL_MOC_SESSIONS
+  );
+  const [isPending, startTransition] = useTransition();
 
   const [activeTab, setActiveTab] = useState<'projects' | 'packages' | 'mentors' | 'pfr'>('projects');
   const [searchQuery, setSearchQuery] = useState('');
@@ -103,85 +121,96 @@ export function AtalTinkeringLabManager({ role = 'admin' }: AtalTinkeringLabMana
     const currentIndex = stageFlow.indexOf(currentStage);
     if (currentIndex < stageFlow.length - 1) {
       const nextStage = stageFlow[currentIndex + 1];
-      const updated = updateProjectStage(
-        projects,
-        projectId,
-        nextStage,
-        `Advanced to ${nextStage.replace(/_/g, ' ')} following faculty review.`
-      );
-      setProjects(updated);
+      startTransition(async () => {
+        const res = await advanceAtlProjectStageAction(projectId, nextStage);
+        if (!res.success || !res.state) {
+          toast.error(res.error || 'Unable to advance prototype stage.');
+          return;
+        }
+        setProjects(res.state.projects);
+        toast.success(`Prototype advanced to ${nextStage.replace(/_/g, ' ')}.`);
+      });
     }
   };
 
   // Submit project
   const handleAddProjectSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!projTitle) return;
+    if (!projTitle.trim()) return;
 
-    const newProject: AtlProject = {
-      id: `PROJ-ATL-${Date.now()}`,
-      title: projTitle,
-      theme: projTheme,
-      leadStudentId: projLeadId,
-      leadStudentName: projLeadName,
-      grade: projGrade,
-      teamMembers: projMembers.split(',').map((m) => m.trim()).filter(Boolean),
-      facultyMentorName: 'Mr. Arvind Saxena (ATL In-Charge)',
-      synopsis: projSynopsis || 'Innovative student prototype under development.',
-      componentsUsed: projComponents.split(',').map((c) => c.trim()).filter(Boolean),
-      stage: 'IDEATION_AND_DESIGN',
-      submittedForAtlMarathon: projMarathon,
-      patentOrIpPotential: false,
-      lastUpdatedDate: new Date().toISOString().split('T')[0],
-      mentorFeedback: 'Project initiated and registered in ATL Innovation Register.',
-    };
-
-    setProjects([newProject, ...projects]);
-    setProjTitle('');
-    setProjSynopsis('');
-    setShowAddProjectModal(false);
+    startTransition(async () => {
+      const res = await createAtlProjectAction({
+        title: projTitle.trim(),
+        theme: projTheme,
+        leadStudentId: projLeadId,
+        leadStudentName: projLeadName,
+        grade: projGrade,
+        teamMembers: projMembers.split(',').map((m) => m.trim()).filter(Boolean),
+        facultyMentorName: 'Mr. Arvind Saxena (ATL In-Charge)',
+        synopsis: projSynopsis.trim() || 'Innovative student prototype under development.',
+        componentsUsed: projComponents.split(',').map((c) => c.trim()).filter(Boolean),
+        submittedForAtlMarathon: projMarathon,
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not initiate ATL prototype.');
+        return;
+      }
+      setProjects(res.state.projects);
+      setProjTitle('');
+      setProjSynopsis('');
+      setShowAddProjectModal(false);
+      toast.success('Student prototype registered in ATL Innovation Register.');
+    });
   };
 
   // Submit equipment
   const handleAddEquipmentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!eqName) return;
+    if (!eqName.trim()) return;
 
     const qty = Number(eqQuantity) || 5;
-    const newItem: AtlEquipmentItem = {
-      id: `ATL-EQ-${Date.now()}`,
-      name: eqName,
-      packageCategory: eqCategory,
-      quantityTotal: qty,
-      quantityFunctional: qty,
-      specifications: eqSpecs || 'Standard educational grade component',
-      safetyInstruction: eqSafety,
-      status: 'IN_STOCK',
-    };
-
-    setInventory([...inventory, newItem]);
-    setEqName('');
-    setEqSpecs('');
-    setShowAddEquipmentModal(false);
+    startTransition(async () => {
+      const res = await createAtlEquipmentAction({
+        name: eqName.trim(),
+        packageCategory: eqCategory,
+        quantityTotal: qty,
+        quantityFunctional: qty,
+        specifications: eqSpecs || 'Standard educational grade component',
+        safetyInstruction: eqSafety,
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not add ATL equipment.');
+        return;
+      }
+      setInventory(res.state.inventory);
+      setEqName('');
+      setEqSpecs('');
+      setShowAddEquipmentModal(false);
+      toast.success('Hardware kit added to ATL P1-P4 inventory.');
+    });
   };
 
   // Submit MoC session
   const handleAddMocSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const newSession: MentorOfChangeSession = {
-      id: `MOC-${Date.now()}`,
-      sessionDate: new Date().toISOString().split('T')[0],
-      mentorName: mocName,
-      mentorOrganization: mocOrg,
-      topicCovered: mocTopic,
-      participatingStudentCount: Number(mocStudents) || 35,
-      durationMinutes: Number(mocDuration) || 60,
-      keyInsights: mocInsights,
-      studentProjectsReviewed: ['PROJ-ATL-01'],
-    };
-
-    setMocSessions([newSession, ...mocSessions]);
-    setShowAddMocModal(false);
+    startTransition(async () => {
+      const res = await createAtlMocSessionAction({
+        mentorName: mocName,
+        mentorOrganization: mocOrg,
+        topicCovered: mocTopic,
+        participatingStudentCount: Number(mocStudents) || 35,
+        durationMinutes: Number(mocDuration) || 60,
+        keyInsights: mocInsights,
+        studentProjectsReviewed: ['PROJ-ATL-01'],
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not log Mentor of Change session.');
+        return;
+      }
+      setMocSessions(res.state.mocSessions);
+      setShowAddMocModal(false);
+      toast.success('Mentor of Change session saved.');
+    });
   };
 
   const filteredProjects = projects.filter(
@@ -818,6 +847,7 @@ export function AtalTinkeringLabManager({ role = 'admin' }: AtalTinkeringLabMana
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-cyan-700 hover:bg-cyan-800 text-xs"
                 >
                   Register Project
@@ -916,6 +946,7 @@ export function AtalTinkeringLabManager({ role = 'admin' }: AtalTinkeringLabMana
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-cyan-700 hover:bg-cyan-800 text-xs"
                 >
                   Add to Lab Inventory
@@ -1021,6 +1052,7 @@ export function AtalTinkeringLabManager({ role = 'admin' }: AtalTinkeringLabMana
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-cyan-700 hover:bg-cyan-800 text-xs"
                 >
                   Save MoC Record

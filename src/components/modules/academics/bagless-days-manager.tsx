@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import {
   Sparkles,
@@ -34,17 +34,26 @@ import {
   INITIAL_STUDENT_SKILL_LOGS,
   calculateGradeProgress,
   formatVocationalCategory,
-  calculateStudentVocationalRubric,
-  generateVocationalCertificateCode,
 } from '@/modules/academics/bagless-days';
+import {
+  completeBaglessSessionAction,
+  createBaglessSessionAction,
+  issueBaglessRubricAction,
+} from '@/modules/academics/innovation-actions';
+import type { PortalBaglessDaysState } from '@/lib/database/repository';
 
 interface Props {
   role?: 'admin' | 'teacher' | 'student' | 'parent';
+  initialState?: PortalBaglessDaysState;
 }
 
-export function BaglessDaysManager({ role = 'admin' }: Props) {
-  const [sessions, setSessions] = useState<BaglessDaySession[]>(INITIAL_BAGLESS_SESSIONS);
-  const [skillLogs, setSkillLogs] = useState<StudentSkillLog[]>(INITIAL_STUDENT_SKILL_LOGS);
+export function BaglessDaysManager({ role = 'admin', initialState }: Props) {
+  const [sessions, setSessions] = useState<BaglessDaySession[]>(
+    initialState?.sessions || INITIAL_BAGLESS_SESSIONS
+  );
+  const [skillLogs, setSkillLogs] = useState<StudentSkillLog[]>(
+    initialState?.skillLogs || INITIAL_STUDENT_SKILL_LOGS
+  );
   const [selectedGrade, setSelectedGrade] = useState<string>('Class 6');
   const [activeTab, setActiveTab] = useState<'schedule' | 'portfolio' | 'schedule_new'>('schedule');
   const [selectedSessionId, setSelectedSessionId] = useState<string>(sessions[0]?.id || '');
@@ -57,7 +66,7 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
   const [rubricSafety, setRubricSafety] = useState(5);
   const [rubricCreativity, setRubricCreativity] = useState(4);
   const [rubricCollab, setRubricCollab] = useState(5);
-  const seqRef = useRef(100);
+  const [isPending, startTransition] = useTransition();
 
   // New Session Form State
   const [formGrade, setFormGrade] = useState<string>('Class 6');
@@ -79,51 +88,49 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
 
   // Mark session completed
   const handleMarkCompleted = (sessionId: string) => {
-    setSessions((prev) =>
-      prev.map((s) => {
-        if (s.id !== sessionId) return s;
-        return {
-          ...s,
-          status: 'completed',
-          attendedCount: s.enrolledCount,
-          reflectionSubmissionCount: s.enrolledCount,
-        };
-      })
-    );
+    startTransition(async () => {
+      const res = await completeBaglessSessionAction(sessionId);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Unable to mark Bagless Day workshop completed.');
+        return;
+      }
+      setSessions(res.state.sessions);
+      toast.success('Bagless Day session marked completed & reflection ledger finalized.');
+    });
   };
 
   // Submit new session
   const handleCreateSession = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formTitle || !formArtisan) return;
+    if (!formTitle.trim() || !formArtisan.trim()) return;
 
-    const seq = seqRef.current++;
     const gearList = formSafetyGear.split(',').map((item) => item.trim()).filter(Boolean);
-    const newSession: BaglessDaySession = {
-      id: `bag-${seq}`,
-      sessionNumber: formSessionNo,
-      grade: formGrade,
-      section: formSection,
-      scheduledDate: formDate,
-      vocationalCategory: formCategory,
-      craftTitle: formTitle,
-      masterArtisanTrainer: formArtisan,
-      venueType: formVenueType,
-      venueAddress: formVenueAddress,
-      safetyGearChecklist: gearList,
-      enrolledCount: 38,
-      attendedCount: 0,
-      status: 'scheduled',
-      reflectionSubmissionCount: 0,
-      teacherSupervisor: formTeacher,
-    };
-
-    setSessions((prev) => [newSession, ...prev]);
-    setSelectedGrade(formGrade);
-    setSelectedSessionId(newSession.id);
-    setActiveTab('schedule');
-    setFormTitle('');
-    setFormArtisan('');
+    startTransition(async () => {
+      const res = await createBaglessSessionAction({
+        sessionNumber: formSessionNo,
+        grade: formGrade,
+        section: formSection,
+        scheduledDate: formDate,
+        vocationalCategory: formCategory,
+        craftTitle: formTitle.trim(),
+        masterArtisanTrainer: formArtisan.trim(),
+        venueType: formVenueType,
+        venueAddress: formVenueAddress,
+        safetyGearChecklist: gearList,
+        teacherSupervisor: formTeacher,
+      });
+      if (!res.success || !res.state || !res.created) {
+        toast.error(res.error || 'Could not schedule Bagless Day workshop.');
+        return;
+      }
+      setSessions(res.state.sessions);
+      setSelectedGrade(formGrade);
+      setSelectedSessionId(res.created.id);
+      setActiveTab('schedule');
+      setFormTitle('');
+      setFormArtisan('');
+      toast.success(`Scheduled Bagless Day #${res.created.sessionNumber}: ${res.created.craftTitle}.`);
+    });
   };
 
   const getCategoryIcon = (cat: VocationalCategory) => {
@@ -754,8 +761,14 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
               </div>
 
               <div className="pt-2">
-                <Button type="submit" className="w-full bg-amber-600 hover:bg-amber-700 text-white text-xs">
-                  Schedule Bagless Day Workshop & Initialize Ledger
+                <Button
+                  type="submit"
+                  disabled={isPending}
+                  className="w-full bg-amber-600 hover:bg-amber-700 text-white text-xs"
+                >
+                  {isPending
+                    ? 'Scheduling Workshop...'
+                    : 'Schedule Bagless Day Workshop & Initialize Ledger'}
                 </Button>
               </div>
             </form>
@@ -849,33 +862,31 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
                   creativityAndDesign: rubricCreativity,
                   collaboration: rubricCollab,
                 };
-                const evalRes = calculateStudentVocationalRubric(rubric);
-                const code = generateVocationalCertificateCode(rubricStudentId, selectedSession?.sessionNumber || 1);
-                const seq = seqRef.current++;
-                const newLog: StudentSkillLog = {
-                  id: `sk-${seq}`,
-                  studentId: rubricStudentId.trim() || 'DPGA-STU',
-                  studentName: rubricStudentName.trim(),
-                  grade: selectedGrade,
-                  section: 'A',
-                  sessionId: selectedSession?.id || 'bag-001',
-                  sessionTitle: selectedSession?.craftTitle || 'Terracotta Pottery Workshop',
-                  craftCreated: rubricCraft.trim(),
-                  safetyGearAdhered: true,
-                  selfReflectionRating: 5,
-                  studentReflectionText: 'Demonstrated strong hands-on engagement and workshop tool discipline.',
-                  skillObservationRubric: rubric,
-                  totalRubricScore: evalRes.totalRubricScore,
-                  performanceGrade: evalRes.performanceGrade,
-                  certificateGenerated: true,
-                  certificateCode: code,
-                };
-                setSkillLogs((prev) => [newLog, ...prev]);
-                setIsRubricModalOpen(false);
-                setRubricStudentName('');
-                setRubricCraft('');
-                setSelectedCertLog(newLog);
-                toast.success(`Issued Grade ${evalRes.performanceGrade} certificate (${code}) for ${newLog.studentName}.`);
+                startTransition(async () => {
+                  const res = await issueBaglessRubricAction({
+                    studentId: rubricStudentId.trim() || 'DPGA-STU',
+                    studentName: rubricStudentName.trim(),
+                    grade: selectedGrade,
+                    section: 'A',
+                    sessionId: selectedSession?.id || 'bag-001',
+                    sessionNumber: selectedSession?.sessionNumber || 1,
+                    sessionTitle: selectedSession?.craftTitle || 'Terracotta Pottery Workshop',
+                    craftCreated: rubricCraft.trim(),
+                    rubric,
+                  });
+                  if (!res.success || !res.state || !res.created) {
+                    toast.error(res.error || 'Could not issue vocational certificate.');
+                    return;
+                  }
+                  setSkillLogs(res.state.skillLogs);
+                  setIsRubricModalOpen(false);
+                  setRubricStudentName('');
+                  setRubricCraft('');
+                  setSelectedCertLog(res.created);
+                  toast.success(
+                    `Issued Grade ${res.created.performanceGrade} certificate (${res.created.certificateCode}) for ${res.created.studentName}.`
+                  );
+                });
               }}
               className="space-y-3 text-xs"
             >
@@ -913,7 +924,14 @@ export function BaglessDaysManager({ role = 'admin' }: Props) {
               </div>
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <Button type="button" variant="outline" size="sm" onClick={() => setIsRubricModalOpen(false)}>Cancel</Button>
-                <Button type="submit" size="sm" className="bg-purple-600 hover:bg-purple-700 text-white">Save &amp; Issue Code</Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isPending}
+                  className="bg-purple-600 hover:bg-purple-700 text-white"
+                >
+                  {isPending ? 'Issuing...' : 'Save & Issue Code'}
+                </Button>
               </div>
             </form>
           </div>

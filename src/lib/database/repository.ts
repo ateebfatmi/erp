@@ -260,6 +260,35 @@ import {
   type FuelLogEntry,
   type VehicleComplianceRecord,
 } from '@/modules/transport/maintenance';
+import {
+  INITIAL_BAGLESS_SESSIONS,
+  INITIAL_STUDENT_SKILL_LOGS,
+  calculateStudentVocationalRubric,
+  generateVocationalCertificateCode,
+  type BaglessDaySession,
+  type StudentSkillLog,
+} from '@/modules/academics/bagless-days';
+import {
+  INITIAL_ATL_INVENTORY,
+  INITIAL_ATL_PROJECTS,
+  INITIAL_MOC_SESSIONS,
+  updateProjectStage,
+  type AtlEquipmentItem,
+  type AtlProject,
+  type MentorOfChangeSession,
+  type PrototypeStage,
+} from '@/modules/academics/atal-tinkering-lab';
+
+export interface PortalBaglessDaysState {
+  sessions: BaglessDaySession[];
+  skillLogs: StudentSkillLog[];
+}
+
+export interface PortalAtlState {
+  inventory: AtlEquipmentItem[];
+  projects: AtlProject[];
+  mocSessions: MentorOfChangeSession[];
+}
 
 export interface PortalDisasterState {
   certificates: StatutorySafetyCertificate[];
@@ -565,6 +594,8 @@ class ErpRepository {
   private resourceRoomByTenant = new Map<string, PortalResourceRoomState>();
   private disasterStateByTenant = new Map<string, PortalDisasterState>();
   private fleetMaintenanceByTenant = new Map<string, PortalFleetMaintenanceState>();
+  private baglessDaysByTenant = new Map<string, PortalBaglessDaysState>();
+  private atlStateByTenant = new Map<string, PortalAtlState>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -646,6 +677,8 @@ class ErpRepository {
       this.resourceRoomByTenant,
       this.disasterStateByTenant,
       this.fleetMaintenanceByTenant,
+      this.baglessDaysByTenant,
+      this.atlStateByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -5067,6 +5100,208 @@ class ErpRepository {
       ),
     };
     await this.commitDomain(this.fleetMaintenanceByTenant, tenantId, 'fleet_maintenance_state', next);
+    return structuredClone(next);
+  }
+
+  // 19. NEP 2020 10 Bagless Days & Atal Tinkering Lab (ATL) Innovation
+  async getBaglessDaysState(tenantId: string): Promise<PortalBaglessDaysState> {
+    const state = await this.hydrateDomain(
+      this.baglessDaysByTenant,
+      tenantId,
+      'bagless_days_state',
+      (): PortalBaglessDaysState => ({
+        sessions: structuredClone(INITIAL_BAGLESS_SESSIONS),
+        skillLogs: structuredClone(INITIAL_STUDENT_SKILL_LOGS),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async createBaglessSession(
+    tenantId: string,
+    payload: Omit<
+      BaglessDaySession,
+      'id' | 'enrolledCount' | 'attendedCount' | 'status' | 'reflectionSubmissionCount'
+    >
+  ): Promise<{ created: BaglessDaySession; state: PortalBaglessDaysState }> {
+    const current = await this.getBaglessDaysState(tenantId);
+    const created: BaglessDaySession = {
+      ...payload,
+      id: `bag-${Date.now()}`,
+      enrolledCount: 38,
+      attendedCount: 0,
+      status: 'scheduled',
+      reflectionSubmissionCount: 0,
+    };
+    const next: PortalBaglessDaysState = {
+      ...current,
+      sessions: [created, ...current.sessions],
+    };
+    await this.commitDomain(this.baglessDaysByTenant, tenantId, 'bagless_days_state', next);
+    return { created: structuredClone(created), state: structuredClone(next) };
+  }
+
+  async completeBaglessSession(
+    tenantId: string,
+    sessionId: string
+  ): Promise<PortalBaglessDaysState> {
+    const current = await this.getBaglessDaysState(tenantId);
+    const next: PortalBaglessDaysState = {
+      ...current,
+      sessions: current.sessions.map((s) =>
+        s.id === sessionId
+          ? {
+              ...s,
+              status: 'completed' as const,
+              attendedCount: s.enrolledCount,
+              reflectionSubmissionCount: s.enrolledCount,
+            }
+          : s
+      ),
+    };
+    await this.commitDomain(this.baglessDaysByTenant, tenantId, 'bagless_days_state', next);
+    return structuredClone(next);
+  }
+
+  async issueBaglessRubric(
+    tenantId: string,
+    payload: {
+      studentId: string;
+      studentName: string;
+      grade: string;
+      section: string;
+      sessionId: string;
+      sessionNumber: number;
+      sessionTitle: string;
+      craftCreated: string;
+      rubric: {
+        manualDexterity: number;
+        toolSafety: number;
+        creativityAndDesign: number;
+        collaboration: number;
+      };
+    }
+  ): Promise<{ created: StudentSkillLog; state: PortalBaglessDaysState }> {
+    const current = await this.getBaglessDaysState(tenantId);
+    const evalRes = calculateStudentVocationalRubric(payload.rubric);
+    const code = generateVocationalCertificateCode(payload.studentId, payload.sessionNumber);
+    const created: StudentSkillLog = {
+      id: `sk-${Date.now()}`,
+      studentId: payload.studentId,
+      studentName: payload.studentName,
+      grade: payload.grade,
+      section: payload.section,
+      sessionId: payload.sessionId,
+      sessionTitle: payload.sessionTitle,
+      craftCreated: payload.craftCreated,
+      safetyGearAdhered: true,
+      selfReflectionRating: 5,
+      studentReflectionText:
+        'Demonstrated strong hands-on engagement and workshop tool discipline.',
+      skillObservationRubric: payload.rubric,
+      totalRubricScore: evalRes.totalRubricScore,
+      performanceGrade: evalRes.performanceGrade,
+      certificateGenerated: true,
+      certificateCode: code,
+    };
+    const next: PortalBaglessDaysState = {
+      ...current,
+      skillLogs: [created, ...current.skillLogs],
+    };
+    await this.commitDomain(this.baglessDaysByTenant, tenantId, 'bagless_days_state', next);
+    return { created: structuredClone(created), state: structuredClone(next) };
+  }
+
+  async getAtlState(tenantId: string): Promise<PortalAtlState> {
+    const state = await this.hydrateDomain(
+      this.atlStateByTenant,
+      tenantId,
+      'atl_robotics_state',
+      (): PortalAtlState => ({
+        inventory: structuredClone(INITIAL_ATL_INVENTORY),
+        projects: structuredClone(INITIAL_ATL_PROJECTS),
+        mocSessions: structuredClone(INITIAL_MOC_SESSIONS),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async createAtlProject(
+    tenantId: string,
+    payload: Omit<
+      AtlProject,
+      'id' | 'stage' | 'patentOrIpPotential' | 'lastUpdatedDate' | 'mentorFeedback'
+    >
+  ): Promise<{ created: AtlProject; state: PortalAtlState }> {
+    const current = await this.getAtlState(tenantId);
+    const created: AtlProject = {
+      ...payload,
+      id: `PROJ-ATL-${Date.now()}`,
+      stage: 'IDEATION_AND_DESIGN',
+      patentOrIpPotential: false,
+      lastUpdatedDate: new Date().toISOString().split('T')[0],
+      mentorFeedback: 'Project initiated and registered in ATL Innovation Register.',
+    };
+    const next: PortalAtlState = {
+      ...current,
+      projects: [created, ...current.projects],
+    };
+    await this.commitDomain(this.atlStateByTenant, tenantId, 'atl_robotics_state', next);
+    return { created: structuredClone(created), state: structuredClone(next) };
+  }
+
+  async advanceAtlProjectStage(
+    tenantId: string,
+    projectId: string,
+    nextStage: PrototypeStage
+  ): Promise<PortalAtlState> {
+    const current = await this.getAtlState(tenantId);
+    const next: PortalAtlState = {
+      ...current,
+      projects: updateProjectStage(
+        current.projects,
+        projectId,
+        nextStage,
+        `Advanced to ${nextStage.replace(/_/g, ' ')} following faculty review.`
+      ),
+    };
+    await this.commitDomain(this.atlStateByTenant, tenantId, 'atl_robotics_state', next);
+    return structuredClone(next);
+  }
+
+  async createAtlEquipment(
+    tenantId: string,
+    payload: Omit<AtlEquipmentItem, 'id' | 'status'>
+  ): Promise<PortalAtlState> {
+    const current = await this.getAtlState(tenantId);
+    const created: AtlEquipmentItem = {
+      ...payload,
+      id: `ATL-EQ-${Date.now()}`,
+      status: 'IN_STOCK',
+    };
+    const next: PortalAtlState = {
+      ...current,
+      inventory: [...current.inventory, created],
+    };
+    await this.commitDomain(this.atlStateByTenant, tenantId, 'atl_robotics_state', next);
+    return structuredClone(next);
+  }
+
+  async createAtlMocSession(
+    tenantId: string,
+    payload: Omit<MentorOfChangeSession, 'id' | 'sessionDate'>
+  ): Promise<PortalAtlState> {
+    const current = await this.getAtlState(tenantId);
+    const created: MentorOfChangeSession = {
+      ...payload,
+      id: `MOC-${Date.now()}`,
+      sessionDate: new Date().toISOString().split('T')[0],
+    };
+    const next: PortalAtlState = {
+      ...current,
+      mocSessions: [created, ...current.mocSessions],
+    };
+    await this.commitDomain(this.atlStateByTenant, tenantId, 'atl_robotics_state', next);
     return structuredClone(next);
   }
 }
