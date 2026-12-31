@@ -1,48 +1,19 @@
 import React from 'react';
+import { Building2, Plus } from 'lucide-react';
+import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Building2, Plus } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
-import Link from 'next/link';
+import { repository } from '@/lib/database/repository';
+import { calculatePlatformMetrics, SAAS_PLANS } from '@/modules/platform/tenant-management';
 
-const MOCK_TENANTS_LIST = [
-  {
-    id: 't-dpga',
-    name: 'Delhi Public Global Academy',
-    slug: 'dpga',
-    affiliation: 'CBSE',
-    plan: 'Growth Plan',
-    students: 2150,
-    campuses: 2,
-    status: 'active',
-    arr: 149999,
-  },
-  {
-    id: 't-sjs',
-    name: "St. Joseph's International Academy",
-    slug: 'stjoseph',
-    affiliation: 'ICSE',
-    plan: 'Enterprise Trust Tier',
-    students: 4800,
-    campuses: 4,
-    status: 'active',
-    arr: 299999,
-  },
-  {
-    id: 't-kvs',
-    name: 'Kendriya Modern Model School',
-    slug: 'kmms',
-    affiliation: 'State Board',
-    plan: 'Starter Plan',
-    students: 650,
-    campuses: 1,
-    status: 'trial',
-    arr: 49999,
-  },
-];
+export const dynamic = 'force-dynamic';
 
-export default function PlatformDashboardPage() {
+export default async function PlatformDashboardPage() {
+  const tenants = await repository.listPlatformTenants();
+  const metrics = calculatePlatformMetrics(tenants);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -70,12 +41,14 @@ export default function PlatformDashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium text-slate-500">
-              Total Partner Schools
+              Registered Partner Schools
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">48 Schools</div>
-            <p className="text-[11px] text-emerald-600 font-medium mt-1">42 Active &bull; 6 Onboarding</p>
+            <div className="text-2xl font-bold text-slate-900">{metrics.totalTenants} Schools</div>
+            <p className="text-[11px] text-emerald-600 font-medium mt-1">
+              {metrics.activeTenantsCount} Active / Trial
+            </p>
           </CardContent>
         </Card>
 
@@ -86,8 +59,12 @@ export default function PlatformDashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">84,520</div>
-            <p className="text-[11px] text-slate-500 mt-1">Across 78 Campuses</p>
+            <div className="text-2xl font-bold text-blue-600">
+              {metrics.totalManagedStudents.toLocaleString('en-IN')}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Across {metrics.totalActiveCampuses} Campuses
+            </p>
           </CardContent>
         </Card>
 
@@ -98,8 +75,12 @@ export default function PlatformDashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">₹72,40,000</div>
-            <p className="text-[11px] text-emerald-600 font-medium mt-1">+24% YoY Growth</p>
+            <div className="text-2xl font-bold text-slate-900">
+              {formatCurrency(metrics.totalARR)}
+            </div>
+            <p className="text-[11px] text-emerald-600 font-medium mt-1">
+              MRR: {formatCurrency(metrics.totalMRR)}
+            </p>
           </CardContent>
         </Card>
 
@@ -120,7 +101,7 @@ export default function PlatformDashboardPage() {
       <Card>
         <CardHeader className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <CardTitle className="text-sm font-semibold">
-            Institutional Tenants & Subscriptions
+            Institutional Tenants &amp; Subscriptions
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -138,33 +119,34 @@ export default function PlatformDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {MOCK_TENANTS_LIST.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-3 font-semibold text-slate-900">
-                      {t.name}
-                    </td>
-                    <td className="py-3 px-3 font-mono text-blue-600">
-                      {t.slug}.vidyaos.app
-                    </td>
-                    <td className="py-3 px-3">
-                      <Badge variant="outline">{t.affiliation}</Badge>
-                    </td>
-                    <td className="py-3 px-3 font-medium text-slate-800">
-                      {t.plan}
-                    </td>
-                    <td className="py-3 px-3 font-mono">
-                      {t.students} students ({t.campuses} campuses)
-                    </td>
-                    <td className="py-3 px-3 font-bold text-slate-900">
-                      {formatCurrency(t.arr)}
-                    </td>
-                    <td className="py-3 px-3">
-                      <Badge variant={t.status === 'active' ? 'success' : 'warning'}>
-                        {t.status}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
+                {tenants.map((t) => {
+                  const plan = SAAS_PLANS[t.planTier];
+                  return (
+                    <tr key={t.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3 px-3 font-semibold text-slate-900">{t.name}</td>
+                      <td className="py-3 px-3 font-mono text-blue-600">
+                        {t.subdomain}.vidyaos.app
+                      </td>
+                      <td className="py-3 px-3">
+                        <Badge variant="outline">{t.affiliation}</Badge>
+                      </td>
+                      <td className="py-3 px-3 font-medium text-slate-800">{plan.name}</td>
+                      <td className="py-3 px-3 font-mono">
+                        {t.currentStudentCount.toLocaleString('en-IN')} students (
+                        {t.currentCampusCount}{' '}
+                        {t.currentCampusCount === 1 ? 'campus' : 'campuses'})
+                      </td>
+                      <td className="py-3 px-3 font-bold text-slate-900">
+                        {formatCurrency(plan.annualFeeINR)}
+                      </td>
+                      <td className="py-3 px-3">
+                        <Badge variant={t.status === 'ACTIVE' ? 'success' : 'warning'}>
+                          {t.status.toLowerCase()}
+                        </Badge>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -20,6 +20,7 @@ import {
   Tenant,
   Campus,
   AcademicSession,
+  BoardAffiliation,
   ClassGrade,
   Section,
   StudentEnrollment,
@@ -189,6 +190,11 @@ import {
   type HardwarePunchEvent,
 } from '@/modules/attendance/rfid-gate';
 import type { SessionRolloverSummary } from '@/modules/academics/promotion';
+import {
+  validateSubdomainSlug,
+  type SaaSPlanTier,
+  type TenantAccount,
+} from '@/modules/platform/tenant-management';
 
 export interface PortalApprovalTask {
   id: string;
@@ -548,6 +554,7 @@ class ErpRepository {
   >();
   private schoolSettingsByTenant = new Map<string, PortalSchoolSettings>();
   private rfidPunchesByTenant = new Map<string, HardwarePunchEvent[]>();
+  private provisionedTenantsByRegistry = new Map<string, TenantAccount[]>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -613,6 +620,7 @@ class ErpRepository {
       this.homeworkSignOffsByTenant,
       this.schoolSettingsByTenant,
       this.rfidPunchesByTenant,
+      this.provisionedTenantsByRegistry,
     ].forEach((m) => m.clear());
   }
 
@@ -3534,6 +3542,214 @@ class ErpRepository {
       feeCollectionTotal: totalCollected,
       feePendingTotal: totalDue,
       recentTransactions: allTx.slice(0, 5),
+    };
+  }
+
+  // 11. Platform Tenant Registry & Self-Service Onboarding
+  async listPlatformTenants(): Promise<TenantAccount[]> {
+    const list = await this.hydrateDomain(
+      this.provisionedTenantsByRegistry,
+      'platform-global',
+      'platform_tenants',
+      (): TenantAccount[] => [
+        {
+          id: 'tenant-dpga-delhi',
+          name: 'Delhi Public Global Academy',
+          subdomain: 'dpga',
+          affiliation: 'CBSE',
+          planTier: 'GROWTH',
+          status: 'ACTIVE',
+          currentStudentCount: 2150,
+          currentCampusCount: 2,
+          storageUsedGB: 34,
+          city: 'New Delhi',
+          state: 'Delhi',
+          primaryContact: '+91 11 2612 8900',
+          renewalDate: '2027-04-01',
+        },
+        {
+          id: 'tenant-sjs-mumbai',
+          name: "St. Joseph's International Academy",
+          subdomain: 'stjoseph',
+          affiliation: 'ICSE',
+          planTier: 'ENTERPRISE',
+          status: 'ACTIVE',
+          currentStudentCount: 4800,
+          currentCampusCount: 4,
+          storageUsedGB: 112,
+          city: 'Mumbai',
+          state: 'Maharashtra',
+          primaryContact: '+91 22 4092 1800',
+          renewalDate: '2027-04-01',
+        },
+        {
+          id: 'tenant-kmms-lucknow',
+          name: 'Kendriya Modern Model School',
+          subdomain: 'kmms',
+          affiliation: 'STATE_BOARD',
+          planTier: 'STARTER',
+          status: 'TRIAL',
+          currentStudentCount: 650,
+          currentCampusCount: 1,
+          storageUsedGB: 9,
+          city: 'Lucknow',
+          state: 'Uttar Pradesh',
+          primaryContact: '+91 522 281 4400',
+          renewalDate: '2027-01-31',
+        },
+      ]
+    );
+    return list.map((t) => ({ ...t }));
+  }
+
+  async provisionTenantWorkspace(payload: {
+    schoolName: string;
+    subdomain: string;
+    affiliation: BoardAffiliation;
+    campusName: string;
+    campusCode: string;
+    sessionName: string;
+    planTier?: SaaSPlanTier;
+    primaryEmail?: string;
+    primaryPhone?: string;
+    city?: string;
+    state?: string;
+    actingTenantId?: string;
+  }): Promise<{
+    tenant: TenantAccount;
+    campus: Campus;
+    session: AcademicSession;
+    settings: PortalSchoolSettings;
+  }> {
+    const cleanSchoolName = payload.schoolName.trim();
+    const normalizedSlug = payload.subdomain.trim().toLowerCase();
+    const cleanCampusName = payload.campusName.trim();
+    const cleanCampusCode = payload.campusCode.trim().toUpperCase();
+    const cleanSessionName = payload.sessionName.trim();
+
+    if (!cleanSchoolName) {
+      throw new Error('Official school name is required.');
+    }
+    const slugCheck = validateSubdomainSlug(normalizedSlug);
+    if (!slugCheck.valid) {
+      throw new Error(slugCheck.error || 'Invalid tenant subdomain.');
+    }
+    if (!cleanCampusName || !cleanCampusCode) {
+      throw new Error('Primary campus name and campus code are required.');
+    }
+    if (!cleanSessionName) {
+      throw new Error('Academic session year is required.');
+    }
+
+    const existing = await this.listPlatformTenants();
+    if (existing.some((t) => t.subdomain.toLowerCase() === normalizedSlug)) {
+      throw new Error(`Subdomain "${normalizedSlug}.vidyaos.app" is already registered.`);
+    }
+
+    const now = new Date().toISOString();
+    const tenantId = `tenant-${normalizedSlug}-${Date.now().toString().slice(-4)}`;
+    const mappedAffiliation: TenantAccount['affiliation'] =
+      payload.affiliation === 'ICSE'
+        ? 'ICSE'
+        : payload.affiliation === 'IB'
+          ? 'IB'
+          : payload.affiliation === 'State Board'
+            ? 'STATE_BOARD'
+            : 'CBSE';
+
+    const account: TenantAccount = {
+      id: tenantId,
+      name: cleanSchoolName,
+      subdomain: normalizedSlug,
+      affiliation: mappedAffiliation,
+      planTier: payload.planTier || 'GROWTH',
+      status: 'ACTIVE',
+      currentStudentCount: 0,
+      currentCampusCount: 1,
+      storageUsedGB: 1,
+      city: payload.city?.trim() || 'New Delhi',
+      state: payload.state?.trim() || 'Delhi',
+      primaryContact: payload.primaryPhone?.trim() || '+91 11 4000 1000',
+      renewalDate: '2027-04-01',
+    };
+
+    const tenantRecord: Tenant = {
+      id: tenantId,
+      name: cleanSchoolName,
+      slug: normalizedSlug,
+      affiliation: payload.affiliation,
+      primary_email: payload.primaryEmail?.trim() || `admin@${normalizedSlug}.edu.in`,
+      primary_phone: account.primaryContact,
+      city: account.city,
+      state: account.state,
+      status: 'active',
+      settings: {
+        currency: 'INR',
+        timezone: 'Asia/Kolkata',
+        academicYearStartMonth: 4,
+      },
+      created_at: now,
+      updated_at: now,
+    };
+
+    const campus: Campus = {
+      id: `campus-${normalizedSlug}-01`,
+      tenant_id: tenantId,
+      name: cleanCampusName,
+      code: cleanCampusCode,
+      address: `${cleanCampusName}, ${account.city}`,
+      phone: account.primaryContact,
+      email: tenantRecord.primary_email,
+      is_main: true,
+      created_at: now,
+    };
+
+    const sessionStartYear = Number.parseInt(cleanSessionName.slice(0, 4), 10) || 2026;
+    const session: AcademicSession = {
+      id: `session-${normalizedSlug}-${cleanSessionName.replace(/[^a-z0-9-]/gi, '')}`,
+      tenant_id: tenantId,
+      name: cleanSessionName,
+      start_date: `${sessionStartYear}-04-01`,
+      end_date: `${sessionStartYear + 1}-03-31`,
+      is_current: true,
+    };
+
+    this.tenants.push(tenantRecord);
+    this.campuses.push(campus);
+    this.sessions.push(session);
+
+    const updatedRegistry = [account, ...existing];
+    await this.commitDomain(
+      this.provisionedTenantsByRegistry,
+      'platform-global',
+      'platform_tenants',
+      updatedRegistry
+    );
+
+    const targetSettingsTenant = payload.actingTenantId || tenantId;
+    const settings = await this.saveSchoolSettings(targetSettingsTenant, {
+      schoolName: cleanSchoolName,
+      affiliation: payload.affiliation,
+      schoolCode: cleanCampusCode,
+      email: tenantRecord.primary_email,
+      phone: tenantRecord.primary_phone,
+    });
+
+    if (targetSettingsTenant !== tenantId) {
+      await this.saveSchoolSettings(tenantId, {
+        schoolName: cleanSchoolName,
+        affiliation: payload.affiliation,
+        schoolCode: cleanCampusCode,
+        email: tenantRecord.primary_email,
+        phone: tenantRecord.primary_phone,
+      });
+    }
+
+    return {
+      tenant: { ...account },
+      campus: { ...campus },
+      session: { ...session },
+      settings,
     };
   }
 }
