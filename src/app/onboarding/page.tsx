@@ -59,11 +59,20 @@ export default function OnboardingPage() {
     let active = true;
     try {
       const saved = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<OnboardingFormState>;
+      const parsedDraft = saved ? (JSON.parse(saved) as Partial<OnboardingFormState>) : {};
+      const urlPlan = new URLSearchParams(window.location.search).get('plan')?.toUpperCase();
+      const validPlan: SaaSPlanTier | undefined =
+        urlPlan === 'STARTER' || urlPlan === 'GROWTH' || urlPlan === 'ENTERPRISE'
+          ? urlPlan
+          : undefined;
+      if (saved || validPlan) {
         Promise.resolve().then(() => {
           if (active) {
-            setFormData((prev) => ({ ...prev, ...parsed }));
+            setFormData((prev) => ({
+              ...prev,
+              ...parsedDraft,
+              ...(validPlan ? { plan: validPlan } : {}),
+            }));
           }
         });
       }

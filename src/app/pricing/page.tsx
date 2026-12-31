@@ -40,7 +40,7 @@ export default function PricingPage() {
               <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> Admissions & Student SIS</li>
               <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> Offline Fee Receipts</li>
             </ul>
-            <Link href="/onboarding" className="block pt-2">
+            <Link href="/onboarding?plan=STARTER" className="block pt-2">
               <Button variant="outline" className="w-full text-xs font-semibold">
                 Start Starter Trial
               </Button>
@@ -62,7 +62,7 @@ export default function PricingPage() {
               <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> WhatsApp Cloud API Alerts</li>
               <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> Staff HR & Indian EPF/ESI Payroll</li>
             </ul>
-            <Link href="/onboarding" className="block pt-2">
+            <Link href="/onboarding?plan=GROWTH" className="block pt-2">
               <Button className="w-full text-xs font-semibold bg-blue-600 hover:bg-blue-700">
                 Start 14-Day Free Trial
               </Button>

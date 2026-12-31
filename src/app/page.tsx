@@ -44,6 +44,9 @@ export default function MarketingHomePage() {
           <Link href="/demo" className="hover:text-blue-600 transition-colors">
             Book Live Demo
           </Link>
+          <Link href="/verify/tc" className="hover:text-blue-600 transition-colors">
+            Verify TC &amp; Docs
+          </Link>
           <Link href="/platform" className="hover:text-blue-600 transition-colors">
             Platform Console
           </Link>
@@ -212,7 +215,7 @@ export default function MarketingHomePage() {
                 <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> WhatsApp Cloud API Alerts</li>
                 <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" /> Staff HR & Indian Payroll</li>
               </ul>
-              <Link href="/onboarding" className="block pt-2">
+              <Link href="/onboarding?plan=GROWTH" className="block pt-2">
                 <Button className="w-full text-xs font-semibold bg-blue-600 hover:bg-blue-700">
                   Provision School Now
                 </Button>
@@ -245,8 +248,9 @@ export default function MarketingHomePage() {
             Built with Next.js 16, Supabase PostgreSQL & Clerk Authentication.
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4 text-slate-600 font-medium">
-            <Link href="/portal/admin/security" className="hover:underline">DPDP Privacy Policy</Link>
-            <Link href="/platform/audit" className="hover:underline">Security Architecture</Link>
+            <Link href="/verify/tc" className="hover:underline">Verify TC &amp; Documents</Link>
+            <Link href="/features" className="hover:underline">Modules</Link>
+            <Link href="/pricing" className="hover:underline">Pricing</Link>
             <Link href="/demo" className="hover:underline">Contact Sales</Link>
           </div>
         </div>
