@@ -8,16 +8,21 @@ import { GpsFleetTracker } from '@/components/modules/transport/gps-tracker';
 import { BusRoutesManager } from '@/components/modules/transport/bus-routes-manager';
 import { FleetMaintenanceManager } from '@/components/modules/transport/fleet-maintenance-manager';
 import { TransportTripsManager } from '@/components/modules/transport/transport-trips-manager';
-import type { PortalBusTelemetryState } from '@/lib/database/repository';
+import type {
+  PortalBusTelemetryState,
+  PortalFleetMaintenanceState,
+} from '@/lib/database/repository';
 
 interface UnifiedTransportHubProps {
   initialTab?: 'telematics' | 'routes' | 'maintenance' | 'trips';
   initialTelemetry?: PortalBusTelemetryState;
+  initialMaintenance?: PortalFleetMaintenanceState;
 }
 
 export function UnifiedTransportHub({
   initialTab = 'telematics',
   initialTelemetry,
+  initialMaintenance,
 }: UnifiedTransportHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
@@ -75,7 +80,7 @@ export function UnifiedTransportHub({
 
       {activeTab === 'routes' && <BusRoutesManager />}
 
-      {activeTab === 'maintenance' && <FleetMaintenanceManager />}
+      {activeTab === 'maintenance' && <FleetMaintenanceManager initialState={initialMaintenance} />}
 
       {activeTab === 'trips' && <TransportTripsManager />}
     </div>

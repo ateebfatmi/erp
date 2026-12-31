@@ -5,7 +5,16 @@ import { UnifiedTransportHub } from '@/components/modules/transport/unified-tran
 
 export default async function TransportPage() {
   const auth = await getVerifiedAuthContext();
-  const initialTelemetry = await repository.getBusTelemetry(auth.tenantId);
+  const [initialTelemetry, initialMaintenance] = await Promise.all([
+    repository.getBusTelemetry(auth.tenantId),
+    repository.getFleetMaintenanceState(auth.tenantId),
+  ]);
 
-  return <UnifiedTransportHub initialTab="telematics" initialTelemetry={initialTelemetry} />;
+  return (
+    <UnifiedTransportHub
+      initialTab="telematics"
+      initialTelemetry={initialTelemetry}
+      initialMaintenance={initialMaintenance}
+    />
+  );
 }

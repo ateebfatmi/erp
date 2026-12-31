@@ -243,6 +243,35 @@ import {
   type SensoryEquipment,
   type TherapySessionLog,
 } from '@/modules/academics/inclusive-resource-room';
+import {
+  INITIAL_CERTIFICATES,
+  INITIAL_FIRE_EQUIPMENT,
+  INITIAL_MOCK_DRILLS,
+  evaluateCertificateStatus,
+  type EvacuationMockDrill,
+  type FireSafetyEquipment,
+  type StatutorySafetyCertificate,
+} from '@/modules/security/disaster-management';
+import {
+  INITIAL_FLEET_RECORDS,
+  INITIAL_FUEL_LOGS,
+  INITIAL_SERVICE_CARDS,
+  type FleetJobCard,
+  type FuelLogEntry,
+  type VehicleComplianceRecord,
+} from '@/modules/transport/maintenance';
+
+export interface PortalDisasterState {
+  certificates: StatutorySafetyCertificate[];
+  equipment: FireSafetyEquipment[];
+  drills: EvacuationMockDrill[];
+}
+
+export interface PortalFleetMaintenanceState {
+  vehicles: VehicleComplianceRecord[];
+  fuelLogs: FuelLogEntry[];
+  jobCards: FleetJobCard[];
+}
 
 export interface PortalAlumniWorkspace {
   alumni: AlumniProfile[];
@@ -534,6 +563,8 @@ class ErpRepository {
   private substitutionStateByTenant = new Map<string, PortalSubstitutionState>();
   private alumniWorkspaceByTenant = new Map<string, PortalAlumniWorkspace>();
   private resourceRoomByTenant = new Map<string, PortalResourceRoomState>();
+  private disasterStateByTenant = new Map<string, PortalDisasterState>();
+  private fleetMaintenanceByTenant = new Map<string, PortalFleetMaintenanceState>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -613,6 +644,8 @@ class ErpRepository {
       this.substitutionStateByTenant,
       this.alumniWorkspaceByTenant,
       this.resourceRoomByTenant,
+      this.disasterStateByTenant,
+      this.fleetMaintenanceByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -4864,6 +4897,177 @@ class ErpRepository {
       count: newOrders.length,
       absentTeacherName: absentTeacher.name,
     };
+  }
+
+  // 17. Disaster Management & Fire Safety Audits
+  async getDisasterManagementState(tenantId: string): Promise<PortalDisasterState> {
+    const state = await this.hydrateDomain(
+      this.disasterStateByTenant,
+      tenantId,
+      'disaster_management_state',
+      (): PortalDisasterState => ({
+        certificates: structuredClone(INITIAL_CERTIFICATES),
+        equipment: structuredClone(INITIAL_FIRE_EQUIPMENT),
+        drills: structuredClone(INITIAL_MOCK_DRILLS),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async addMockDrillRecord(
+    tenantId: string,
+    drill: Omit<EvacuationMockDrill, 'id' | 'status'>
+  ): Promise<PortalDisasterState> {
+    const current = await this.getDisasterManagementState(tenantId);
+    const created: EvacuationMockDrill = {
+      ...drill,
+      id: `DRILL-${Date.now()}`,
+      status: 'COMPLETED',
+    };
+    const next: PortalDisasterState = {
+      ...current,
+      drills: [created, ...current.drills],
+    };
+    await this.commitDomain(this.disasterStateByTenant, tenantId, 'disaster_management_state', next);
+    return structuredClone(next);
+  }
+
+  async addSafetyCertificateRecord(
+    tenantId: string,
+    cert: Omit<StatutorySafetyCertificate, 'id' | 'status' | 'pdfDocumentUrl'>
+  ): Promise<PortalDisasterState> {
+    const current = await this.getDisasterManagementState(tenantId);
+    const created: StatutorySafetyCertificate = {
+      ...cert,
+      id: `CERT-${Date.now()}`,
+      status: evaluateCertificateStatus(cert.expiryDate),
+      pdfDocumentUrl: '/documents/statutory-safety-doc.pdf',
+    };
+    const next: PortalDisasterState = {
+      ...current,
+      certificates: [...current.certificates, created],
+    };
+    await this.commitDomain(this.disasterStateByTenant, tenantId, 'disaster_management_state', next);
+    return structuredClone(next);
+  }
+
+  async addFireEquipmentRecord(
+    tenantId: string,
+    eq: Omit<
+      FireSafetyEquipment,
+      'id' | 'serialNumber' | 'lastInspectedDate' | 'nextHydroTestDueDate' | 'condition' | 'pressureGaugeNormal'
+    >
+  ): Promise<PortalDisasterState> {
+    const current = await this.getDisasterManagementState(tenantId);
+    const created: FireSafetyEquipment = {
+      ...eq,
+      id: `EQ-FIRE-${Date.now()}`,
+      serialNumber: `FE-${101 + current.equipment.length}`,
+      lastInspectedDate: new Date().toISOString().split('T')[0],
+      nextHydroTestDueDate: '2027-11-30',
+      condition: 'FUNCTIONAL',
+      pressureGaugeNormal: true,
+    };
+    const next: PortalDisasterState = {
+      ...current,
+      equipment: [...current.equipment, created],
+    };
+    await this.commitDomain(this.disasterStateByTenant, tenantId, 'disaster_management_state', next);
+    return structuredClone(next);
+  }
+
+  async toggleFireEquipmentCondition(
+    tenantId: string,
+    equipmentId: string
+  ): Promise<PortalDisasterState> {
+    const current = await this.getDisasterManagementState(tenantId);
+    const next: PortalDisasterState = {
+      ...current,
+      equipment: current.equipment.map((eq) => {
+        if (eq.id !== equipmentId) return eq;
+        const nextCondition =
+          eq.condition === 'FUNCTIONAL' ? ('REFILL_REQUIRED' as const) : ('FUNCTIONAL' as const);
+        return {
+          ...eq,
+          condition: nextCondition,
+          pressureGaugeNormal: nextCondition === 'FUNCTIONAL',
+        };
+      }),
+    };
+    await this.commitDomain(this.disasterStateByTenant, tenantId, 'disaster_management_state', next);
+    return structuredClone(next);
+  }
+
+  // 18. Fleet Maintenance, Fuel Mileage & RTO Compliance
+  async getFleetMaintenanceState(tenantId: string): Promise<PortalFleetMaintenanceState> {
+    const state = await this.hydrateDomain(
+      this.fleetMaintenanceByTenant,
+      tenantId,
+      'fleet_maintenance_state',
+      (): PortalFleetMaintenanceState => ({
+        vehicles: structuredClone(INITIAL_FLEET_RECORDS),
+        fuelLogs: structuredClone(INITIAL_FUEL_LOGS),
+        jobCards: structuredClone(INITIAL_SERVICE_CARDS),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async addFleetFuelLog(
+    tenantId: string,
+    payload: {
+      busId: string;
+      date: string;
+      litersFilled: number;
+      costPerLiter: number;
+      currentOdometerKm: number;
+    }
+  ): Promise<{ created: FuelLogEntry; state: PortalFleetMaintenanceState }> {
+    const current = await this.getFleetMaintenanceState(tenantId);
+    const targetBus = current.vehicles.find((v) => v.busId === payload.busId);
+    if (!targetBus) {
+      throw new Error('Selected fleet vehicle not found.');
+    }
+    const prevOdo = targetBus.currentOdometerKm;
+    const distanceKm = Math.max(0, payload.currentOdometerKm - prevOdo);
+    const mileage =
+      payload.litersFilled > 0 ? Number((distanceKm / payload.litersFilled).toFixed(2)) : 0;
+    const created: FuelLogEntry = {
+      id: `fl-${Date.now()}`,
+      busId: targetBus.busId,
+      busNumber: targetBus.busNumber,
+      date: payload.date,
+      litersFilled: payload.litersFilled,
+      costPerLiter: payload.costPerLiter,
+      totalCost: payload.litersFilled * payload.costPerLiter,
+      previousOdometerKm: prevOdo,
+      currentOdometerKm: payload.currentOdometerKm,
+      calculatedMileageKmPerL: mileage,
+    };
+    const next: PortalFleetMaintenanceState = {
+      ...current,
+      fuelLogs: [created, ...current.fuelLogs],
+      vehicles: current.vehicles.map((v) =>
+        v.busId === payload.busId ? { ...v, currentOdometerKm: payload.currentOdometerKm } : v
+      ),
+    };
+    await this.commitDomain(this.fleetMaintenanceByTenant, tenantId, 'fleet_maintenance_state', next);
+    return { created: structuredClone(created), state: structuredClone(next) };
+  }
+
+  async completeFleetJobCard(
+    tenantId: string,
+    jobId: string
+  ): Promise<PortalFleetMaintenanceState> {
+    const current = await this.getFleetMaintenanceState(tenantId);
+    const next: PortalFleetMaintenanceState = {
+      ...current,
+      jobCards: current.jobCards.map((j) =>
+        j.id === jobId ? { ...j, status: 'COMPLETED' as const } : j
+      ),
+    };
+    await this.commitDomain(this.fleetMaintenanceByTenant, tenantId, 'fleet_maintenance_state', next);
+    return structuredClone(next);
   }
 }
 

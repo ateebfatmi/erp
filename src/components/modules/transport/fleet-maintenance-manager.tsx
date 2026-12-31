@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,13 +24,29 @@ import {
   checkRtoComplianceStatus,
   calculateFleetFuelEfficiency,
 } from '@/modules/transport/maintenance';
+import {
+  addFleetFuelLogAction,
+  completeFleetJobCardAction,
+} from '@/modules/transport/actions';
+import type { PortalFleetMaintenanceState } from '@/lib/database/repository';
 
-export function FleetMaintenanceManager() {
-  const [vehicles, setVehicles] = useState<VehicleComplianceRecord[]>(INITIAL_FLEET_RECORDS);
-  const [fuelLogs, setFuelLogs] = useState<FuelLogEntry[]>(INITIAL_FUEL_LOGS);
-  const [jobCards, setJobCards] = useState<FleetJobCard[]>(INITIAL_SERVICE_CARDS);
+export function FleetMaintenanceManager({
+  initialState,
+}: {
+  initialState?: PortalFleetMaintenanceState;
+} = {}) {
+  const [vehicles, setVehicles] = useState<VehicleComplianceRecord[]>(
+    initialState?.vehicles || INITIAL_FLEET_RECORDS
+  );
+  const [fuelLogs, setFuelLogs] = useState<FuelLogEntry[]>(
+    initialState?.fuelLogs || INITIAL_FUEL_LOGS
+  );
+  const [jobCards, setJobCards] = useState<FleetJobCard[]>(
+    initialState?.jobCards || INITIAL_SERVICE_CARDS
+  );
   const [activeTab, setActiveTab] = useState<'compliance' | 'fuel' | 'service'>('compliance');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   // New Fuel Fill State
   const [fuelBusId, setFuelBusId] = useState('bus-01');
@@ -43,44 +60,42 @@ export function FleetMaintenanceManager() {
 
   const handleAddFuelLog = (e: React.FormEvent) => {
     e.preventDefault();
-    const targetBus = vehicles.find((v) => v.busId === fuelBusId);
-    if (!targetBus) return;
-
-    const prevOdo = targetBus.currentOdometerKm;
-    const distanceKm = Math.max(0, fuelOdometer - prevOdo);
-    const mileage = fuelLiters > 0 ? Number((distanceKm / fuelLiters).toFixed(2)) : 0;
-    const totalCost = fuelLiters * fuelCostPerL;
-
-    const newLog: FuelLogEntry = {
-      id: `fl-${Date.now()}`,
-      busId: targetBus.busId,
-      busNumber: targetBus.busNumber,
-      date: fuelDate,
-      litersFilled: fuelLiters,
-      costPerLiter: fuelCostPerL,
-      totalCost,
-      previousOdometerKm: prevOdo,
-      currentOdometerKm: fuelOdometer,
-      calculatedMileageKmPerL: mileage,
-    };
-
-    setFuelLogs([newLog, ...fuelLogs]);
-    setVehicles((prev) =>
-      prev.map((v) => (v.busId === fuelBusId ? { ...v, currentOdometerKm: fuelOdometer } : v))
-    );
-
-    setActiveTab('fuel');
-    setFeedback(`Logged ${fuelLiters}L fuel for ${targetBus.busNumber}. Calculated Mileage: ${mileage} km/L.`);
-    setTimeout(() => setFeedback(null), 5000);
+    startTransition(async () => {
+      const res = await addFleetFuelLogAction({
+        busId: fuelBusId,
+        date: fuelDate,
+        litersFilled: Number(fuelLiters),
+        costPerLiter: Number(fuelCostPerL),
+        currentOdometerKm: Number(fuelOdometer),
+      });
+      if (!res.success || !res.state || !res.created) {
+        toast.error(res.error || 'Could not record fleet fuel receipt.');
+        return;
+      }
+      setFuelLogs(res.state.fuelLogs);
+      setVehicles(res.state.vehicles);
+      setActiveTab('fuel');
+      const msg = `Logged ${res.created.litersFilled}L fuel for ${res.created.busNumber}. Calculated Mileage: ${res.created.calculatedMileageKmPerL} km/L.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 5000);
+    });
   };
 
   const handleCompleteService = (jobId: string) => {
-    setJobCards((prev) =>
-      prev.map((j) => (j.id === jobId ? { ...j, status: 'COMPLETED' } : j))
-    );
     const job = jobCards.find((j) => j.id === jobId);
-    setFeedback(`Service "${job?.serviceType.replace(/_/g, ' ')}" for ${job?.busNumber} marked COMPLETED.`);
-    setTimeout(() => setFeedback(null), 4000);
+    startTransition(async () => {
+      const res = await completeFleetJobCardAction(jobId);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Unable to complete service job card.');
+        return;
+      }
+      setJobCards(res.state.jobCards);
+      const msg = `Service "${job?.serviceType.replace(/_/g, ' ')}" for ${job?.busNumber} marked COMPLETED.`;
+      setFeedback(msg);
+      toast.success(msg);
+      setTimeout(() => setFeedback(null), 4000);
+    });
   };
 
   return (
@@ -371,8 +386,13 @@ export function FleetMaintenanceManager() {
                   </div>
                 </div>
 
-                <Button type="submit" size="sm" className="w-full text-xs h-8 bg-blue-600 hover:bg-blue-700 text-white font-semibold">
-                  Record Fuel Receipt
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isPending}
+                  className="w-full text-xs h-8 bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+                >
+                  {isPending ? 'Saving Receipt...' : 'Record Fuel Receipt'}
                 </Button>
               </form>
             </CardContent>

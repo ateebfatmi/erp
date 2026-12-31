@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   Flame,
   ShieldAlert,
@@ -35,7 +36,6 @@ import {
   SDMCMember,
   DrillType,
   FireEquipmentType,
-  EquipmentCondition,
   evaluateCertificateStatus,
   evaluateDisasterSafetyAudit,
   INITIAL_CERTIFICATES,
@@ -43,13 +43,30 @@ import {
   INITIAL_MOCK_DRILLS,
   INITIAL_SDMC_MEMBERS,
 } from '@/modules/security/disaster-management';
+import {
+  addFireEquipmentAction,
+  addMockDrillAction,
+  addSafetyCertificateAction,
+  toggleFireEquipmentConditionAction,
+} from '@/modules/security/actions';
+import type { PortalDisasterState } from '@/lib/database/repository';
 
-export function DisasterManagementManager() {
-  const [certificates, setCertificates] = useState<StatutorySafetyCertificate[]>(INITIAL_CERTIFICATES);
-  const [equipment, setEquipment] = useState<FireSafetyEquipment[]>(INITIAL_FIRE_EQUIPMENT);
-  const [drills, setDrills] = useState<EvacuationMockDrill[]>(INITIAL_MOCK_DRILLS);
+export function DisasterManagementManager({
+  initialState,
+}: {
+  initialState?: PortalDisasterState;
+} = {}) {
+  const [certificates, setCertificates] = useState<StatutorySafetyCertificate[]>(
+    initialState?.certificates || INITIAL_CERTIFICATES
+  );
+  const [equipment, setEquipment] = useState<FireSafetyEquipment[]>(
+    initialState?.equipment || INITIAL_FIRE_EQUIPMENT
+  );
+  const [drills, setDrills] = useState<EvacuationMockDrill[]>(
+    initialState?.drills || INITIAL_MOCK_DRILLS
+  );
   const [sdmcMembers] = useState<SDMCMember[]>(INITIAL_SDMC_MEMBERS);
-  const fireEqSeqRef = useRef(101);
+  const [isPending, startTransition] = useTransition();
 
   const [activeTab, setActiveTab] = useState<'drills' | 'certificates' | 'equipment' | 'sdmc'>('drills');
   const [searchQuery, setSearchQuery] = useState('');
@@ -94,89 +111,94 @@ export function DisasterManagementManager() {
     const occupants = Number(drillOccupants) || 1000;
     const duration = Number(drillDurationSeconds) || 150;
 
-    const newDrill: EvacuationMockDrill = {
-      id: `DRILL-${Date.now()}`,
-      drillType,
-      scheduledDate: drillDate,
-      drillStartTime,
-      drillEndTime,
-      totalOccupantsPresent: occupants,
-      totalEvacuatedSafely: occupants,
-      evacuationDurationSeconds: duration,
-      safeAssemblyArea: 'Main Athletics Ground - Safe Zone A',
-      floorWardensReporting: 12,
-      unaccountedSimulatedCount: 0,
-      evaluatorRemarks: drillRemarks || 'Drill executed successfully under statutory time limit.',
-      correctiveActionsRequired: drillCorrectiveActions.split(',').map((s) => s.trim()).filter(Boolean),
-      status: 'COMPLETED',
-    };
-
-    setDrills([newDrill, ...drills]);
-    setShowAddDrillModal(false);
+    startTransition(async () => {
+      const res = await addMockDrillAction({
+        drillType,
+        scheduledDate: drillDate,
+        drillStartTime,
+        drillEndTime,
+        totalOccupantsPresent: occupants,
+        totalEvacuatedSafely: occupants,
+        evacuationDurationSeconds: duration,
+        safeAssemblyArea: 'Main Athletics Ground - Safe Zone A',
+        floorWardensReporting: 12,
+        unaccountedSimulatedCount: 0,
+        evaluatorRemarks:
+          drillRemarks || 'Drill executed successfully under statutory time limit.',
+        correctiveActionsRequired: drillCorrectiveActions
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not save mock drill.');
+        return;
+      }
+      setDrills(res.state.drills);
+      setShowAddDrillModal(false);
+      toast.success('Evacuation mock drill logged to CBSE statutory register.');
+    });
   };
 
   // Handle Add Certificate
   const handleAddCertSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!certNumber || !certAuthority) return;
+    if (!certNumber.trim() || !certAuthority.trim()) return;
 
-    const newCert: StatutorySafetyCertificate = {
-      id: `CERT-${Date.now()}`,
-      certificateType: certType,
-      certificateNumber: certNumber,
-      issuingAuthority: certAuthority,
-      issueDate: certIssueDate,
-      expiryDate: certExpiryDate,
-      status: evaluateCertificateStatus(certExpiryDate),
-      pdfDocumentUrl: '/documents/statutory-safety-doc.pdf',
-    };
-
-    setCertificates([...certificates, newCert]);
-    setCertNumber('');
-    setCertAuthority('');
-    setShowAddCertModal(false);
+    startTransition(async () => {
+      const res = await addSafetyCertificateAction({
+        certificateType: certType,
+        certificateNumber: certNumber.trim(),
+        issuingAuthority: certAuthority.trim(),
+        issueDate: certIssueDate,
+        expiryDate: certExpiryDate,
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not register safety certificate.');
+        return;
+      }
+      setCertificates(res.state.certificates);
+      setCertNumber('');
+      setCertAuthority('');
+      setShowAddCertModal(false);
+      toast.success('Statutory safety certificate recorded.');
+    });
   };
 
   // Handle Add Equipment
   const handleAddEquipmentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!eqLocation) return;
+    if (!eqLocation.trim()) return;
 
-    const serialSeq = fireEqSeqRef.current++;
-    const newEq: FireSafetyEquipment = {
-      id: `EQ-FIRE-${Date.now()}`,
-      type: eqType,
-      serialNumber: `FE-${serialSeq}`,
-      capacityOrRating: eqCapacity,
-      locationFloor: eqLocation,
-      lastInspectedDate: new Date().toISOString().split('T')[0],
-      nextHydroTestDueDate: '2027-11-30',
-      condition: 'FUNCTIONAL',
-      pressureGaugeNormal: true,
-      serviceVendor: eqVendor,
-    };
-
-    setEquipment([...equipment, newEq]);
-    setEqLocation('');
-    setShowAddEquipmentModal(false);
+    startTransition(async () => {
+      const res = await addFireEquipmentAction({
+        type: eqType,
+        capacityOrRating: eqCapacity,
+        locationFloor: eqLocation.trim(),
+        serviceVendor: eqVendor,
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not add fire extinguisher.');
+        return;
+      }
+      setEquipment(res.state.equipment);
+      setEqLocation('');
+      setShowAddEquipmentModal(false);
+      toast.success('Fire safety asset registered.');
+    });
   };
 
   // Toggle Equipment Condition
   const handleToggleEquipmentCondition = (eqId: string) => {
-    setEquipment((prev) =>
-      prev.map((eq) => {
-        if (eq.id === eqId) {
-          const nextCondition: EquipmentCondition =
-            eq.condition === 'FUNCTIONAL' ? 'REFILL_REQUIRED' : 'FUNCTIONAL';
-          return {
-            ...eq,
-            condition: nextCondition,
-            pressureGaugeNormal: nextCondition === 'FUNCTIONAL',
-          };
-        }
-        return eq;
-      })
-    );
+    startTransition(async () => {
+      const res = await toggleFireEquipmentConditionAction(eqId);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Unable to update fire safety inspection.');
+        return;
+      }
+      setEquipment(res.state.equipment);
+      toast.success('Fire safety unit status updated.');
+    });
   };
 
   const filteredEquipment = equipment.filter(
@@ -765,6 +787,7 @@ export function DisasterManagementManager() {
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-rose-700 hover:bg-rose-800 text-xs"
                 >
                   Save Mock Drill Record
@@ -866,6 +889,7 @@ export function DisasterManagementManager() {
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-rose-700 hover:bg-rose-800 text-xs"
                 >
                   Save Certificate
@@ -956,6 +980,7 @@ export function DisasterManagementManager() {
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-rose-700 hover:bg-rose-800 text-xs"
                 >
                   Save Equipment Station

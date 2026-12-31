@@ -3,7 +3,12 @@
 import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { assertAuthorized } from '@/lib/permissions/evaluator';
-import { repository } from '@/lib/database/repository';
+import { repository, type PortalDisasterState } from '@/lib/database/repository';
+import type {
+  EvacuationMockDrill,
+  FireSafetyEquipment,
+  StatutorySafetyCertificate,
+} from './disaster-management';
 import type {
   IncidentSeverity,
   SafetyIncidentReport,
@@ -167,6 +172,92 @@ export async function confirmGatepassExitAction(gatepassId: string): Promise<{
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to confirm perimeter exit.',
+    };
+  }
+}
+
+function safeRevalidateDisaster() {
+  try {
+    revalidatePath('/portal/admin/security');
+    revalidatePath('/portal/admin/security/disaster-management');
+  } catch {
+    // Safe no-op in tests
+  }
+}
+
+export async function addMockDrillAction(
+  payload: Omit<EvacuationMockDrill, 'id' | 'status'>
+): Promise<{ success: boolean; state?: PortalDisasterState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'visitors:manage');
+    const state = await repository.addMockDrillRecord(auth.tenantId, payload);
+    safeRevalidateDisaster();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to record mock drill.',
+    };
+  }
+}
+
+export async function addSafetyCertificateAction(
+  payload: Omit<StatutorySafetyCertificate, 'id' | 'status' | 'pdfDocumentUrl'>
+): Promise<{ success: boolean; state?: PortalDisasterState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'visitors:manage');
+    if (!payload.certificateNumber.trim() || !payload.issuingAuthority.trim()) {
+      return { success: false, error: 'Certificate number and issuing authority are mandatory.' };
+    }
+    const state = await repository.addSafetyCertificateRecord(auth.tenantId, payload);
+    safeRevalidateDisaster();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to save safety certificate.',
+    };
+  }
+}
+
+export async function addFireEquipmentAction(
+  payload: Omit<
+    FireSafetyEquipment,
+    'id' | 'serialNumber' | 'lastInspectedDate' | 'nextHydroTestDueDate' | 'condition' | 'pressureGaugeNormal'
+  >
+): Promise<{ success: boolean; state?: PortalDisasterState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'visitors:manage');
+    if (!payload.locationFloor.trim()) {
+      return { success: false, error: 'Equipment location is mandatory.' };
+    }
+    const state = await repository.addFireEquipmentRecord(auth.tenantId, payload);
+    safeRevalidateDisaster();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to register fire safety unit.',
+    };
+  }
+}
+
+export async function toggleFireEquipmentConditionAction(
+  equipmentId: string
+): Promise<{ success: boolean; state?: PortalDisasterState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'visitors:manage');
+    const state = await repository.toggleFireEquipmentCondition(auth.tenantId, equipmentId);
+    safeRevalidateDisaster();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to toggle equipment inspection state.',
     };
   }
 }

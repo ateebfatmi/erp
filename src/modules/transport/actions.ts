@@ -3,7 +3,12 @@
 import { revalidatePath } from 'next/cache';
 import { getVerifiedAuthContext } from '@/lib/auth/session';
 import { assertAuthorized } from '@/lib/permissions/evaluator';
-import { repository, type PortalBusTelemetryState } from '@/lib/database/repository';
+import {
+  repository,
+  type PortalBusTelemetryState,
+  type PortalFleetMaintenanceState,
+} from '@/lib/database/repository';
+import type { FuelLogEntry } from './maintenance';
 
 function safeRevalidateTransport() {
   try {
@@ -118,6 +123,60 @@ export async function triggerTransportSosAction(payload: {
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to raise Transport SOS alert.',
+    };
+  }
+}
+
+function safeRevalidateFleet() {
+  try {
+    revalidatePath('/portal/admin/transport');
+    revalidatePath('/portal/admin/transport/maintenance');
+    revalidatePath('/portal/admin/transport/routes');
+    revalidatePath('/portal/admin/transport/trips');
+  } catch {
+    // Safe no-op in tests
+  }
+}
+
+export async function addFleetFuelLogAction(payload: {
+  busId: string;
+  date: string;
+  litersFilled: number;
+  costPerLiter: number;
+  currentOdometerKm: number;
+}): Promise<{
+  success: boolean;
+  created?: FuelLogEntry;
+  state?: PortalFleetMaintenanceState;
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'transport:manage');
+    const res = await repository.addFleetFuelLog(auth.tenantId, payload);
+    safeRevalidateFleet();
+    return { success: true, created: res.created, state: res.state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to record fleet fuel receipt.',
+    };
+  }
+}
+
+export async function completeFleetJobCardAction(
+  jobId: string
+): Promise<{ success: boolean; state?: PortalFleetMaintenanceState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'transport:manage');
+    const state = await repository.completeFleetJobCard(auth.tenantId, jobId);
+    safeRevalidateFleet();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to complete vehicle service card.',
     };
   }
 }
