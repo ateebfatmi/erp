@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   HeartPulse,
   Activity,
@@ -15,6 +16,7 @@ import {
   Eye,
   Thermometer,
   FileText,
+  Search,
 } from 'lucide-react';
 import {
   StudentHealthCard,
@@ -148,11 +150,15 @@ export function InfirmaryManager({
   const [editingCard, setEditingCard] = useState<StudentHealthCard | null>(null);
   const [editHeightCm, setEditHeightCm] = useState('165');
   const [editWeightKg, setEditWeightKg] = useState('55');
+  const [searchQuery, setSearchQuery] = useState('');
   const [, startTransition] = useTransition();
+
+  useEscapeKey(showLogModal, () => setShowLogModal(false));
+  useEscapeKey(Boolean(editingCard), () => setEditingCard(null));
 
   // Form State
   const [selectedStudentId, setSelectedStudentId] = useState(
-    (initialHealthCards && initialHealthCards[0]?.studentId) || 'enr-aarav'
+    (initialHealthCards && initialHealthCards[0]?.studentId) || INITIAL_HEALTH_CARDS[0].studentId
   );
   const [complaint, setComplaint] = useState('');
   const [temperature, setTemperature] = useState('98.6');
@@ -161,6 +167,25 @@ export function InfirmaryManager({
 
   const stats = aggregateSchoolHealthIndicators(healthCards);
   const underObservationCount = visits.filter((v) => v.status === 'UNDER_OBSERVATION').length;
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredVisits = normalizedQuery
+    ? visits.filter(
+        (v) =>
+          v.studentName.toLowerCase().includes(normalizedQuery) ||
+          v.visitId.toLowerCase().includes(normalizedQuery) ||
+          v.chiefComplaint.toLowerCase().includes(normalizedQuery) ||
+          v.gradeSection.toLowerCase().includes(normalizedQuery)
+      )
+    : visits;
+  const filteredHealthCards = normalizedQuery
+    ? healthCards.filter(
+        (c) =>
+          c.studentName.toLowerCase().includes(normalizedQuery) ||
+          c.admissionNo.toLowerCase().includes(normalizedQuery) ||
+          c.gradeSection.toLowerCase().includes(normalizedQuery) ||
+          c.bloodGroup.toLowerCase().includes(normalizedQuery)
+      )
+    : healthCards;
 
   const handleLogVisit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -321,31 +346,47 @@ export function InfirmaryManager({
         </Card>
       </div>
 
-      {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
-        <button
-          onClick={() => setActiveTab('OPD')}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
-            activeTab === 'OPD'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Activity className="h-4 w-4" />
-          Live Clinic OPD Day Register ({visits.length})
-        </button>
+      {/* Tabs & Search */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('OPD')}
+            className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              activeTab === 'OPD'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <Activity className="h-4 w-4" />
+            Live Clinic OPD Day Register ({visits.length})
+          </button>
 
-        <button
-          onClick={() => setActiveTab('HEALTH_CARDS')}
-          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
-            activeTab === 'HEALTH_CARDS'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <FileText className="h-4 w-4" />
-          CBSE Health Cards Directory ({healthCards.length})
-        </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('HEALTH_CARDS')}
+            className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              activeTab === 'HEALTH_CARDS'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <FileText className="h-4 w-4" />
+            CBSE Health Cards Directory ({healthCards.length})
+          </button>
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <Input
+            type="text"
+            aria-label="Filter infirmary records"
+            placeholder="Search student, complaint, or blood group..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="h-8 pl-8 text-xs bg-white"
+          />
+        </div>
       </div>
 
       {/* TAB 1: OPD LOG */}
@@ -379,7 +420,19 @@ export function InfirmaryManager({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {visits.map((v) => (
+                  {filteredVisits.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-8 text-center text-xs text-slate-500 space-y-2">
+                        <p>No OPD clinic visits match &ldquo;{searchQuery}&rdquo;.</p>
+                        {searchQuery && (
+                          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setSearchQuery('')}>
+                            Reset Filters
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredVisits.map((v) => (
                     <tr key={v.visitId} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3 px-3">
                         <span className="font-semibold text-slate-900 block">{v.studentName}</span>
@@ -427,7 +480,8 @@ export function InfirmaryManager({
                         </div>
                       </td>
                     </tr>
-                  ))}
+                  ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -464,7 +518,19 @@ export function InfirmaryManager({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {healthCards.map((c) => (
+                  {filteredHealthCards.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center text-xs text-slate-500 space-y-2">
+                        <p>No student health cards match &ldquo;{searchQuery}&rdquo;.</p>
+                        {searchQuery && (
+                          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setSearchQuery('')}>
+                            Reset Filters
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredHealthCards.map((c) => (
                     <tr key={c.studentId} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3 px-3">
                         <span className="font-semibold text-slate-900 block">{c.studentName}</span>
@@ -521,7 +587,8 @@ export function InfirmaryManager({
                         </Button>
                       </td>
                     </tr>
-                  ))}
+                  ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -583,7 +650,7 @@ export function InfirmaryManager({
                 Automatic triage rating triggers emergency parent notifications for acute conditions.
               </CardDescription>
             </div>
-            <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setShowLogModal(false)}>
+            <Button type="button" variant="ghost" size="sm" className="text-xs h-7" onClick={() => setShowLogModal(false)}>
               Cancel
             </Button>
           </CardHeader>
@@ -593,6 +660,7 @@ export function InfirmaryManager({
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Student</label>
                   <select
+                    aria-label="Select Student for Infirmary Visit"
                     value={selectedStudentId}
                     onChange={(e) => setSelectedStudentId(e.target.value)}
                     className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white"
