@@ -183,6 +183,8 @@ export function StaffAttendanceManager({
             <span className="font-semibold">{feedback}</span>
           </div>
           <button
+            type="button"
+            aria-label="Dismiss notification"
             onClick={() => setFeedback(null)}
             className="text-xs text-emerald-700 hover:text-emerald-950 font-bold"
           >

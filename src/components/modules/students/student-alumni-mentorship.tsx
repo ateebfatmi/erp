@@ -123,6 +123,7 @@ export function StudentAlumniMentorship({
           </div>
           <button
             type="button"
+            aria-label="Dismiss notification"
             onClick={() => setFeedback(null)}
             className="text-emerald-700 hover:text-emerald-950 font-bold"
           >
@@ -405,6 +406,7 @@ export function StudentAlumniMentorship({
               </div>
               <button
                 type="button"
+                aria-label="Close mentorship booking modal"
                 onClick={() => setBookingMentor(null)}
                 className="text-slate-400 hover:text-slate-700 font-bold text-lg"
               >

@@ -127,6 +127,7 @@ export function TeacherCpdManager({
           </div>
           <button
             type="button"
+            aria-label="Dismiss notification"
             onClick={() => setNotification(null)}
             className="text-emerald-700 hover:text-emerald-950 font-bold"
           >
@@ -469,6 +470,7 @@ export function TeacherCpdManager({
               </div>
               <button
                 type="button"
+                aria-label="Close CPD hours modal"
                 onClick={() => setIsLoggingModalOpen(false)}
                 className="text-slate-400 hover:text-slate-700 font-bold text-lg"
               >

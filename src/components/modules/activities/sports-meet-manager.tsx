@@ -150,6 +150,7 @@ export function SportsMeetManager({ role = 'admin', initialState }: SportsMeetMa
           </div>
           <button
             type="button"
+            aria-label="Dismiss notification"
             onClick={() => setNotification(null)}
             className="text-emerald-600 hover:text-emerald-900 font-bold"
           >
@@ -429,6 +430,7 @@ export function SportsMeetManager({ role = 'admin', initialState }: SportsMeetMa
               </div>
               <button
                 type="button"
+                aria-label="Close heat results modal"
                 onClick={() => setRecordingHeat(null)}
                 className="text-slate-400 hover:text-slate-700 font-bold text-lg"
               >

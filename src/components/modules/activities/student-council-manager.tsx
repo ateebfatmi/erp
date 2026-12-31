@@ -98,6 +98,7 @@ export function StudentCouncilManager({
           </div>
           <button
             type="button"
+            aria-label="Dismiss notification"
             onClick={() => setNotification(null)}
             className="text-emerald-700 hover:text-emerald-950 font-bold"
           >
