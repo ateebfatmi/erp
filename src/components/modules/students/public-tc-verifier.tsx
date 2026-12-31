@@ -8,6 +8,10 @@ import {
   buildTransferCertificatePdfUrl,
 } from '@/modules/students/transfer-certificate';
 import {
+  verifyCertificate,
+  type IssuedCertificateRecord,
+} from '@/modules/documents/dispatch';
+import {
   Search,
   CheckCircle2,
   AlertTriangle,
@@ -21,47 +25,73 @@ import {
 
 interface PublicTcVerifierProps {
   registry: TransferCertificateRecord[];
+  dispatchRecords?: IssuedCertificateRecord[];
   initialQuery?: string;
 }
 
-export function PublicTcVerifier({ registry, initialQuery = 'TC/2026/1042' }: PublicTcVerifierProps) {
+function evaluatePublicQuery(
+  trimmed: string,
+  registry: TransferCertificateRecord[],
+  dispatchRecords: IssuedCertificateRecord[]
+): {
+  searched: boolean;
+  isValid: boolean;
+  certificate?: TransferCertificateRecord;
+  documentRecord?: IssuedCertificateRecord;
+  reason?: string;
+} {
+  if (!trimmed) {
+    return { searched: false, isValid: false };
+  }
+  const tcRes = verifyTransferCertificate(registry, {
+    tcNumber: trimmed,
+    admissionNumber: trimmed,
+  });
+  if (tcRes.isValid && tcRes.certificate) {
+    return {
+      searched: true,
+      isValid: true,
+      certificate: tcRes.certificate,
+      reason: tcRes.reason,
+    };
+  }
+  if (dispatchRecords.length > 0) {
+    const docRes = verifyCertificate(dispatchRecords, trimmed);
+    if (docRes.record) {
+      return {
+        searched: true,
+        isValid: docRes.valid,
+        documentRecord: docRes.record,
+        reason: docRes.message,
+      };
+    }
+  }
+  return {
+    searched: true,
+    isValid: false,
+    reason: tcRes.reason,
+  };
+}
+
+export function PublicTcVerifier({
+  registry,
+  dispatchRecords = [],
+  initialQuery = 'TC/2026/1042',
+}: PublicTcVerifierProps) {
   const [tcQuery, setTcQuery] = useState(initialQuery);
   const [result, setResult] = useState<{
     searched: boolean;
     isValid: boolean;
     certificate?: TransferCertificateRecord;
+    documentRecord?: IssuedCertificateRecord;
     reason?: string;
-  }>(() => {
-    const trimmed = initialQuery.trim();
-    if (!trimmed) {
-      return { searched: false, isValid: false };
-    }
-    const res = verifyTransferCertificate(registry, {
-      tcNumber: trimmed,
-      admissionNumber: trimmed,
-    });
-    return {
-      searched: true,
-      isValid: res.isValid,
-      certificate: res.certificate,
-      reason: res.reason,
-    };
-  });
+  }>(() => evaluatePublicQuery(initialQuery.trim(), registry, dispatchRecords));
 
   const runVerify = (queryText: string) => {
     const trimmed = queryText.trim();
     if (!trimmed) return;
     setTcQuery(trimmed);
-    const res = verifyTransferCertificate(registry, {
-      tcNumber: trimmed,
-      admissionNumber: trimmed,
-    });
-    setResult({
-      searched: true,
-      isValid: res.isValid,
-      certificate: res.certificate,
-      reason: res.reason,
-    });
+    setResult(evaluatePublicQuery(trimmed, registry, dispatchRecords));
   };
 
   const handleVerifySearch = (e: React.FormEvent) => {
@@ -118,7 +148,7 @@ export function PublicTcVerifier({ registry, initialQuery = 'TC/2026/1042' }: Pu
 
           <div className="mt-2 text-[11px] text-muted-foreground flex flex-wrap items-center gap-1.5">
             <span>Try registered TC:</span>
-            {registry.slice(0, 3).map((rec, index) => (
+            {registry.slice(0, 2).map((rec, index) => (
               <React.Fragment key={rec.id}>
                 {index > 0 && <span>or</span>}
                 <button
@@ -130,6 +160,18 @@ export function PublicTcVerifier({ registry, initialQuery = 'TC/2026/1042' }: Pu
                 </button>
               </React.Fragment>
             ))}
+            {dispatchRecords[0] && (
+              <>
+                <span>or certificate code</span>
+                <button
+                  type="button"
+                  onClick={() => runVerify(dispatchRecords[0].verificationCode)}
+                  className="text-blue-600 font-mono underline font-medium cursor-pointer"
+                >
+                  {dispatchRecords[0].verificationCode}
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -240,6 +282,49 @@ export function PublicTcVerifier({ registry, initialQuery = 'TC/2026/1042' }: Pu
                       <Download className="w-3.5 h-3.5" />
                       <span>PDF</span>
                     </a>
+                  </div>
+                </div>
+              </div>
+            ) : result.isValid && result.documentRecord ? (
+              <div className="bg-card border-2 border-emerald-500/40 rounded-2xl p-6 shadow-lg space-y-4 animate-in fade-in duration-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/30">
+                      <CheckCircle2 className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-bold text-emerald-700 dark:text-emerald-400">
+                        OFFICIAL CERTIFICATE VERIFIED
+                      </h2>
+                      <p className="text-xs text-muted-foreground">
+                        Authenticated via Document Studio Statutory Dispatch Register.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="font-mono text-xs font-bold px-2.5 py-1 rounded bg-muted border border-border">
+                    {result.documentRecord.dispatchNumber}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 bg-muted/40 rounded-xl border border-border/60 space-y-1">
+                    <span className="text-muted-foreground block text-[10px]">RECIPIENT NAME</span>
+                    <span className="font-bold text-foreground text-sm">{result.documentRecord.recipientName}</span>
+                  </div>
+                  <div className="p-3 bg-muted/40 rounded-xl border border-border/60 space-y-1">
+                    <span className="text-muted-foreground block text-[10px]">DOCUMENT CATEGORY</span>
+                    <span className="font-bold text-foreground text-sm">{result.documentRecord.documentType}</span>
+                  </div>
+                  <div className="p-3 bg-muted/40 rounded-xl border border-border/60 space-y-1">
+                    <span className="text-muted-foreground block text-[10px]">ADMISSION NO &amp; CLASS</span>
+                    <span className="font-mono font-bold text-foreground">
+                      {result.documentRecord.admissionOrEmployeeNo} &bull; {result.documentRecord.className}
+                    </span>
+                  </div>
+                  <div className="p-3 bg-muted/40 rounded-xl border border-border/60 space-y-1">
+                    <span className="text-muted-foreground block text-[10px]">ISSUED ON &amp; BY</span>
+                    <span className="font-semibold text-foreground">
+                      {result.documentRecord.issuedAt} &bull; {result.documentRecord.issuedBy}
+                    </span>
                   </div>
                 </div>
               </div>
