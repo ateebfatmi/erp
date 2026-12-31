@@ -305,218 +305,15 @@ class ErpRepository {
   private timetableSlots: TimetableSlot[] = [...MOCK_TIMETABLE_SLOTS];
   private transportRoutes: TransportRoute[] = [...MOCK_TRANSPORT_ROUTES];
   private libraryBooks: LibraryBook[] = [...MOCK_LIBRARY_BOOKS];
-  private transferCertificates: Array<{ tenantId: string; record: TransferCertificateRecord }> =
-    INITIAL_TC_REGISTRY.map((record) => ({ tenantId: MOCK_TENANT.id, record }));
-  private leaveRequests: Array<{ tenantId: string; record: LeaveRequest }> = [
-    {
-      tenantId: MOCK_TENANT.id,
-      record: {
-        id: 'LV-2026-001',
-        studentId: 'enr-aarav',
-        studentName: 'Aarav Sharma',
-        gradeSection: 'Class 10 - Section A',
-        rollNo: '14',
-        leaveType: 'MEDICAL',
-        startDate: '2026-11-12',
-        endDate: '2026-11-13',
-        isHalfDay: false,
-        totalDays: 2,
-        reason: 'Acute seasonal flu and doctor-advised rest',
-        attachmentName: 'dr_gupta_prescription.pdf',
-        parentContact: '+91 98100 12345',
-        status: 'APPROVED',
-        appliedAt: '2026-11-11T18:30:00Z',
-        decidedAt: '2026-11-12T07:45:00Z',
-        teacherRemarks: 'Sanctioned by Class Teacher. Medical certificate received.',
-      },
-    },
-    {
-      tenantId: MOCK_TENANT.id,
-      record: {
-        id: 'LV-2026-002',
-        studentId: 'enr-rohan',
-        studentName: 'Rohan Mehra',
-        gradeSection: 'Class 10 - Section A',
-        rollNo: '02',
-        leaveType: 'OUT_OF_STATION',
-        startDate: '2026-12-09',
-        endDate: '2026-12-10',
-        isHalfDay: false,
-        totalDays: 2,
-        reason: 'Inter-School Debate Tournament representation in Chandigarh.',
-        parentContact: '+91 98223 45678',
-        status: 'PENDING',
-        appliedAt: '2026-12-07T18:00:00Z',
-      },
-    },
-    {
-      tenantId: MOCK_TENANT.id,
-      record: {
-        id: 'LV-2026-003',
-        studentId: 'enr-ananya',
-        studentName: 'Ananya Deshmukh',
-        gradeSection: 'Class 10 - Section A',
-        rollNo: '01',
-        leaveType: 'MEDICAL',
-        startDate: '2026-12-09',
-        endDate: '2026-12-09',
-        isHalfDay: false,
-        totalDays: 1,
-        reason: 'Viral fever and ENT checkup appointment.',
-        parentContact: '+91 98112 34567',
-        status: 'PENDING',
-        appliedAt: '2026-12-07T20:15:00Z',
-      },
-    },
-  ];
-  private schoolNotices: Array<{ tenantId: string; record: SchoolNotice }> =
-    INITIAL_SCHOOL_CIRCULARS.map((record) => ({ tenantId: MOCK_TENANT.id, record }));
-  private acknowledgedNoticeKeys = new Set<string>();
-  private admissionLeads: Array<{ tenantId: string; record: AdmissionLead }> = [
-    {
-      tenantId: MOCK_TENANT.id,
-      record: {
-        id: 'lead-01',
-        studentName: 'Vihaan Malhotra',
-        targetClass: 'Class 9',
-        parentName: 'Mr. Sanjay Malhotra',
-        parentPhone: '+91 98111 88990',
-        parentEmail: 'sanjay.m@gmail.com',
-        status: 'approved',
-        applicationDate: '2026-11-20',
-        entranceScore: 92,
-        admissionFee: 54500,
-        verificationNotes: 'Class 8 report card & TC verified by admission panel',
-      },
-    },
-    {
-      tenantId: MOCK_TENANT.id,
-      record: {
-        id: 'lead-02',
-        studentName: 'Saanvi Sharma',
-        targetClass: 'Class 11 (Science)',
-        parentName: 'Dr. Neeraj Sharma',
-        parentPhone: '+91 98222 77889',
-        parentEmail: 'dr.neeraj@apollo.com',
-        status: 'verified',
-        applicationDate: '2026-11-22',
-        entranceScore: 96,
-        admissionFee: 58500,
-        verificationNotes: 'Olympiad Gold Medalist; entrance aptitude score 96/100',
-      },
-    },
-    {
-      tenantId: MOCK_TENANT.id,
-      record: {
-        id: 'lead-03',
-        studentName: 'Kabir Sengupta',
-        targetClass: 'Class 6',
-        parentName: 'Mrs. Ananya Sengupta',
-        parentPhone: '+91 98333 66778',
-        parentEmail: 'ananya.s@tcs.com',
-        status: 'applied',
-        applicationDate: '2026-11-23',
-        entranceScore: 84,
-        admissionFee: 49500,
-      },
-    },
-  ];
-  private issuedCertificates: Array<{ tenantId: string; record: PortalIssuedCertificate }> = [
-    {
-      tenantId: MOCK_TENANT.id,
-      record: {
-        id: 'cert-1',
-        certNumber: 'CERT-2026-081',
-        studentName: 'Aarav Mehta',
-        admissionNumber: 'DPGA/2021/1042',
-        className: 'Class 10 - Section A',
-        certificateType: 'Bonafide',
-        issueDate: '2026-11-26',
-        issuedBy: 'Dr. Anand Swaroop (Principal)',
-        status: 'valid',
-      },
-    },
-    {
-      tenantId: MOCK_TENANT.id,
-      record: {
-        id: 'cert-2',
-        certNumber: 'CERT-2026-080',
-        studentName: 'Diya Sharma',
-        admissionNumber: 'ADM-2024-002',
-        className: 'Class 10 - Section B',
-        certificateType: 'Character & Conduct',
-        issueDate: '2026-11-25',
-        issuedBy: 'Dr. Anand Swaroop (Principal)',
-        status: 'valid',
-      },
-    },
-    {
-      tenantId: MOCK_TENANT.id,
-      record: {
-        id: 'cert-3',
-        certNumber: 'CERT-2026-079',
-        studentName: 'Rohan Mehra',
-        admissionNumber: 'DPGA/2021/1045',
-        className: 'Class 10 - Section A',
-        certificateType: 'Sports Achievement',
-        issueDate: '2026-11-20',
-        issuedBy: 'Coach Balwant Singh (Sports Director)',
-        status: 'valid',
-      },
-    },
-    {
-      tenantId: MOCK_TENANT.id,
-      record: {
-        id: 'cert-4',
-        certNumber: 'CERT-2026-078',
-        studentName: 'Ananya Iyer',
-        admissionNumber: 'ADM-2024-004',
-        className: 'Class 12 - Science',
-        certificateType: 'Fee Paid Certificate',
-        issueDate: '2026-11-18',
-        issuedBy: 'Accounts Bursar Office',
-        status: 'valid',
-      },
-    },
-  ];
-  private certificateRequests: Array<{ tenantId: string; record: PortalCertificateRequest }> = [
-    {
-      tenantId: MOCK_TENANT.id,
-      record: {
-        id: 'req-01',
-        requestRef: 'REQ-CERT-2026-0041',
-        enrollmentId: 'enr-aarav',
-        studentName: 'Aarav Sharma',
-        admissionNo: 'DPGA/2021/1042',
-        className: 'Class 10 - Section A',
-        type: 'Character & Conduct Certificate',
-        purpose: 'NTSE Stage-2 National Talent Scholarship Registration',
-        urgency: 'Normal (3-5 Days)',
-        requestedDate: '2026-11-20',
-        status: 'Processing & Signing',
-        remarks: 'Signed by Class Teacher. Pending Vice Principal seal.',
-      },
-    },
-    {
-      tenantId: MOCK_TENANT.id,
-      record: {
-        id: 'req-02',
-        requestRef: 'REQ-CERT-2026-0042',
-        enrollmentId: 'enr-rohan',
-        studentName: 'Rohan Mehra',
-        admissionNo: 'DPGA/2021/1045',
-        className: 'Class 10 - Section A',
-        type: 'Bonafide Student Certificate',
-        purpose: 'Passport renewal and family travel documentation',
-        urgency: 'Urgent (24 Hours)',
-        requestedDate: '2026-12-07',
-        status: 'Pending Admin Review',
-        remarks: 'Submitted by Parent Guardian via Parent Portal.',
-      },
-    },
-  ];
-  private grievanceTickets: Array<{ tenantId: string; record: GrievanceTicket }> =
-    INITIAL_GRIEVANCE_TICKETS.map((record) => ({ tenantId: MOCK_TENANT.id, record }));
+  private transferCertificatesByTenant = new Map<string, TransferCertificateRecord[]>();
+  private leaveRequestsByTenant = new Map<string, LeaveRequest[]>();
+  private schoolNoticesByTenant = new Map<string, SchoolNotice[]>();
+  private acknowledgedNoticesByTenant = new Map<string, Record<string, string[]>>();
+  private admissionLeadsByTenant = new Map<string, AdmissionLead[]>();
+  private issuedCertificatesByTenant = new Map<string, PortalIssuedCertificate[]>();
+  private certificateRequestsByTenant = new Map<string, PortalCertificateRequest[]>();
+  private grievanceTicketsByTenant = new Map<string, GrievanceTicket[]>();
+  private homeworkAssignmentsByTenant = new Map<string, PortalHomeworkRecord[]>();
   private ptmSlotsByTenant = new Map<string, PtmSlot[]>();
   private consentRecordsByTenant = new Map<string, StudentConsentRecord[]>();
   private requisitionsByTenant = new Map<string, IndentRequisition[]>();
@@ -621,6 +418,15 @@ class ErpRepository {
       this.schoolSettingsByTenant,
       this.rfidPunchesByTenant,
       this.provisionedTenantsByRegistry,
+      this.transferCertificatesByTenant,
+      this.leaveRequestsByTenant,
+      this.schoolNoticesByTenant,
+      this.acknowledgedNoticesByTenant,
+      this.admissionLeadsByTenant,
+      this.issuedCertificatesByTenant,
+      this.certificateRequestsByTenant,
+      this.grievanceTicketsByTenant,
+      this.homeworkAssignmentsByTenant,
     ].forEach((m) => m.clear());
   }
 
@@ -788,75 +594,89 @@ class ErpRepository {
       return list;
     });
   }
-  private homeworkAssignments: PortalHomeworkRecord[] = [
-    {
-      id: 'hw-1',
-      tenant_id: 'tenant-dpga-delhi',
-      title: 'Ray Optics & Refraction Numerical Problems',
-      class_name: 'Class 10 - Section A',
-      subject: 'Physics',
-      subject_code: '086',
-      teacher_name: 'Dr. Rajeshwar Sharma',
-      assigned_date: '2026-11-25',
-      due_date: '2026-11-28',
-      max_marks: 20,
-      description: 'Solve NCERT Chapter 10 exercises 10.1 to 10.8 with ray diagrams on graph sheets.',
-      status: 'active',
-      total_students: 40,
-      submitted_count: 36,
-      evaluated_count: 28,
-      submissions_by_enrollment: {
-        'enr-aarav': {
-          status: 'submitted',
-          submitted_at: '2026-11-25 18:40',
-          notes: 'Uploaded 4-page scanned PDF with compass-drawn diagrams.',
-        },
-      },
-    },
-    {
-      id: 'hw-2',
-      tenant_id: 'tenant-dpga-delhi',
-      title: 'Quadratic Equations Word Problems Exercise 4.3',
-      class_name: 'Class 10 - Section A',
-      subject: 'Mathematics Standard',
-      subject_code: '041',
-      teacher_name: 'Mrs. Sunita Deshmukh (PGT Math)',
-      assigned_date: '2026-11-24',
-      due_date: '2026-11-29',
-      max_marks: 25,
-      description: 'Complete speed, distance and time problems using the quadratic discriminant formula.',
-      status: 'active',
-      total_students: 40,
-      submitted_count: 38,
-      evaluated_count: 35,
-      submissions_by_enrollment: {},
-    },
-    {
-      id: 'hw-3',
-      tenant_id: 'tenant-dpga-delhi',
-      title: 'Formal Letter Writing (Letter to the Editor)',
-      class_name: 'Class 10 - Section B',
-      subject: 'English Language',
-      subject_code: '184',
-      teacher_name: 'Ms. Priya Menon',
-      assigned_date: '2026-11-22',
-      due_date: '2026-11-26',
-      max_marks: 15,
-      description: 'Write a 150-word formal letter highlighting civic water conservation measures.',
-      status: 'closed',
-      total_students: 38,
-      submitted_count: 38,
-      evaluated_count: 38,
-      submissions_by_enrollment: {
-        'enr-diya': {
-          status: 'evaluated',
-          submitted_at: '2026-11-24 19:15',
-          marks_obtained: 14,
-          feedback: 'Outstanding vocabulary, clean layout, and persuasive arguments.',
-        },
-      },
-    },
-  ];
+
+  private async ensureHomeworkAssignments(tenantId: string): Promise<PortalHomeworkRecord[]> {
+    return this.hydrateDomain(
+      this.homeworkAssignmentsByTenant,
+      tenantId,
+      'homework_assignments',
+      (): PortalHomeworkRecord[] =>
+        tenantId === MOCK_TENANT.id
+          ? [
+              {
+                id: 'hw-1',
+                tenant_id: MOCK_TENANT.id,
+                title: 'Ray Optics & Refraction Numerical Problems',
+                class_name: 'Class 10 - Section A',
+                subject: 'Physics',
+                subject_code: '086',
+                teacher_name: 'Dr. Rajeshwar Sharma',
+                assigned_date: '2026-11-25',
+                due_date: '2026-11-28',
+                max_marks: 20,
+                description:
+                  'Solve NCERT Chapter 10 exercises 10.1 to 10.8 with ray diagrams on graph sheets.',
+                status: 'active',
+                total_students: 40,
+                submitted_count: 36,
+                evaluated_count: 28,
+                submissions_by_enrollment: {
+                  'enr-aarav': {
+                    status: 'submitted',
+                    submitted_at: '2026-11-25 18:40',
+                    notes: 'Uploaded 4-page scanned PDF with compass-drawn diagrams.',
+                  },
+                },
+              },
+              {
+                id: 'hw-2',
+                tenant_id: MOCK_TENANT.id,
+                title: 'Quadratic Equations Word Problems Exercise 4.3',
+                class_name: 'Class 10 - Section A',
+                subject: 'Mathematics Standard',
+                subject_code: '041',
+                teacher_name: 'Mrs. Sunita Deshmukh (PGT Math)',
+                assigned_date: '2026-11-24',
+                due_date: '2026-11-29',
+                max_marks: 25,
+                description:
+                  'Complete speed, distance and time problems using the quadratic discriminant formula.',
+                status: 'active',
+                total_students: 40,
+                submitted_count: 38,
+                evaluated_count: 35,
+                submissions_by_enrollment: {},
+              },
+              {
+                id: 'hw-3',
+                tenant_id: MOCK_TENANT.id,
+                title: 'Formal Letter Writing (Letter to the Editor)',
+                class_name: 'Class 10 - Section B',
+                subject: 'English Language',
+                subject_code: '184',
+                teacher_name: 'Ms. Priya Menon',
+                assigned_date: '2026-11-22',
+                due_date: '2026-11-26',
+                max_marks: 15,
+                description:
+                  'Write a 150-word formal letter highlighting civic water conservation measures.',
+                status: 'closed',
+                total_students: 38,
+                submitted_count: 38,
+                evaluated_count: 38,
+                submissions_by_enrollment: {
+                  'enr-diya': {
+                    status: 'evaluated',
+                    submitted_at: '2026-11-24 19:15',
+                    marks_obtained: 14,
+                    feedback: 'Outstanding vocabulary, clean layout, and persuasive arguments.',
+                  },
+                },
+              },
+            ]
+          : []
+    );
+  }
 
   private getSupabase() {
     try {
@@ -1398,7 +1218,8 @@ class ErpRepository {
 
   // 9b. Homework & Assignments
   async getHomeworkAssignments(tenantId: string): Promise<PortalHomeworkRecord[]> {
-    return this.homeworkAssignments.filter((h) => h.tenant_id === tenantId);
+    const list = await this.ensureHomeworkAssignments(tenantId);
+    return structuredClone(list);
   }
 
   async createHomeworkAssignment(
@@ -1413,6 +1234,7 @@ class ErpRepository {
       teacherName?: string;
     }
   ): Promise<PortalHomeworkRecord> {
+    const current = await this.ensureHomeworkAssignments(tenantId);
     const codePrefix = payload.subject.slice(0, 3).toUpperCase();
     const created: PortalHomeworkRecord = {
       id: `hw-${Date.now()}`,
@@ -1432,8 +1254,9 @@ class ErpRepository {
       evaluated_count: 0,
       submissions_by_enrollment: {},
     };
-    this.homeworkAssignments.unshift(created);
-    return created;
+    const next = [created, ...current];
+    await this.commitDomain(this.homeworkAssignmentsByTenant, tenantId, 'homework_assignments', next);
+    return structuredClone(created);
   }
 
   async submitStudentHomework(
@@ -1444,11 +1267,11 @@ class ErpRepository {
       notes?: string;
     }
   ): Promise<PortalHomeworkRecord | null> {
-    const hw = this.homeworkAssignments.find(
-      (h) => h.tenant_id === tenantId && h.id === payload.homeworkId
-    );
-    if (!hw) return null;
+    const current = await this.ensureHomeworkAssignments(tenantId);
+    const idx = current.findIndex((h) => h.id === payload.homeworkId);
+    if (idx < 0) return null;
 
+    const hw = structuredClone(current[idx]);
     const alreadySubmitted = hw.submissions_by_enrollment[payload.enrollmentId]?.status;
     hw.submissions_by_enrollment[payload.enrollmentId] = {
       status: 'submitted',
@@ -1458,60 +1281,137 @@ class ErpRepository {
     if (!alreadySubmitted || alreadySubmitted === 'pending') {
       hw.submitted_count = Math.min(hw.total_students, hw.submitted_count + 1);
     }
-    return hw;
+    const next = [...current];
+    next[idx] = hw;
+    await this.commitDomain(this.homeworkAssignmentsByTenant, tenantId, 'homework_assignments', next);
+    return structuredClone(hw);
   }
 
   // 9c. Transfer Certificates
+  private async ensureTransferCertificates(
+    tenantId: string
+  ): Promise<TransferCertificateRecord[]> {
+    return this.hydrateDomain(
+      this.transferCertificatesByTenant,
+      tenantId,
+      'transfer_certificates',
+      (): TransferCertificateRecord[] =>
+        tenantId === MOCK_TENANT.id ? structuredClone(INITIAL_TC_REGISTRY) : []
+    );
+  }
+
   async getTransferCertificates(tenantId: string): Promise<TransferCertificateRecord[]> {
-    return this.transferCertificates
-      .filter((entry) => entry.tenantId === tenantId)
-      .map((entry) => entry.record);
+    const list = await this.ensureTransferCertificates(tenantId);
+    return list.map((r) => ({ ...r }));
   }
 
   async saveTransferCertificate(
     tenantId: string,
     record: TransferCertificateRecord
   ): Promise<TransferCertificateRecord> {
-    this.transferCertificates.unshift({ tenantId, record });
-    return record;
+    const current = await this.ensureTransferCertificates(tenantId);
+    const next = [record, ...current];
+    await this.commitDomain(this.transferCertificatesByTenant, tenantId, 'transfer_certificates', next);
+    return { ...record };
   }
 
   async revokeTransferCertificate(
     tenantId: string,
     id: string
   ): Promise<TransferCertificateRecord | null> {
-    const idx = this.transferCertificates.findIndex(
-      (entry) => entry.tenantId === tenantId && entry.record.id === id
-    );
+    const current = await this.ensureTransferCertificates(tenantId);
+    const idx = current.findIndex((record) => record.id === id);
     if (idx < 0) return null;
     const updated: TransferCertificateRecord = {
-      ...this.transferCertificates[idx].record,
+      ...current[idx],
       status: 'REVOKED',
     };
-    this.transferCertificates[idx] = {
-      tenantId,
-      record: updated,
-    };
-    return updated;
+    const next = [...current];
+    next[idx] = updated;
+    await this.commitDomain(this.transferCertificatesByTenant, tenantId, 'transfer_certificates', next);
+    return { ...updated };
   }
 
   // 9d. Student Leave Requests (Parent -> Teacher Attendance Sync)
+  private async ensureLeaveRequests(tenantId: string): Promise<LeaveRequest[]> {
+    return this.hydrateDomain(
+      this.leaveRequestsByTenant,
+      tenantId,
+      'leave_requests',
+      (): LeaveRequest[] =>
+        tenantId === MOCK_TENANT.id
+          ? [
+              {
+                id: 'LV-2026-001',
+                studentId: 'enr-aarav',
+                studentName: 'Aarav Sharma',
+                gradeSection: 'Class 10 - Section A',
+                rollNo: '14',
+                leaveType: 'MEDICAL',
+                startDate: '2026-11-12',
+                endDate: '2026-11-13',
+                isHalfDay: false,
+                totalDays: 2,
+                reason: 'Acute seasonal flu and doctor-advised rest',
+                attachmentName: 'dr_gupta_prescription.pdf',
+                parentContact: '+91 98100 12345',
+                status: 'APPROVED',
+                appliedAt: '2026-11-11T18:30:00Z',
+                decidedAt: '2026-11-12T07:45:00Z',
+                teacherRemarks: 'Sanctioned by Class Teacher. Medical certificate received.',
+              },
+              {
+                id: 'LV-2026-002',
+                studentId: 'enr-rohan',
+                studentName: 'Rohan Mehra',
+                gradeSection: 'Class 10 - Section A',
+                rollNo: '02',
+                leaveType: 'OUT_OF_STATION',
+                startDate: '2026-12-09',
+                endDate: '2026-12-10',
+                isHalfDay: false,
+                totalDays: 2,
+                reason: 'Inter-School Debate Tournament representation in Chandigarh.',
+                parentContact: '+91 98223 45678',
+                status: 'PENDING',
+                appliedAt: '2026-12-07T18:00:00Z',
+              },
+              {
+                id: 'LV-2026-003',
+                studentId: 'enr-ananya',
+                studentName: 'Ananya Deshmukh',
+                gradeSection: 'Class 10 - Section A',
+                rollNo: '01',
+                leaveType: 'MEDICAL',
+                startDate: '2026-12-09',
+                endDate: '2026-12-09',
+                isHalfDay: false,
+                totalDays: 1,
+                reason: 'Viral fever and ENT checkup appointment.',
+                parentContact: '+91 98112 34567',
+                status: 'PENDING',
+                appliedAt: '2026-12-07T20:15:00Z',
+              },
+            ]
+          : []
+    );
+  }
+
   async getLeaveRequests(
     tenantId: string,
     filters?: { enrollmentId?: string }
   ): Promise<LeaveRequest[]> {
-    return this.leaveRequests
-      .filter(
-        (entry) =>
-          entry.tenantId === tenantId &&
-          (!filters?.enrollmentId || entry.record.studentId === filters.enrollmentId)
-      )
-      .map((entry) => entry.record);
+    const list = await this.ensureLeaveRequests(tenantId);
+    return list
+      .filter((record) => !filters?.enrollmentId || record.studentId === filters.enrollmentId)
+      .map((r) => ({ ...r }));
   }
 
   async submitLeaveRequest(tenantId: string, record: LeaveRequest): Promise<LeaveRequest> {
-    this.leaveRequests.unshift({ tenantId, record });
-    return record;
+    const current = await this.ensureLeaveRequests(tenantId);
+    const next = [record, ...current];
+    await this.commitDomain(this.leaveRequestsByTenant, tenantId, 'leave_requests', next);
+    return { ...record };
   }
 
   async decideLeaveRequest(
@@ -1520,39 +1420,58 @@ class ErpRepository {
     decision: 'APPROVE' | 'REJECT',
     remarks?: string
   ): Promise<LeaveRequest | null> {
-    const idx = this.leaveRequests.findIndex(
-      (entry) => entry.tenantId === tenantId && entry.record.id === leaveId
-    );
+    const current = await this.ensureLeaveRequests(tenantId);
+    const idx = current.findIndex((record) => record.id === leaveId);
     if (idx < 0) return null;
-    const updated = processLeaveDecision(this.leaveRequests[idx].record, decision, remarks);
-    this.leaveRequests[idx] = { tenantId, record: updated };
-    return updated;
+    const updated = processLeaveDecision(current[idx], decision, remarks);
+    const next = [...current];
+    next[idx] = updated;
+    await this.commitDomain(this.leaveRequestsByTenant, tenantId, 'leave_requests', next);
+    return { ...updated };
   }
 
   // 9e. School Noticeboard & Acknowledgements
+  private async ensureNotices(tenantId: string): Promise<SchoolNotice[]> {
+    return this.hydrateDomain(
+      this.schoolNoticesByTenant,
+      tenantId,
+      'school_notices',
+      (): SchoolNotice[] =>
+        tenantId === MOCK_TENANT.id ? structuredClone(INITIAL_SCHOOL_CIRCULARS) : []
+    );
+  }
+
+  private async ensureNoticeAcknowledgements(
+    tenantId: string
+  ): Promise<Record<string, string[]>> {
+    return this.hydrateDomain(
+      this.acknowledgedNoticesByTenant,
+      tenantId,
+      'notice_acknowledgements',
+      (): Record<string, string[]> => ({})
+    );
+  }
+
   async getNotices(
     tenantId: string,
     userId = 'default'
   ): Promise<{ notices: SchoolNotice[]; acknowledgedIds: string[] }> {
-    const notices = this.schoolNotices
-      .filter((entry) => entry.tenantId === tenantId)
-      .map((entry) => entry.record);
-    const prefix = `${tenantId}:${userId}:`;
-    const acknowledgedIds: string[] = [];
-    for (const key of this.acknowledgedNoticeKeys) {
-      if (key.startsWith(prefix)) {
-        acknowledgedIds.push(key.slice(prefix.length));
-      }
-    }
-    return { notices, acknowledgedIds };
+    const [notices, ackMap] = await Promise.all([
+      this.ensureNotices(tenantId),
+      this.ensureNoticeAcknowledgements(tenantId),
+    ]);
+    return {
+      notices: structuredClone(notices),
+      acknowledgedIds: [...(ackMap[userId] || [])],
+    };
   }
 
   async publishNotice(
     tenantId: string,
     payload: Omit<SchoolNotice, 'id' | 'circularNo' | 'publishDate' | 'readReceiptCount'>
   ): Promise<SchoolNotice> {
-    const count = this.schoolNotices.filter((entry) => entry.tenantId === tenantId).length;
-    const circularNo = `DPGA/CIR/2026-27/${String(count + 85).padStart(3, '0')}`;
+    const current = await this.ensureNotices(tenantId);
+    const circularNo = `DPGA/CIR/2026-27/${String(current.length + 85).padStart(3, '0')}`;
     const created: SchoolNotice = {
       ...payload,
       id: `cir-${Date.now()}`,
@@ -1560,8 +1479,9 @@ class ErpRepository {
       publishDate: new Date().toISOString().split('T')[0],
       readReceiptCount: 0,
     };
-    this.schoolNotices.unshift({ tenantId, record: created });
-    return created;
+    const next = [created, ...current];
+    await this.commitDomain(this.schoolNoticesByTenant, tenantId, 'school_notices', next);
+    return structuredClone(created);
   }
 
   async acknowledgeNotice(
@@ -1569,32 +1489,98 @@ class ErpRepository {
     noticeId: string,
     userId = 'default'
   ): Promise<SchoolNotice | null> {
-    const idx = this.schoolNotices.findIndex(
-      (entry) => entry.tenantId === tenantId && entry.record.id === noticeId
-    );
+    const [current, ackMap] = await Promise.all([
+      this.ensureNotices(tenantId),
+      this.ensureNoticeAcknowledgements(tenantId),
+    ]);
+    const idx = current.findIndex((record) => record.id === noticeId);
     if (idx < 0) return null;
 
-    const dedupeKey = `${tenantId}:${userId}:${noticeId}`;
-    if (this.acknowledgedNoticeKeys.has(dedupeKey)) {
-      return this.schoolNotices[idx].record;
+    const userAckIds = ackMap[userId] || [];
+    if (userAckIds.includes(noticeId)) {
+      return structuredClone(current[idx]);
     }
 
-    const res = recordNoticeAcknowledgement(this.schoolNotices[idx].record, userId);
-    this.schoolNotices[idx] = { tenantId, record: res.updatedNotice };
-    this.acknowledgedNoticeKeys.add(dedupeKey);
-    return res.updatedNotice;
+    const res = recordNoticeAcknowledgement(current[idx], userId);
+    const nextNotices = [...current];
+    nextNotices[idx] = res.updatedNotice;
+    const nextAckMap: Record<string, string[]> = {
+      ...ackMap,
+      [userId]: [...userAckIds, noticeId],
+    };
+
+    await this.commitDomain(this.schoolNoticesByTenant, tenantId, 'school_notices', nextNotices);
+    await this.commitDomain(
+      this.acknowledgedNoticesByTenant,
+      tenantId,
+      'notice_acknowledgements',
+      nextAckMap
+    );
+    return structuredClone(res.updatedNotice);
   }
 
   // 9f. Admissions CRM Leads
+  private async ensureAdmissionLeads(tenantId: string): Promise<AdmissionLead[]> {
+    return this.hydrateDomain(
+      this.admissionLeadsByTenant,
+      tenantId,
+      'admission_leads',
+      (): AdmissionLead[] =>
+        tenantId === MOCK_TENANT.id
+          ? [
+              {
+                id: 'lead-01',
+                studentName: 'Vihaan Malhotra',
+                targetClass: 'Class 9',
+                parentName: 'Mr. Sanjay Malhotra',
+                parentPhone: '+91 98111 88990',
+                parentEmail: 'sanjay.m@gmail.com',
+                status: 'approved',
+                applicationDate: '2026-11-20',
+                entranceScore: 92,
+                admissionFee: 54500,
+                verificationNotes: 'Class 8 report card & TC verified by admission panel',
+              },
+              {
+                id: 'lead-02',
+                studentName: 'Saanvi Sharma',
+                targetClass: 'Class 11 (Science)',
+                parentName: 'Dr. Neeraj Sharma',
+                parentPhone: '+91 98222 77889',
+                parentEmail: 'dr.neeraj@apollo.com',
+                status: 'verified',
+                applicationDate: '2026-11-22',
+                entranceScore: 96,
+                admissionFee: 58500,
+                verificationNotes: 'Olympiad Gold Medalist; entrance aptitude score 96/100',
+              },
+              {
+                id: 'lead-03',
+                studentName: 'Kabir Sengupta',
+                targetClass: 'Class 6',
+                parentName: 'Mrs. Ananya Sengupta',
+                parentPhone: '+91 98333 66778',
+                parentEmail: 'ananya.s@tcs.com',
+                status: 'applied',
+                applicationDate: '2026-11-23',
+                entranceScore: 84,
+                admissionFee: 49500,
+              },
+            ]
+          : []
+    );
+  }
+
   async getAdmissionLeads(tenantId: string): Promise<AdmissionLead[]> {
-    return this.admissionLeads
-      .filter((entry) => entry.tenantId === tenantId)
-      .map((entry) => entry.record);
+    const list = await this.ensureAdmissionLeads(tenantId);
+    return list.map((r) => ({ ...r }));
   }
 
   async createAdmissionLead(tenantId: string, record: AdmissionLead): Promise<AdmissionLead> {
-    this.admissionLeads.unshift({ tenantId, record });
-    return record;
+    const current = await this.ensureAdmissionLeads(tenantId);
+    const next = [record, ...current];
+    await this.commitDomain(this.admissionLeadsByTenant, tenantId, 'admission_leads', next);
+    return { ...record };
   }
 
   async advanceAdmissionLead(
@@ -1602,98 +1588,211 @@ class ErpRepository {
     leadId: string,
     nextStatus: AdmissionLead['status']
   ): Promise<AdmissionLead | null> {
-    const idx = this.admissionLeads.findIndex(
-      (entry) => entry.tenantId === tenantId && entry.record.id === leadId
-    );
+    const current = await this.ensureAdmissionLeads(tenantId);
+    const idx = current.findIndex((record) => record.id === leadId);
     if (idx < 0) return null;
-    const check = transitionLeadStatus(this.admissionLeads[idx].record.status, nextStatus);
+    const check = transitionLeadStatus(current[idx].status, nextStatus);
     if (!check.isValid) return null;
     const updated: AdmissionLead = {
-      ...this.admissionLeads[idx].record,
+      ...current[idx],
       status: nextStatus,
     };
-    this.admissionLeads[idx] = { tenantId, record: updated };
-    return updated;
+    const next = [...current];
+    next[idx] = updated;
+    await this.commitDomain(this.admissionLeadsByTenant, tenantId, 'admission_leads', next);
+    return { ...updated };
   }
 
   // 9g. Issued Certificates & Student/Parent Requests
+  private async ensureIssuedCertificates(
+    tenantId: string
+  ): Promise<PortalIssuedCertificate[]> {
+    return this.hydrateDomain(
+      this.issuedCertificatesByTenant,
+      tenantId,
+      'issued_certificates',
+      (): PortalIssuedCertificate[] =>
+        tenantId === MOCK_TENANT.id
+          ? [
+              {
+                id: 'cert-1',
+                certNumber: 'CERT-2026-081',
+                studentName: 'Aarav Mehta',
+                admissionNumber: 'DPGA/2021/1042',
+                className: 'Class 10 - Section A',
+                certificateType: 'Bonafide',
+                issueDate: '2026-11-26',
+                issuedBy: 'Dr. Anand Swaroop (Principal)',
+                status: 'valid',
+              },
+              {
+                id: 'cert-2',
+                certNumber: 'CERT-2026-080',
+                studentName: 'Diya Sharma',
+                admissionNumber: 'ADM-2024-002',
+                className: 'Class 10 - Section B',
+                certificateType: 'Character & Conduct',
+                issueDate: '2026-11-25',
+                issuedBy: 'Dr. Anand Swaroop (Principal)',
+                status: 'valid',
+              },
+              {
+                id: 'cert-3',
+                certNumber: 'CERT-2026-079',
+                studentName: 'Rohan Mehra',
+                admissionNumber: 'DPGA/2021/1045',
+                className: 'Class 10 - Section A',
+                certificateType: 'Sports Achievement',
+                issueDate: '2026-11-20',
+                issuedBy: 'Coach Balwant Singh (Sports Director)',
+                status: 'valid',
+              },
+              {
+                id: 'cert-4',
+                certNumber: 'CERT-2026-078',
+                studentName: 'Ananya Iyer',
+                admissionNumber: 'ADM-2024-004',
+                className: 'Class 12 - Science',
+                certificateType: 'Fee Paid Certificate',
+                issueDate: '2026-11-18',
+                issuedBy: 'Accounts Bursar Office',
+                status: 'valid',
+              },
+            ]
+          : []
+    );
+  }
+
+  private async ensureCertificateRequests(
+    tenantId: string
+  ): Promise<PortalCertificateRequest[]> {
+    return this.hydrateDomain(
+      this.certificateRequestsByTenant,
+      tenantId,
+      'certificate_requests',
+      (): PortalCertificateRequest[] =>
+        tenantId === MOCK_TENANT.id
+          ? [
+              {
+                id: 'req-01',
+                requestRef: 'REQ-CERT-2026-0041',
+                enrollmentId: 'enr-aarav',
+                studentName: 'Aarav Sharma',
+                admissionNo: 'DPGA/2021/1042',
+                className: 'Class 10 - Section A',
+                type: 'Character & Conduct Certificate',
+                purpose: 'NTSE Stage-2 National Talent Scholarship Registration',
+                urgency: 'Normal (3-5 Days)',
+                requestedDate: '2026-11-20',
+                status: 'Processing & Signing',
+                remarks: 'Signed by Class Teacher. Pending Vice Principal seal.',
+              },
+              {
+                id: 'req-02',
+                requestRef: 'REQ-CERT-2026-0042',
+                enrollmentId: 'enr-rohan',
+                studentName: 'Rohan Mehra',
+                admissionNo: 'DPGA/2021/1045',
+                className: 'Class 10 - Section A',
+                type: 'Bonafide Student Certificate',
+                purpose: 'Passport renewal and family travel documentation',
+                urgency: 'Urgent (24 Hours)',
+                requestedDate: '2026-12-07',
+                status: 'Pending Admin Review',
+                remarks: 'Submitted by Parent Guardian via Parent Portal.',
+              },
+            ]
+          : []
+    );
+  }
+
   async getIssuedCertificates(
     tenantId: string,
     filters?: { admissionNumber?: string; studentName?: string }
   ): Promise<PortalIssuedCertificate[]> {
+    const list = await this.ensureIssuedCertificates(tenantId);
     const admNorm = filters?.admissionNumber?.trim().toLowerCase();
     const nameNorm = filters?.studentName?.trim().toLowerCase();
-    return this.issuedCertificates
-      .filter((entry) => {
-        if (entry.tenantId !== tenantId) return false;
-        if (admNorm && entry.record.admissionNumber.toLowerCase() === admNorm) return true;
-        if (nameNorm && entry.record.studentName.toLowerCase() === nameNorm) return true;
+    return list
+      .filter((record) => {
+        if (admNorm && record.admissionNumber.toLowerCase() === admNorm) return true;
+        if (nameNorm && record.studentName.toLowerCase() === nameNorm) return true;
         return !admNorm && !nameNorm;
       })
-      .map((entry) => entry.record);
+      .map((r) => ({ ...r }));
   }
 
   async issueCertificateRecord(
     tenantId: string,
     payload: Omit<PortalIssuedCertificate, 'id' | 'certNumber' | 'issueDate' | 'status'>
   ): Promise<PortalIssuedCertificate> {
-    const count = this.issuedCertificates.filter((e) => e.tenantId === tenantId).length;
+    const current = await this.ensureIssuedCertificates(tenantId);
     const created: PortalIssuedCertificate = {
       ...payload,
       id: `cert-${Date.now()}`,
-      certNumber: `CERT-2026-${String(count + 82).padStart(3, '0')}`,
+      certNumber: `CERT-2026-${String(current.length + 82).padStart(3, '0')}`,
       issueDate: new Date().toISOString().slice(0, 10),
       status: 'valid',
     };
-    this.issuedCertificates.unshift({ tenantId, record: created });
-    return created;
+    const next = [created, ...current];
+    await this.commitDomain(this.issuedCertificatesByTenant, tenantId, 'issued_certificates', next);
+    return { ...created };
   }
 
   async getCertificateRequests(
     tenantId: string,
     filters?: { enrollmentId?: string }
   ): Promise<PortalCertificateRequest[]> {
-    return this.certificateRequests
-      .filter(
-        (entry) =>
-          entry.tenantId === tenantId &&
-          (!filters?.enrollmentId || entry.record.enrollmentId === filters.enrollmentId)
-      )
-      .map((entry) => entry.record);
+    const list = await this.ensureCertificateRequests(tenantId);
+    return list
+      .filter((record) => !filters?.enrollmentId || record.enrollmentId === filters.enrollmentId)
+      .map((r) => ({ ...r }));
   }
 
   async submitCertificateRequest(
     tenantId: string,
     payload: Omit<PortalCertificateRequest, 'id' | 'requestRef' | 'requestedDate' | 'status'>
   ): Promise<PortalCertificateRequest> {
-    const count = this.certificateRequests.filter((e) => e.tenantId === tenantId).length;
+    const current = await this.ensureCertificateRequests(tenantId);
     const created: PortalCertificateRequest = {
       ...payload,
       id: `req-${Date.now()}`,
-      requestRef: `REQ-CERT-2026-${String(count + 42).padStart(4, '0')}`,
+      requestRef: `REQ-CERT-2026-${String(current.length + 42).padStart(4, '0')}`,
       requestedDate: new Date().toISOString().slice(0, 10),
       status: 'Pending Admin Review',
     };
-    this.certificateRequests.unshift({ tenantId, record: created });
-    return created;
+    const next = [created, ...current];
+    await this.commitDomain(
+      this.certificateRequestsByTenant,
+      tenantId,
+      'certificate_requests',
+      next
+    );
+    return { ...created };
   }
 
   async approveCertificateRequest(
     tenantId: string,
     requestId: string
   ): Promise<{ request: PortalCertificateRequest; certificate: PortalIssuedCertificate } | null> {
-    const idx = this.certificateRequests.findIndex(
-      (entry) => entry.tenantId === tenantId && entry.record.id === requestId
-    );
+    const current = await this.ensureCertificateRequests(tenantId);
+    const idx = current.findIndex((record) => record.id === requestId);
     if (idx < 0) return null;
 
-    const req = this.certificateRequests[idx].record;
+    const req = current[idx];
     const updatedReq: PortalCertificateRequest = {
       ...req,
       status: 'Ready for Collection',
       remarks: 'Approved & digitally signed by Principal Office.',
     };
-    this.certificateRequests[idx] = { tenantId, record: updatedReq };
+    const next = [...current];
+    next[idx] = updatedReq;
+    await this.commitDomain(
+      this.certificateRequestsByTenant,
+      tenantId,
+      'certificate_requests',
+      next
+    );
 
     const typeMap: PortalIssuedCertificate['certificateType'] = req.type.includes('Character')
       ? 'Character & Conduct'
@@ -1717,15 +1816,26 @@ class ErpRepository {
   }
 
   // 9h. Grievance Helpdesk Tickets
+  private async ensureGrievanceTickets(tenantId: string): Promise<GrievanceTicket[]> {
+    return this.hydrateDomain(
+      this.grievanceTicketsByTenant,
+      tenantId,
+      'grievance_tickets',
+      (): GrievanceTicket[] =>
+        tenantId === MOCK_TENANT.id ? structuredClone(INITIAL_GRIEVANCE_TICKETS) : []
+    );
+  }
+
   async getGrievanceTickets(tenantId: string): Promise<GrievanceTicket[]> {
-    return this.grievanceTickets
-      .filter((entry) => entry.tenantId === tenantId)
-      .map((entry) => entry.record);
+    const list = await this.ensureGrievanceTickets(tenantId);
+    return structuredClone(list);
   }
 
   async createGrievanceTicket(tenantId: string, ticket: GrievanceTicket): Promise<GrievanceTicket> {
-    this.grievanceTickets.unshift({ tenantId, record: ticket });
-    return ticket;
+    const current = await this.ensureGrievanceTickets(tenantId);
+    const next = [ticket, ...current];
+    await this.commitDomain(this.grievanceTicketsByTenant, tenantId, 'grievance_tickets', next);
+    return structuredClone(ticket);
   }
 
   async replyGrievanceTicket(
@@ -1733,16 +1843,17 @@ class ErpRepository {
     ticketId: string,
     message: GrievanceMessage
   ): Promise<GrievanceTicket | null> {
-    const idx = this.grievanceTickets.findIndex(
-      (entry) => entry.tenantId === tenantId && entry.record.id === ticketId
-    );
+    const current = await this.ensureGrievanceTickets(tenantId);
+    const idx = current.findIndex((record) => record.id === ticketId);
     if (idx < 0) return null;
     const updated: GrievanceTicket = {
-      ...this.grievanceTickets[idx].record,
-      messages: [...this.grievanceTickets[idx].record.messages, message],
+      ...current[idx],
+      messages: [...current[idx].messages, message],
     };
-    this.grievanceTickets[idx] = { tenantId, record: updated };
-    return updated;
+    const next = [...current];
+    next[idx] = updated;
+    await this.commitDomain(this.grievanceTicketsByTenant, tenantId, 'grievance_tickets', next);
+    return structuredClone(updated);
   }
 
   async escalateGrievanceTicket(
@@ -1750,13 +1861,14 @@ class ErpRepository {
     ticketId: string,
     reason: string
   ): Promise<GrievanceTicket | null> {
-    const idx = this.grievanceTickets.findIndex(
-      (entry) => entry.tenantId === tenantId && entry.record.id === ticketId
-    );
+    const current = await this.ensureGrievanceTickets(tenantId);
+    const idx = current.findIndex((record) => record.id === ticketId);
     if (idx < 0) return null;
-    const escalated = escalateTicketToPrincipal(this.grievanceTickets[idx].record, reason);
-    this.grievanceTickets[idx] = { tenantId, record: escalated };
-    return escalated;
+    const escalated = escalateTicketToPrincipal(current[idx], reason);
+    const next = [...current];
+    next[idx] = escalated;
+    await this.commitDomain(this.grievanceTicketsByTenant, tenantId, 'grievance_tickets', next);
+    return structuredClone(escalated);
   }
 
   async resolveGrievanceTicketRecord(
@@ -1765,17 +1877,14 @@ class ErpRepository {
     resolutionNotes: string,
     officerName: string
   ): Promise<GrievanceTicket | null> {
-    const idx = this.grievanceTickets.findIndex(
-      (entry) => entry.tenantId === tenantId && entry.record.id === ticketId
-    );
+    const current = await this.ensureGrievanceTickets(tenantId);
+    const idx = current.findIndex((record) => record.id === ticketId);
     if (idx < 0) return null;
-    const resolved = resolveGrievanceTicket(
-      this.grievanceTickets[idx].record,
-      resolutionNotes,
-      officerName
-    );
-    this.grievanceTickets[idx] = { tenantId, record: resolved };
-    return resolved;
+    const resolved = resolveGrievanceTicket(current[idx], resolutionNotes, officerName);
+    const next = [...current];
+    next[idx] = resolved;
+    await this.commitDomain(this.grievanceTicketsByTenant, tenantId, 'grievance_tickets', next);
+    return structuredClone(resolved);
   }
 
   // 9i. Parent-Teacher Meeting (PTM) Slots
