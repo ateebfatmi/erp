@@ -114,3 +114,28 @@ export async function togglePlatformTenantStatusAction(
     };
   }
 }
+
+export async function submitDemoConsultationAction(payload: {
+  contactName: string;
+  officialEmail: string;
+  phone: string;
+  institutionCity: string;
+}): Promise<{ success: boolean; consultationId?: string; error?: string }> {
+  try {
+    if (
+      !payload.contactName.trim() ||
+      !payload.officialEmail.trim() ||
+      !payload.phone.trim() ||
+      !payload.institutionCity.trim()
+    ) {
+      return { success: false, error: 'All consultation fields are required.' };
+    }
+    const created = await repository.submitDemoConsultation(payload);
+    return { success: true, consultationId: created.id };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to submit consultation request.',
+    };
+  }
+}

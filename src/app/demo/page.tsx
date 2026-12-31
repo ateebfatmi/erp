@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
+import { submitDemoConsultationAction } from '@/modules/platform/actions';
 import {
   GraduationCap,
   ArrowRight,
@@ -107,6 +109,11 @@ export default function InteractiveDemoPage() {
   const [isSimulating, setIsSimulating] = useState<string | null>(null);
   const [simResults, setSimResults] = useState<Record<string, string>>({});
   const [leadSubmitted, setLeadSubmitted] = useState(false);
+  const [isSubmittingLead, startTransition] = useTransition();
+  const [leadName, setLeadName] = useState('');
+  const [leadEmail, setLeadEmail] = useState('');
+  const [leadPhone, setLeadPhone] = useState('');
+  const [leadInstitution, setLeadInstitution] = useState('');
 
   // Simulation Triggers
   const runSimulator = (simId: string, durationMs: number, resultText: string) => {
@@ -531,22 +538,70 @@ export default function InteractiveDemoPage() {
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      setLeadSubmitted(true);
+                      if (isSubmittingLead) return;
+                      startTransition(async () => {
+                        const res = await submitDemoConsultationAction({
+                          contactName: leadName,
+                          officialEmail: leadEmail,
+                          phone: leadPhone,
+                          institutionCity: leadInstitution,
+                        });
+                        if (!res.success) {
+                          toast.error(res.error || 'Unable to schedule walkthrough');
+                          return;
+                        }
+                        setLeadSubmitted(true);
+                        toast.success('Walkthrough request logged! Our education architect will contact you.');
+                      });
                     }}
                     className="space-y-3"
                   >
                     <div>
-                      <Input required placeholder="Your Name (e.g. Principal Dr. A.K. Nair)" className="text-xs h-9" />
+                      <Input
+                        required
+                        aria-label="Contact name"
+                        value={leadName}
+                        onChange={(e) => setLeadName(e.target.value)}
+                        placeholder="Your Name (e.g. Principal Dr. A.K. Nair)"
+                        className="text-xs h-9"
+                      />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <Input type="email" required placeholder="Official School Email" className="text-xs h-9" />
-                      <Input required placeholder="Mobile / WhatsApp Number" className="text-xs h-9" />
+                      <Input
+                        type="email"
+                        required
+                        aria-label="Official school email"
+                        value={leadEmail}
+                        onChange={(e) => setLeadEmail(e.target.value)}
+                        placeholder="Official School Email"
+                        className="text-xs h-9"
+                      />
+                      <Input
+                        required
+                        aria-label="Mobile or WhatsApp number"
+                        value={leadPhone}
+                        onChange={(e) => setLeadPhone(e.target.value)}
+                        placeholder="Mobile / WhatsApp Number"
+                        className="text-xs h-9"
+                      />
                     </div>
                     <div>
-                      <Input required placeholder="Institution Name & City" className="text-xs h-9" />
+                      <Input
+                        required
+                        aria-label="Institution name and city"
+                        value={leadInstitution}
+                        onChange={(e) => setLeadInstitution(e.target.value)}
+                        placeholder="Institution Name & City"
+                        className="text-xs h-9"
+                      />
                     </div>
-                    <Button type="submit" size="sm" className="w-full text-xs h-9 bg-blue-600 hover:bg-blue-700 text-white font-semibold">
-                      Schedule Guided Walkthrough
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={isSubmittingLead}
+                      className="w-full text-xs h-9 bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-60"
+                    >
+                      {isSubmittingLead ? 'Scheduling Walkthrough...' : 'Schedule Guided Walkthrough'}
                     </Button>
                   </form>
                 )}

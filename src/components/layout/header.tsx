@@ -280,7 +280,17 @@ export function Header({ currentRole, userName, onToggleMobileSidebar }: HeaderP
             className="flex-1 min-w-0 relative text-left pl-9 pr-3 sm:pr-14 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-400 hover:bg-white hover:border-blue-400 hover:text-slate-600 transition-all shadow-2xs cursor-pointer"
           >
             <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <span className="truncate block">Search desks, students, fees, SMS...</span>
+            <span className="truncate block">
+              {effectiveRole === 'teacher'
+                ? 'Search classes, attendance, marks, HPC...'
+                : effectiveRole === 'parent'
+                ? 'Search ward fees, bus GPS, PTM, report card...'
+                : effectiveRole === 'student'
+                ? 'Search timetable, homework, library, HPC...'
+                : effectiveRole === 'platform_super_admin'
+                ? 'Search tenants, health probes, audit logs...'
+                : 'Search desks, students, fees, SMS...'}
+            </span>
             <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none hidden sm:flex items-center gap-0.5">
               <kbd className="text-[10px] font-mono bg-white border border-slate-200 px-1.5 py-0.5 rounded text-slate-400 shadow-2xs">
                 ⌘K

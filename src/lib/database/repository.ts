@@ -901,6 +901,17 @@ class ErpRepository {
   private schoolSettingsByTenant = new Map<string, PortalSchoolSettings>();
   private rfidPunchesByTenant = new Map<string, HardwarePunchEvent[]>();
   private provisionedTenantsByRegistry = new Map<string, TenantAccount[]>();
+  private demoConsultationsByPlatform = new Map<
+    string,
+    Array<{
+      id: string;
+      contactName: string;
+      officialEmail: string;
+      phone: string;
+      institutionCity: string;
+      requestedAt: string;
+    }>
+  >();
   private cwsnProfilesByTenant = new Map<string, CwsnStudentProfile[]>();
   private schoolHolidaysByTenant = new Map<string, SchoolHoliday[]>();
   private ebsbStateByTenant = new Map<string, PortalEbsbState>();
@@ -998,6 +1009,7 @@ class ErpRepository {
       this.schoolSettingsByTenant,
       this.rfidPunchesByTenant,
       this.provisionedTenantsByRegistry,
+      this.demoConsultationsByPlatform,
       this.cwsnProfilesByTenant,
       this.schoolHolidaysByTenant,
       this.ebsbStateByTenant,
@@ -4336,6 +4348,62 @@ class ErpRepository {
       next
     );
     return next.map((t) => ({ ...t }));
+  }
+
+  async listDemoConsultations(): Promise<
+    Array<{
+      id: string;
+      contactName: string;
+      officialEmail: string;
+      phone: string;
+      institutionCity: string;
+      requestedAt: string;
+    }>
+  > {
+    const existing = await this.hydrateDomain(
+      this.demoConsultationsByPlatform,
+      'platform-global',
+      'demo_consultations',
+      () => []
+    );
+    return existing.map((item) => ({ ...item }));
+  }
+
+  async submitDemoConsultation(payload: {
+    contactName: string;
+    officialEmail: string;
+    phone: string;
+    institutionCity: string;
+  }): Promise<{
+    id: string;
+    contactName: string;
+    officialEmail: string;
+    phone: string;
+    institutionCity: string;
+    requestedAt: string;
+  }> {
+    const existing = await this.hydrateDomain(
+      this.demoConsultationsByPlatform,
+      'platform-global',
+      'demo_consultations',
+      () => []
+    );
+    const created = {
+      id: `demo-${Date.now()}`,
+      contactName: payload.contactName.trim(),
+      officialEmail: payload.officialEmail.trim().toLowerCase(),
+      phone: payload.phone.trim(),
+      institutionCity: payload.institutionCity.trim(),
+      requestedAt: new Date().toISOString(),
+    };
+    const next = [created, ...existing];
+    await this.commitDomain(
+      this.demoConsultationsByPlatform,
+      'platform-global',
+      'demo_consultations',
+      next
+    );
+    return structuredClone(created);
   }
 
   async provisionTenantWorkspace(payload: {

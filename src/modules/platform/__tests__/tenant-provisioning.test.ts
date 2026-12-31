@@ -7,6 +7,7 @@ import {
 import { repository } from '@/lib/database/repository';
 import {
   provisionTenantOnboardingAction,
+  submitDemoConsultationAction,
   togglePlatformTenantStatusAction,
 } from '../actions';
 
@@ -127,5 +128,41 @@ describe('Tenant Self-Service Onboarding & Platform Registry', () => {
     repository.clearMemoryCacheForTests();
     const reloaded = await repository.listPlatformTenants();
     expect(reloaded.find((t) => t.id === 'tenant-dpga-delhi')?.status).toBe('SUSPENDED');
+  });
+
+  it('validates and persists demo consultation leads across cold starts', async () => {
+    const dbRows = new Map<string, unknown>();
+    setDomainPersistenceAdapter({
+      async load<T>(tenantId: string, domainKey: string): Promise<T | null> {
+        const val = dbRows.get(`${tenantId}:${domainKey}`);
+        return val === undefined ? null : (structuredClone(val) as T);
+      },
+      async save<T>(tenantId: string, domainKey: string, payload: T): Promise<void> {
+        dbRows.set(`${tenantId}:${domainKey}`, structuredClone(payload));
+      },
+    });
+
+    const invalid = await submitDemoConsultationAction({
+      contactName: 'A',
+      officialEmail: 'invalid-email',
+      phone: '123',
+      institutionCity: '',
+    });
+    expect(invalid.success).toBe(false);
+
+    const submitted = await submitDemoConsultationAction({
+      contactName: 'Dr. Meera Nair',
+      officialEmail: 'principal@greenvalley.edu.in',
+      phone: '+91 98111 22334',
+      institutionCity: 'Green Valley Public School — Pune',
+    });
+    expect(submitted.success).toBe(true);
+    expect(submitted.consultationId).toMatch(/^demo-/i);
+
+    repository.clearMemoryCacheForTests();
+    const reloaded = await repository.listDemoConsultations();
+    expect(reloaded).toHaveLength(1);
+    expect(reloaded[0]?.officialEmail).toBe('principal@greenvalley.edu.in');
+    expect(reloaded[0]?.institutionCity).toBe('Green Valley Public School — Pune');
   });
 });
