@@ -837,11 +837,11 @@ export function Sidebar({ currentRole, tenantName, affiliation, onNavigate }: Si
           </div>
           {(effectiveRole === 'school_admin' || effectiveRole === 'platform_super_admin') && (
             <Link
-              href={effectiveRole === 'platform_super_admin' ? '/platform/settings' : '/portal/admin/settings'}
+              href={effectiveRole === 'platform_super_admin' ? '/platform/tenants' : '/portal/admin/settings'}
               onClick={() => onNavigate?.()}
               className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors"
-              title={effectiveRole === 'platform_super_admin' ? 'Platform Settings' : 'School Settings'}
-              aria-label={effectiveRole === 'platform_super_admin' ? 'Platform Settings' : 'School Settings'}
+              title={effectiveRole === 'platform_super_admin' ? 'Tenant Registry' : 'School Settings'}
+              aria-label={effectiveRole === 'platform_super_admin' ? 'Tenant Registry' : 'School Settings'}
             >
               <Settings className="h-4 w-4" />
             </Link>

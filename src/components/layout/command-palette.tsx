@@ -540,7 +540,51 @@ export const STUDENT_COMMANDS: CommandEntry[] = [
   },
 ];
 
+export const PLATFORM_COMMANDS: CommandEntry[] = [
+  {
+    id: 'cmd-plat-overview',
+    title: 'Platform Command Center',
+    subtitle: 'SaaS MRR, active school tenants & global operational pulse',
+    category: 'Navigation Desk',
+    href: '/platform',
+    keywords: ['platform', 'overview', 'mrr', 'saas'],
+  },
+  {
+    id: 'cmd-plat-tenants',
+    title: 'School Tenants Registry',
+    subtitle: 'Provision, inspect, suspend, or activate school workspaces',
+    category: 'Navigation Desk',
+    href: '/platform/tenants',
+    keywords: ['tenants', 'schools', 'provisioning', 'suspend'],
+  },
+  {
+    id: 'cmd-plat-plans',
+    title: 'SaaS Plans & Capacity Quotas',
+    subtitle: 'Starter, Growth & Enterprise tiers and student capacity limits',
+    category: 'Navigation Desk',
+    href: '/platform/plans',
+    keywords: ['plans', 'pricing', 'quotas', 'billing'],
+  },
+  {
+    id: 'cmd-plat-health',
+    title: 'Infrastructure & Database Health',
+    subtitle: 'Live /api/health telemetry, latency & runtime status',
+    category: 'Quick Action',
+    href: '/platform/health',
+    keywords: ['health', 'database', 'latency', 'uptime'],
+  },
+  {
+    id: 'cmd-plat-audit',
+    title: 'Global Audit & Security Logs',
+    subtitle: 'Cross-tenant authentication, RBAC & provisioning audit trail',
+    category: 'Navigation Desk',
+    href: '/platform/audit',
+    keywords: ['audit', 'security', 'logs', 'compliance'],
+  },
+];
+
 export function getCommandsForRole(role?: string): CommandEntry[] {
+  if (role === 'platform_super_admin') return PLATFORM_COMMANDS;
   if (role === 'teacher') return TEACHER_COMMANDS;
   if (role === 'parent') return PARENT_COMMANDS;
   if (role === 'student') return STUDENT_COMMANDS;
@@ -645,13 +689,15 @@ function CommandPaletteDialog({ onClose, role }: { onClose: () => void; role?: s
             }}
             onKeyDown={handleKeyDown}
             placeholder={
-              role === 'parent'
-                ? 'Jump to fees, attendance, bus GPS, PTM slots, or report card...'
-                : role === 'teacher'
-                  ? 'Jump to class attendance, marks entry, homework, or payslips...'
-                  : role === 'student'
-                    ? 'Jump to homework, timetable, results, library, or ID card...'
-                    : 'Jump to any desk, student record, fee ledger, or action...'
+              role === 'platform_super_admin'
+                ? 'Jump to tenants, SaaS plans, database health, or audit logs...'
+                : role === 'parent'
+                  ? 'Jump to fees, attendance, bus GPS, PTM slots, or report card...'
+                  : role === 'teacher'
+                    ? 'Jump to class attendance, marks entry, homework, or payslips...'
+                    : role === 'student'
+                      ? 'Jump to homework, timetable, results, library, or ID card...'
+                      : 'Jump to any desk, student record, fee ledger, or action...'
             }
             className="flex-1 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none bg-transparent"
           />
