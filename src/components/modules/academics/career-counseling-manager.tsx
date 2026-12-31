@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   Compass,
   Sparkles,
@@ -74,6 +75,10 @@ export function CareerCounselingManager({
   const [showAddMockModal, setShowAddMockModal] = useState(false);
   const [showAddAppModal, setShowAddAppModal] = useState(false);
   const [showAddSessionModal, setShowAddSessionModal] = useState(false);
+
+  useEscapeKey(showAddMockModal, () => setShowAddMockModal(false));
+  useEscapeKey(showAddAppModal, () => setShowAddAppModal(false));
+  useEscapeKey(showAddSessionModal, () => setShowAddSessionModal(false));
 
   // Form inputs for new mock
   const [mockExamCode, setMockExamCode] = useState<EntranceExamCode>('CUET_UG');

@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   FeeConcessionApplication,
   ConcessionType,
@@ -86,6 +87,10 @@ export function FeeConcessionsManager({
 
   // New Concession Modal State
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
+
+  useEscapeKey(Boolean(selectedAppForSlip), () => setSelectedAppForSlip(null));
+  useEscapeKey(Boolean(rejectTarget), () => setRejectTarget(null));
+  useEscapeKey(isApplyModalOpen, () => setIsApplyModalOpen(false));
   const [admNo, setAdmNo] = useState('DPGA/2023/1350');
   const [studentName, setStudentName] = useState('Meera Deshmukh');
   const [gradeClass, setGradeClass] = useState('Class 8B');

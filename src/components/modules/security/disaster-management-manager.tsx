@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   Flame,
   ShieldAlert,
@@ -75,6 +76,10 @@ export function DisasterManagementManager({
   const [showAddDrillModal, setShowAddDrillModal] = useState(false);
   const [showAddCertModal, setShowAddCertModal] = useState(false);
   const [showAddEquipmentModal, setShowAddEquipmentModal] = useState(false);
+
+  useEscapeKey(showAddDrillModal, () => setShowAddDrillModal(false));
+  useEscapeKey(showAddCertModal, () => setShowAddCertModal(false));
+  useEscapeKey(showAddEquipmentModal, () => setShowAddEquipmentModal(false));
 
   // Form states for new drill
   const [drillType, setDrillType] = useState<DrillType>('FIRE_EVACUATION');

@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -59,6 +60,8 @@ export function HouseManager({
     initialChampionship?.tallies || INITIAL_MEDAL_TALLIES
   );
   const [selectedEventToConclude, setSelectedEventToConclude] = useState<HouseEvent | null>(null);
+
+  useEscapeKey(Boolean(selectedEventToConclude), () => setSelectedEventToConclude(null));
   const [firstHouse, setFirstHouse] = useState<HouseName>('ASHOKA');
   const [secondHouse, setSecondHouse] = useState<HouseName>('TAGORE');
   const [thirdHouse, setThirdHouse] = useState<HouseName>('SHIVAJI');

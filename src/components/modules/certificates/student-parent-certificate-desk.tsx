@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   Award,
   Download,
@@ -147,6 +148,9 @@ export function StudentParentCertificateDesk({
   const [selectedCert, setSelectedCert] = useState<IssuedCertificate | null>(null);
   const [showRequestModal, setShowRequestModal] = useState(false);
   const [isPending, startTransition] = useTransition();
+
+  useEscapeKey(Boolean(selectedCert), () => setSelectedCert(null));
+  useEscapeKey(showRequestModal, () => setShowRequestModal(false));
 
   const certificates = useMemo<IssuedCertificate[]>(() => {
     const adminSynced: IssuedCertificate[] = initialAdminCertificates.map((c) => ({

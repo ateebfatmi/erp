@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { submitStudentHomeworkAction } from '@/modules/homework/actions';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -100,6 +101,8 @@ export function StudentAssignmentManager({
   const [submissionNotes, setSubmissionNotes] = useState('');
   const [simulatedFileName, setSimulatedFileName] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEscapeKey(Boolean(selectedAsg), () => setSelectedAsg(null));
 
   const filtered = assignments.filter((a) => {
     if (statusFilter === 'ALL') return true;

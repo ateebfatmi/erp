@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Printer, X, CreditCard } from 'lucide-react';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Button } from '@/components/ui/button';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import type { FeeTransaction } from '@/lib/database/types';
@@ -34,6 +35,7 @@ interface TriplicateFeeReceiptModalProps {
 }
 
 export function TriplicateFeeReceiptModal({ receipt, onClose }: TriplicateFeeReceiptModalProps) {
+  useEscapeKey(true, onClose);
   const handlePrint = () => {
     window.print();
   };
