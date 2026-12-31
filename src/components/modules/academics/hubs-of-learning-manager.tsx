@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import {
   Network,
@@ -26,14 +26,40 @@ import {
   calculateHubCollaborativeScore,
   validatePreBoardBlueprint,
 } from '@/modules/academics/hubs-of-learning';
+import {
+  approveHubModerationAction,
+  createHubBookingAction,
+  createHubObservationAction,
+  updateHubBookingStatusAction,
+} from '@/modules/academics/hubs-actions';
 
-export function HubsOfLearningManager() {
+interface HubsOfLearningManagerProps {
+  initialBookings?: SharedResourceBooking[];
+  initialModerations?: PreBoardModeration[];
+  initialObservations?: TeacherPeerObservation[];
+}
+
+export function HubsOfLearningManager({
+  initialBookings,
+  initialModerations,
+  initialObservations,
+}: HubsOfLearningManagerProps = {}) {
   const [cluster] = useState<HubCluster>(INITIAL_HUB_CLUSTER);
-  const [bookings, setBookings] = useState<SharedResourceBooking[]>(INITIAL_RESOURCE_BOOKINGS);
-  const [moderations, setModerations] = useState<PreBoardModeration[]>(INITIAL_PREBOARD_MODERATIONS);
-  const [observations, setObservations] = useState<TeacherPeerObservation[]>(INITIAL_PEER_OBSERVATIONS);
+  const [bookings, setBookings] = useState<SharedResourceBooking[]>(
+    initialBookings && initialBookings.length > 0 ? initialBookings : INITIAL_RESOURCE_BOOKINGS
+  );
+  const [moderations, setModerations] = useState<PreBoardModeration[]>(
+    initialModerations && initialModerations.length > 0
+      ? initialModerations
+      : INITIAL_PREBOARD_MODERATIONS
+  );
+  const [observations, setObservations] = useState<TeacherPeerObservation[]>(
+    initialObservations && initialObservations.length > 0
+      ? initialObservations
+      : INITIAL_PEER_OBSERVATIONS
+  );
   const [activeTab, setActiveTab] = useState<'network' | 'resources' | 'moderation' | 'observations'>('network');
-  const seqRef = useRef(100);
+  const [, startTransition] = useTransition();
 
   // New Resource Booking Form State
   const [reqFacility, setReqFacility] = useState('Advanced ATL Robotics & AI Lab');
@@ -56,69 +82,86 @@ export function HubsOfLearningManager() {
 
   // Approve booking
   const handleApproveBooking = (bookingId: string) => {
-    setBookings((prev) =>
-      prev.map((b) => (b.id === bookingId ? { ...b, status: 'approved' } : b))
-    );
+    startTransition(async () => {
+      const res = await updateHubBookingStatusAction(bookingId, 'approved');
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not approve booking.');
+        return;
+      }
+      setBookings(res.state.bookings);
+      toast.success('Facility booking approved for cluster partner school.');
+    });
   };
 
   // Complete booking
   const handleCompleteBooking = (bookingId: string) => {
-    setBookings((prev) =>
-      prev.map((b) => (b.id === bookingId ? { ...b, status: 'completed' } : b))
-    );
+    startTransition(async () => {
+      const res = await updateHubBookingStatusAction(bookingId, 'completed');
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not complete booking.');
+        return;
+      }
+      setBookings(res.state.bookings);
+      toast.success('Shared resource visit marked completed.');
+    });
   };
 
   // Create booking
   const handleCreateBooking = (e: React.FormEvent) => {
     e.preventDefault();
-    const seq = seqRef.current++;
-    const newBooking: SharedResourceBooking = {
-      id: `res-${seq}`,
-      facilityName: reqFacility,
-      hostSchoolId: 'sch-01',
-      hostSchoolName: 'Delhi Public Global Academy',
-      requestingSchoolId: 'sch-02',
-      requestingSchoolName: reqSchool,
-      bookingDate: reqDate,
-      timeSlot: reqTimeSlot,
-      delegationSize: reqDelegation,
-      purpose: reqPurpose,
-      safetyNOCConfirmed: true,
-      status: 'approved',
-    };
-    setBookings((prev) => [newBooking, ...prev]);
-    setActiveTab('resources');
-    toast.success(`Approved shared facility booking for ${reqFacility}.`);
+    startTransition(async () => {
+      const res = await createHubBookingAction({
+        facilityName: reqFacility,
+        requestingSchoolName: reqSchool,
+        bookingDate: reqDate,
+        timeSlot: reqTimeSlot,
+        delegationSize: reqDelegation,
+        purpose: reqPurpose,
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Unable to book shared cluster lab.');
+        return;
+      }
+      setBookings(res.state.bookings);
+      setActiveTab('resources');
+      toast.success(`Approved shared facility booking for ${reqFacility}.`);
+    });
   };
 
   // Approve Pre-Board moderation
   const handleApproveModeration = (modId: string) => {
-    setModerations((prev) =>
-      prev.map((m) => (m.id === modId ? { ...m, status: 'approved_for_print' } : m))
-    );
-    toast.success('Pre-Board paper approved for CBSE cluster printing.');
+    startTransition(async () => {
+      const res = await approveHubModerationAction(modId);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Unable to approve Pre-Board moderation.');
+        return;
+      }
+      setModerations(res.state.moderations);
+      toast.success('Pre-Board paper approved for CBSE cluster printing.');
+    });
   };
 
   // Submit Observation
   const handleCreateObservation = (e: React.FormEvent) => {
     e.preventDefault();
-    const seq = seqRef.current++;
-    const newObs: TeacherPeerObservation = {
-      id: `obs-${seq}`,
-      observerTeacherName: newObsTeacher,
-      observerSchoolName: 'Delhi Public Global Academy',
-      hostTeacherName: newHostTeacher,
-      hostSchoolName: 'Partner Cluster School',
-      subject: newSubject,
-      grade: newGrade,
-      observationDate: new Date().toISOString().split('T')[0],
-      pedagogyDomain: newDomain,
-      reflectionNotes: newReflection,
-      bestPracticeShared: newBestPractice,
-    };
-    setObservations((prev) => [newObs, ...prev]);
-    setActiveTab('observations');
-    toast.success(`Logged peer lesson observation for ${newSubject} (${newGrade}).`);
+    startTransition(async () => {
+      const res = await createHubObservationAction({
+        observerTeacherName: newObsTeacher,
+        hostTeacherName: newHostTeacher,
+        subject: newSubject,
+        grade: newGrade,
+        pedagogyDomain: newDomain,
+        reflectionNotes: newReflection,
+        bestPracticeShared: newBestPractice,
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Unable to log peer observation.');
+        return;
+      }
+      setObservations(res.state.observations);
+      setActiveTab('observations');
+      toast.success(`Logged peer lesson observation for ${newSubject} (${newGrade}).`);
+    });
   };
 
   return (

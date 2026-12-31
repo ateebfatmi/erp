@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import {
   Trophy,
   Award,
@@ -22,7 +23,6 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import {
   SahodayaEvent,
-  DelegationMember,
   INITIAL_SAHODAYA_EVENTS,
   calculateDelegationReadiness,
   calculateClusterTrophySummary,
@@ -31,12 +31,17 @@ import {
   POSITION_POINTS,
   SahodayaCategory,
   AgeGroup,
-  NOCStatus,
 } from '@/modules/activities/sahodaya';
+import {
+  createSahodayaEventAction,
+  updateSahodayaEventAction,
+} from '@/modules/activities/actions';
 
-export function SahodayaManager() {
-  const [events, setEvents] = useState<SahodayaEvent[]>(INITIAL_SAHODAYA_EVENTS);
-  const eventCodeSeqRef = useRef(101);
+export function SahodayaManager({ initialEvents }: { initialEvents?: SahodayaEvent[] } = {}) {
+  const [events, setEvents] = useState<SahodayaEvent[]>(
+    initialEvents && initialEvents.length > 0 ? initialEvents : INITIAL_SAHODAYA_EVENTS
+  );
+  const [, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<'events' | 'leaderboard' | 'register'>('events');
   const [selectedEventId, setSelectedEventId] = useState<string>(events[0]?.id || '');
   const [showTravelOrder, setShowTravelOrder] = useState<boolean>(false);
@@ -67,64 +72,60 @@ export function SahodayaManager() {
 
   // Toggle delegate consent
   const handleToggleConsent = (eventId: string, delegateId: string) => {
-    setEvents((prev) =>
-      prev.map((ev) => {
-        if (ev.id !== eventId) return ev;
-        const updatedDelegates: DelegationMember[] = ev.delegates.map((del) => {
-          if (del.id !== delegateId) return del;
-          const nextStatus: NOCStatus = del.parentConsentNOC === 'verified' ? 'pending' : 'verified';
-          return { ...del, parentConsentNOC: nextStatus };
-        });
-        return { ...ev, delegates: updatedDelegates };
-      })
-    );
+    startTransition(async () => {
+      const res = await updateSahodayaEventAction({ kind: 'TOGGLE_CONSENT', eventId, delegateId });
+      if (!res.success || !res.events) {
+        toast.error(res.error || 'Unable to update parent consent status.');
+        return;
+      }
+      setEvents(res.events);
+    });
   };
 
   // Toggle medical clearance
   const handleToggleMedical = (eventId: string, delegateId: string) => {
-    setEvents((prev) =>
-      prev.map((ev) => {
-        if (ev.id !== eventId) return ev;
-        const updatedDelegates = ev.delegates.map((del) => {
-          if (del.id !== delegateId) return del;
-          return { ...del, medicalClearance: !del.medicalClearance };
-        });
-        return { ...ev, delegates: updatedDelegates };
-      })
-    );
+    startTransition(async () => {
+      const res = await updateSahodayaEventAction({ kind: 'TOGGLE_MEDICAL', eventId, delegateId });
+      if (!res.success || !res.events) {
+        toast.error(res.error || 'Unable to update medical clearance.');
+        return;
+      }
+      setEvents(res.events);
+    });
   };
 
   // Dispatch delegation (only when 100% compliant)
   const handleDispatchDelegation = (eventId: string) => {
-    setEvents((prev) =>
-      prev.map((ev) => {
-        if (ev.id !== eventId) return ev;
-        return { ...ev, status: 'dispatched' };
-      })
-    );
+    startTransition(async () => {
+      const res = await updateSahodayaEventAction({ kind: 'DISPATCH', eventId });
+      if (!res.success || !res.events) {
+        toast.error(res.error || 'Unable to dispatch delegation.');
+        return;
+      }
+      setEvents(res.events);
+      toast.success('Delegation dispatched with verified CBSE Travel Safety Order.');
+    });
   };
 
   // Submit Result
   const handleSaveResult = () => {
     if (!selectedEvent) return;
-    const pts = POSITION_POINTS[resPosition] || 1;
-    setEvents((prev) =>
-      prev.map((ev) => {
-        if (ev.id !== selectedEvent.id) return ev;
-        return {
-          ...ev,
-          status: 'completed',
-          result: {
-            position: resPosition,
-            trophyWon: resTrophy,
-            points: pts,
-            certificateIssued: true,
-            remarks: resRemarks,
-          },
-        };
-      })
-    );
-    setShowResultModal(false);
+    startTransition(async () => {
+      const res = await updateSahodayaEventAction({
+        kind: 'RESULT',
+        eventId: selectedEvent.id,
+        position: resPosition,
+        trophyWon: resTrophy,
+        remarks: resRemarks,
+      });
+      if (!res.success || !res.events) {
+        toast.error(res.error || 'Unable to save Sahodaya competition result.');
+        return;
+      }
+      setEvents(res.events);
+      setShowResultModal(false);
+      toast.success('Sahodaya podium result recorded to cluster leaderboard.');
+    });
   };
 
   // Create Event
@@ -132,53 +133,31 @@ export function SahodayaManager() {
     e.preventDefault();
     if (!newTitle || !newHostSchool || !newVenue) return;
 
-    const codeSeq = eventCodeSeqRef.current++;
-    const newEvent: SahodayaEvent = {
-      id: `sah-${Date.now().toString().slice(-4)}`,
-      code: `SAH-2026-${codeSeq}`,
-      title: newTitle,
-      clusterName: newCluster,
-      hostSchool: newHostSchool,
-      venueAddress: newVenue,
-      eventDate: newEventDate,
-      reportingTime: newReportingTime,
-      category: newCategory,
-      ageGroup: newAgeGroup,
-      status: 'registration',
-      transportMode: newTransport,
-      vehicleNumber: newVehicle,
-      delegates: [
-        {
-          id: `del-${Date.now()}-1`,
-          studentId: 'STU-1088',
-          studentName: 'Anvit Sharma',
-          grade: 'Class 10',
-          section: 'A',
-          role: 'Lead Representative',
-          parentConsentNOC: 'pending',
-          medicalClearance: true,
-          emergencyPhone: '+91 98111 00223',
-          bloodGroup: 'B+',
-        },
-      ],
-      escorts: [
-        {
-          id: `esc-${Date.now()}-1`,
-          staffId: 'EMP-T14',
-          name: 'Mr. Rajesh Khurana',
-          designation: 'Activity In-Charge',
-          phone: '+91 98102 33445',
-          isLeadEscort: true,
-        },
-      ],
-    };
-
-    setEvents((prev) => [newEvent, ...prev]);
-    setSelectedEventId(newEvent.id);
-    setActiveTab('events');
-    setNewTitle('');
-    setNewHostSchool('');
-    setNewVenue('');
+    startTransition(async () => {
+      const res = await createSahodayaEventAction({
+        title: newTitle,
+        clusterName: newCluster,
+        hostSchool: newHostSchool,
+        venueAddress: newVenue,
+        eventDate: newEventDate,
+        reportingTime: newReportingTime,
+        category: newCategory,
+        ageGroup: newAgeGroup,
+        transportMode: newTransport,
+        vehicleNumber: newVehicle,
+      });
+      if (!res.success || !res.events || !res.created) {
+        toast.error(res.error || 'Unable to register Sahodaya event.');
+        return;
+      }
+      setEvents(res.events);
+      setSelectedEventId(res.created.id);
+      setActiveTab('events');
+      setNewTitle('');
+      setNewHostSchool('');
+      setNewVenue('');
+      toast.success(`Registered Sahodaya competition "${res.created.title}".`);
+    });
   };
 
   return (

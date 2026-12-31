@@ -1,9 +1,14 @@
 import React from 'react';
 import { Trophy, Flag } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { HouseManager } from '@/components/modules/activities/house-manager';
 
-export default function StudentActivitiesPage() {
+export default async function StudentActivitiesPage() {
+  const auth = await getVerifiedAuthContext();
+  const sahodayaEvents = await repository.getSahodayaEvents(auth.tenantId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -26,7 +31,7 @@ export default function StudentActivitiesPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <HouseManager role="student" />
+      <HouseManager role="student" initialSahodayaEvents={sahodayaEvents} />
     </div>
   );
 }

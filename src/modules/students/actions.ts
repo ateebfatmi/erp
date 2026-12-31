@@ -8,6 +8,7 @@ import { issueTransferCertificate, TransferCertificateRecord } from './transfer-
 import type { BehaviorRecord } from './discipline';
 import type { DepartmentKey, StudentClearanceRecord } from './no-dues';
 import type { CwsnStudentProfile, IepGoalStatus } from '@/modules/academics/cwsn-iep';
+import type { MentorshipSessionRequest } from './alumni';
 
 export async function createStudentAction(formData: FormData) {
   const auth = await getVerifiedAuthContext();
@@ -231,6 +232,38 @@ export async function updateCwsnIepGoalAction(payload: {
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to update CWSN IEP goal.',
+    };
+  }
+}
+
+export async function bookAlumniMentorshipAction(payload: {
+  mentorId: string;
+  studentAdmissionNo: string;
+  studentName: string;
+  studentGrade: string;
+  statementOfPurpose: string;
+  preferredSlot: string;
+}): Promise<{
+  success: boolean;
+  created?: MentorshipSessionRequest;
+  sessions?: MentorshipSessionRequest[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+
+    const res = await repository.bookAlumniMentorshipSession(auth.tenantId, payload);
+    try {
+      revalidatePath('/portal/student/alumni');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, created: res.created, sessions: res.sessions };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to book alumni mentorship slot.',
     };
   }
 }

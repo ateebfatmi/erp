@@ -3,9 +3,14 @@ import Link from 'next/link';
 import { Trophy, Award, ArrowRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { HouseManager } from '@/components/modules/activities/house-manager';
 
-export default function AdminActivitiesPage() {
+export default async function AdminActivitiesPage() {
+  const auth = await getVerifiedAuthContext();
+  const sahodayaEvents = await repository.getSahodayaEvents(auth.tenantId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -41,7 +46,7 @@ export default function AdminActivitiesPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <HouseManager role="admin" />
+      <HouseManager role="admin" initialSahodayaEvents={sahodayaEvents} />
     </div>
   );
 }

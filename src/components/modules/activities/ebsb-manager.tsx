@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import {
   Globe,
@@ -37,20 +37,33 @@ import {
   calculateBhashaBadge,
   formatPillarTitle,
 } from '@/modules/activities/ebsb';
+import {
+  completeEbsbActivityAction,
+  createEbsbActivityAction,
+  logEbsbBhashaPracticeAction,
+} from '@/modules/activities/actions';
 
 interface Props {
   role?: 'admin' | 'teacher' | 'student';
+  initialActivities?: EBSBActivity[];
+  initialStudentLogs?: StudentLanguageProgress[];
 }
 
-export function EBSBManager({ role = 'admin' }: Props) {
+export function EBSBManager({ role = 'admin', initialActivities, initialStudentLogs }: Props) {
   const [pairing] = useState<StatePairingInfo>(INITIAL_STATE_PAIRING);
-  const [activities, setActivities] = useState<EBSBActivity[]>(INITIAL_EBSB_ACTIVITIES);
+  const [activities, setActivities] = useState<EBSBActivity[]>(
+    initialActivities && initialActivities.length > 0 ? initialActivities : INITIAL_EBSB_ACTIVITIES
+  );
   const [sentences] = useState<BhashaSentence[]>(INITIAL_BHASHA_SENTENCES);
-  const [studentLogs, setStudentLogs] = useState<StudentLanguageProgress[]>(INITIAL_STUDENT_BHASHA_LOGS);
+  const [studentLogs, setStudentLogs] = useState<StudentLanguageProgress[]>(
+    initialStudentLogs && initialStudentLogs.length > 0
+      ? initialStudentLogs
+      : INITIAL_STUDENT_BHASHA_LOGS
+  );
   const [activeTab, setActiveTab] = useState<'immersion' | 'bhasha' | 'portfolio' | 'dossier'>('immersion');
   const [selectedBhashaCategory, setSelectedBhashaCategory] = useState<string>('all');
   const [showCertificateFor, setShowCertificateFor] = useState<StudentLanguageProgress | null>(null);
-  const seqRef = useRef(100);
+  const [, startTransition] = useTransition();
 
   // New Activity form
   const [newTitle, setNewTitle] = useState('');
@@ -63,13 +76,15 @@ export function EBSBManager({ role = 'admin' }: Props) {
 
   // Mark activity completed
   const handleMarkActivityCompleted = (activityId: string) => {
-    setActivities((prev) =>
-      prev.map((a) =>
-        a.id === activityId
-          ? { ...a, status: 'completed', evidencePhotoCount: 15, reportFiledToCBSE: true }
-          : a
-      )
-    );
+    startTransition(async () => {
+      const res = await completeEbsbActivityAction(activityId);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not update EBSB activity.');
+        return;
+      }
+      setActivities(res.state.activities);
+      toast.success('EBSB activity marked completed & filed for CBSE evidence.');
+    });
   };
 
   // Add new activity
@@ -77,46 +92,48 @@ export function EBSBManager({ role = 'admin' }: Props) {
     e.preventDefault();
     if (!newTitle.trim()) return;
 
-    const seq = seqRef.current++;
-    const created: EBSBActivity = {
-      id: `ebsb-${seq}`,
-      title: newTitle.trim(),
-      pillar: newPillar,
-      scheduledDate: newDate,
-      targetGrades: ['Class 9', 'Class 10'],
-      participantCount: newParticipants,
-      pairedStateFocus: pairing.pairedState,
-      description: newDescription,
-      status: 'planned',
-      evidencePhotoCount: 0,
-      reportFiledToCBSE: false,
-    };
-
-    setActivities((prev) => [created, ...prev]);
-    setNewTitle('');
-    setActiveTab('immersion');
-    toast.success(`Scheduled EBSB activity "${created.title}".`);
+    startTransition(async () => {
+      const res = await createEbsbActivityAction({
+        title: newTitle.trim(),
+        pillar: newPillar,
+        scheduledDate: newDate,
+        participantCount: newParticipants,
+        pairedStateFocus: pairing.pairedState,
+        description: newDescription,
+      });
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not schedule EBSB activity.');
+        return;
+      }
+      setActivities(res.state.activities);
+      setNewTitle('');
+      setActiveTab('immersion');
+      toast.success(`Scheduled EBSB activity "${newTitle.trim()}".`);
+    });
   };
 
   const handleLogSentencePractice = (studentLogId: string, delta = 5) => {
-    setStudentLogs((prev) =>
-      prev.map((log) => {
-        if (log.id !== studentLogId) return log;
-        const nextCount = Math.min(100, log.sentencesMastered + delta);
-        const nextBadge = calculateBhashaBadge(nextCount);
-        if (nextBadge !== log.badgeEarned) {
-          toast.success(`${log.studentName} unlocked the ${nextBadge} badge (${nextCount}/100 sentences)!`);
+    const prevLog = studentLogs.find((l) => l.id === studentLogId);
+    startTransition(async () => {
+      const res = await logEbsbBhashaPracticeAction(studentLogId, delta);
+      if (!res.success || !res.state) {
+        toast.error(res.error || 'Could not log Bhasha practice.');
+        return;
+      }
+      setStudentLogs(res.state.studentLogs);
+      const updated = res.state.studentLogs.find((l) => l.id === studentLogId);
+      if (updated) {
+        if (prevLog && updated.badgeEarned !== prevLog.badgeEarned) {
+          toast.success(
+            `${updated.studentName} unlocked the ${updated.badgeEarned} badge (${updated.sentencesMastered}/100 sentences)!`
+          );
         } else {
-          toast.success(`Logged +${delta} mastered Nepali sentences for ${log.studentName} (${nextCount}/100).`);
+          toast.success(
+            `Logged +${delta} mastered Nepali sentences for ${updated.studentName} (${updated.sentencesMastered}/100).`
+          );
         }
-        return {
-          ...log,
-          sentencesMastered: nextCount,
-          badgeEarned: nextBadge,
-          lastPracticedDate: '2026-12-02',
-        };
-      })
-    );
+      }
+    });
   };
 
   // Filtered sentences

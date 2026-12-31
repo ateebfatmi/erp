@@ -27,12 +27,14 @@ import {
 import { SportsMeetManager } from './sports-meet-manager';
 import { StudentCouncilManager } from './student-council-manager';
 import { SahodayaManager } from './sahodaya-manager';
+import type { SahodayaEvent } from '@/modules/activities/sahodaya';
 
 interface Props {
   role?: 'admin' | 'student';
+  initialSahodayaEvents?: SahodayaEvent[];
 }
 
-export function HouseManager({ role = 'admin' }: Props) {
+export function HouseManager({ role = 'admin', initialSahodayaEvents }: Props) {
   const [events, setEvents] = useState<HouseEvent[]>(INITIAL_HOUSE_EVENTS);
   const [tallies, setTallies] = useState(INITIAL_MEDAL_TALLIES);
   const [selectedEventToConclude, setSelectedEventToConclude] = useState<HouseEvent | null>(null);
@@ -150,7 +152,7 @@ export function HouseManager({ role = 'admin' }: Props) {
       ) : activeTab === 'student-council' ? (
         <StudentCouncilManager role={role} />
       ) : activeTab === 'sahodaya' ? (
-        <SahodayaManager />
+        <SahodayaManager initialEvents={initialSahodayaEvents} />
       ) : (
         <>
           {/* Toast Feedback */}

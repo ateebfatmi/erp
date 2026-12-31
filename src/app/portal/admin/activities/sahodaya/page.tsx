@@ -1,9 +1,14 @@
 import React from 'react';
 import { Award, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { SahodayaManager } from '@/components/modules/activities/sahodaya-manager';
 
-export default function AdminSahodayaPage() {
+export default async function AdminSahodayaPage() {
+  const auth = await getVerifiedAuthContext();
+  const events = await repository.getSahodayaEvents(auth.tenantId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -26,7 +31,7 @@ export default function AdminSahodayaPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <SahodayaManager />
+      <SahodayaManager initialEvents={events} />
     </div>
   );
 }

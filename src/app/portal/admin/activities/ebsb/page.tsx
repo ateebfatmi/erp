@@ -1,10 +1,19 @@
 import React from 'react';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { EBSBManager } from '@/components/modules/activities/ebsb-manager';
 
-export default function AdminEBSBPage() {
+export default async function AdminEBSBPage() {
+  const auth = await getVerifiedAuthContext();
+  const state = await repository.getEbsbState(auth.tenantId);
+
   return (
     <div className="space-y-6">
-      <EBSBManager role="admin" />
+      <EBSBManager
+        role="admin"
+        initialActivities={state.activities}
+        initialStudentLogs={state.studentLogs}
+      />
     </div>
   );
 }

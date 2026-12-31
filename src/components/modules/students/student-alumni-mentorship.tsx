@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,8 +26,8 @@ import {
   INITIAL_ALUMNI_ROSTER,
   INITIAL_MENTORSHIP_SESSIONS,
   filterAlumniMentors,
-  createMentorshipRequest,
 } from '@/modules/students/alumni';
+import { bookAlumniMentorshipAction } from '@/modules/students/actions';
 
 const DOMAIN_LABELS: Record<MentorshipDomain, { label: string; badge: string }> = {
   ENGINEERING_TECH: { label: 'Engineering & Tech (IITs/AI)', badge: 'bg-blue-100 text-blue-800 border-blue-200' },
@@ -38,9 +38,25 @@ const DOMAIN_LABELS: Record<MentorshipDomain, { label: string; badge: string }> 
   CREATIVE_ARTS_MEDIA: { label: 'Design & Media', badge: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
 };
 
-export function StudentAlumniMentorship() {
+interface StudentAlumniMentorshipProps {
+  initialSessions?: MentorshipSessionRequest[];
+  studentProfile?: {
+    name: string;
+    admissionNo: string;
+    grade: string;
+  };
+}
+
+export function StudentAlumniMentorship({
+  initialSessions,
+  studentProfile,
+}: StudentAlumniMentorshipProps = {}) {
   const [mentors] = useState<AlumniProfile[]>(INITIAL_ALUMNI_ROSTER);
-  const [sessions, setSessions] = useState<MentorshipSessionRequest[]>(INITIAL_MENTORSHIP_SESSIONS);
+  const [sessions, setSessions] = useState<MentorshipSessionRequest[]>(
+    initialSessions && initialSessions.length > 0
+      ? initialSessions
+      : INITIAL_MENTORSHIP_SESSIONS
+  );
   const [activeTab, setActiveTab] = useState<'browse' | 'my-sessions'>('browse');
   const [selectedDomain, setSelectedDomain] = useState<MentorshipDomain | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -51,6 +67,7 @@ export function StudentAlumniMentorship() {
   const [selectedSlot, setSelectedSlot] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   const displayedMentors = filterAlumniMentors(mentors, selectedDomain, searchQuery);
 
@@ -64,25 +81,31 @@ export function StudentAlumniMentorship() {
   const handleConfirmBooking = (e: React.FormEvent) => {
     e.preventDefault();
     if (!bookingMentor) return;
+    setErrorMsg(null);
 
-    try {
-      const newSession = createMentorshipRequest(bookingMentor, {
-        studentAdmissionNo: 'ADM-2024-001',
-        studentName: 'Aarav Mehta',
-        studentGrade: 'Class 10A',
+    const activeMentor = bookingMentor;
+    startTransition(async () => {
+      const res = await bookAlumniMentorshipAction({
+        mentorId: activeMentor.id,
+        studentAdmissionNo: studentProfile?.admissionNo || 'ADM-2024-001',
+        studentName: studentProfile?.name || 'Aarav Mehta',
+        studentGrade: studentProfile?.grade || 'Class 10A',
         statementOfPurpose: statement,
         preferredSlot: selectedSlot,
       });
 
-      setSessions((prev) => [newSession, ...prev]);
+      if (!res.success || !res.sessions) {
+        setErrorMsg(res.error || 'Failed to submit booking');
+        return;
+      }
+
+      setSessions(res.sessions);
       setBookingMentor(null);
       setFeedback(
-        `Mentorship session booked successfully with ${bookingMentor.name}! Video consultation link generated.`
+        `Mentorship session booked successfully with ${activeMentor.name}! Video consultation link generated.`
       );
       setTimeout(() => setFeedback(null), 5000);
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to submit booking');
-    }
+    });
   };
 
   return (
@@ -438,10 +461,11 @@ export function StudentAlumniMentorship() {
                 <Button
                   type="submit"
                   size="sm"
+                  disabled={isPending}
                   className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5 cursor-pointer text-xs"
                 >
                   <Send className="h-3.5 w-3.5" />
-                  <span>Submit Mentorship Request</span>
+                  <span>{isPending ? 'Submitting Request...' : 'Submit Mentorship Request'}</span>
                 </Button>
               </div>
             </form>

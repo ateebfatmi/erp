@@ -1,9 +1,18 @@
 import React from 'react';
 import { GraduationCap, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { StudentAlumniMentorship } from '@/components/modules/students/student-alumni-mentorship';
 
-export default function StudentAlumniPage() {
+export default async function StudentAlumniPage() {
+  const auth = await getVerifiedAuthContext();
+  const [sessions, enrollments] = await Promise.all([
+    repository.getAlumniMentorshipSessions(auth.tenantId),
+    repository.getEnrollments(auth.tenantId),
+  ]);
+  const primary = enrollments[0];
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -26,7 +35,18 @@ export default function StudentAlumniPage() {
       </div>
 
       {/* Main Student Mentorship Desk */}
-      <StudentAlumniMentorship />
+      <StudentAlumniMentorship
+        initialSessions={sessions}
+        studentProfile={
+          primary
+            ? {
+                name: primary.student?.full_name || 'Aarav Mehta',
+                admissionNo: primary.student?.admission_number || 'ADM-2024-001',
+                grade: `${primary.class_name || 'Class 10'} ${primary.section_name || 'Section A'}`,
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

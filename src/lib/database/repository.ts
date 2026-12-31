@@ -205,6 +205,44 @@ import {
   INITIAL_SCHOOL_HOLIDAYS,
   type SchoolHoliday,
 } from '@/modules/holidays/catalog';
+import {
+  INITIAL_EBSB_ACTIVITIES,
+  INITIAL_STUDENT_BHASHA_LOGS,
+  calculateBhashaBadge,
+  type EBSBActivity,
+  type StudentLanguageProgress,
+} from '@/modules/activities/ebsb';
+import {
+  INITIAL_SAHODAYA_EVENTS,
+  POSITION_POINTS,
+  type SahodayaEvent,
+  type NOCStatus,
+} from '@/modules/activities/sahodaya';
+import {
+  INITIAL_RESOURCE_BOOKINGS,
+  INITIAL_PREBOARD_MODERATIONS,
+  INITIAL_PEER_OBSERVATIONS,
+  type SharedResourceBooking,
+  type PreBoardModeration,
+  type TeacherPeerObservation,
+} from '@/modules/academics/hubs-of-learning';
+import {
+  INITIAL_ALUMNI_ROSTER,
+  INITIAL_MENTORSHIP_SESSIONS,
+  createMentorshipRequest,
+  type MentorshipSessionRequest,
+} from '@/modules/students/alumni';
+
+export interface PortalEbsbState {
+  activities: EBSBActivity[];
+  studentLogs: StudentLanguageProgress[];
+}
+
+export interface PortalHubsState {
+  bookings: SharedResourceBooking[];
+  moderations: PreBoardModeration[];
+  observations: TeacherPeerObservation[];
+}
 
 export interface PortalApprovalTask {
   id: string;
@@ -364,6 +402,10 @@ class ErpRepository {
   private provisionedTenantsByRegistry = new Map<string, TenantAccount[]>();
   private cwsnProfilesByTenant = new Map<string, CwsnStudentProfile[]>();
   private schoolHolidaysByTenant = new Map<string, SchoolHoliday[]>();
+  private ebsbStateByTenant = new Map<string, PortalEbsbState>();
+  private sahodayaEventsByTenant = new Map<string, SahodayaEvent[]>();
+  private hubsStateByTenant = new Map<string, PortalHubsState>();
+  private alumniSessionsByTenant = new Map<string, MentorshipSessionRequest[]>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -432,6 +474,10 @@ class ErpRepository {
       this.provisionedTenantsByRegistry,
       this.cwsnProfilesByTenant,
       this.schoolHolidaysByTenant,
+      this.ebsbStateByTenant,
+      this.sahodayaEventsByTenant,
+      this.hubsStateByTenant,
+      this.alumniSessionsByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -3936,6 +3982,250 @@ class ErpRepository {
     const next = [...current, created].sort((a, b) => a.startDate.localeCompare(b.startDate));
     await this.commitDomain(this.schoolHolidaysByTenant, tenantId, 'school_holidays', next);
     return { created: { ...created }, holidays: next.map((h) => ({ ...h })) };
+  }
+
+  // 13. CBSE Activities (EBSB & Sahodaya), Hubs of Learning & Alumni Mentorship
+  async getEbsbState(tenantId: string): Promise<PortalEbsbState> {
+    const state = await this.hydrateDomain(
+      this.ebsbStateByTenant,
+      tenantId,
+      'ebsb_state',
+      (): PortalEbsbState => ({
+        activities: structuredClone(INITIAL_EBSB_ACTIVITIES),
+        studentLogs: structuredClone(INITIAL_STUDENT_BHASHA_LOGS),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async createEbsbActivity(
+    tenantId: string,
+    activity: Omit<EBSBActivity, 'id' | 'status' | 'evidencePhotoCount' | 'reportFiledToCBSE'>
+  ): Promise<PortalEbsbState> {
+    const state = await this.getEbsbState(tenantId);
+    const created: EBSBActivity = {
+      ...activity,
+      id: `ebsb-${Date.now()}`,
+      status: 'planned',
+      evidencePhotoCount: 0,
+      reportFiledToCBSE: false,
+    };
+    const next: PortalEbsbState = {
+      ...state,
+      activities: [created, ...state.activities],
+    };
+    await this.commitDomain(this.ebsbStateByTenant, tenantId, 'ebsb_state', next);
+    return structuredClone(next);
+  }
+
+  async completeEbsbActivity(tenantId: string, activityId: string): Promise<PortalEbsbState> {
+    const state = await this.getEbsbState(tenantId);
+    const next: PortalEbsbState = {
+      ...state,
+      activities: state.activities.map((a) =>
+        a.id === activityId
+          ? { ...a, status: 'completed', evidencePhotoCount: 15, reportFiledToCBSE: true }
+          : a
+      ),
+    };
+    await this.commitDomain(this.ebsbStateByTenant, tenantId, 'ebsb_state', next);
+    return structuredClone(next);
+  }
+
+  async logEbsbBhashaPractice(
+    tenantId: string,
+    studentLogId: string,
+    delta = 5
+  ): Promise<PortalEbsbState> {
+    const state = await this.getEbsbState(tenantId);
+    const today = new Date().toISOString().slice(0, 10);
+    const next: PortalEbsbState = {
+      ...state,
+      studentLogs: state.studentLogs.map((log) => {
+        if (log.id !== studentLogId) return log;
+        const nextCount = Math.min(100, log.sentencesMastered + Math.max(1, delta));
+        return {
+          ...log,
+          sentencesMastered: nextCount,
+          badgeEarned: calculateBhashaBadge(nextCount),
+          lastPracticedDate: today,
+        };
+      }),
+    };
+    await this.commitDomain(this.ebsbStateByTenant, tenantId, 'ebsb_state', next);
+    return structuredClone(next);
+  }
+
+  async getSahodayaEvents(tenantId: string): Promise<SahodayaEvent[]> {
+    const list = await this.hydrateDomain(
+      this.sahodayaEventsByTenant,
+      tenantId,
+      'sahodaya_events',
+      (): SahodayaEvent[] => structuredClone(INITIAL_SAHODAYA_EVENTS)
+    );
+    return structuredClone(list);
+  }
+
+  async createSahodayaEvent(
+    tenantId: string,
+    payload: Omit<SahodayaEvent, 'id' | 'code' | 'status' | 'delegates' | 'escorts'>
+  ): Promise<{ created: SahodayaEvent; events: SahodayaEvent[] }> {
+    const current = await this.getSahodayaEvents(tenantId);
+    const seq = 101 + current.length;
+    const created: SahodayaEvent = {
+      ...payload,
+      id: `sah-${Date.now()}`,
+      code: `SAH-2026-${seq}`,
+      status: 'registration',
+      delegates: [
+        {
+          id: `del-${Date.now()}-1`,
+          studentId: 'STU-1088',
+          studentName: 'Anvit Sharma',
+          grade: 'Class 10',
+          section: 'A',
+          role: 'Lead Representative',
+          parentConsentNOC: 'pending',
+          medicalClearance: true,
+          emergencyPhone: '+91 98111 00223',
+          bloodGroup: 'B+',
+        },
+      ],
+      escorts: [
+        {
+          id: `esc-${Date.now()}-1`,
+          staffId: 'EMP-T14',
+          name: 'Mr. Rajesh Khurana',
+          designation: 'Activity In-Charge',
+          phone: '+91 98102 33445',
+          isLeadEscort: true,
+        },
+      ],
+    };
+    const next = [created, ...current];
+    await this.commitDomain(this.sahodayaEventsByTenant, tenantId, 'sahodaya_events', next);
+    return { created: structuredClone(created), events: structuredClone(next) };
+  }
+
+  async updateSahodayaEventMutation(
+    tenantId: string,
+    payload:
+      | { kind: 'TOGGLE_CONSENT'; eventId: string; delegateId: string }
+      | { kind: 'TOGGLE_MEDICAL'; eventId: string; delegateId: string }
+      | { kind: 'DISPATCH'; eventId: string }
+      | {
+          kind: 'RESULT';
+          eventId: string;
+          position: NonNullable<SahodayaEvent['result']>['position'];
+          trophyWon: string;
+          remarks: string;
+        }
+  ): Promise<SahodayaEvent[]> {
+    const current = await this.getSahodayaEvents(tenantId);
+    const next = current.map((ev) => {
+      if (ev.id !== payload.eventId) return ev;
+      if (payload.kind === 'TOGGLE_CONSENT') {
+        return {
+          ...ev,
+          delegates: ev.delegates.map((d) => {
+            if (d.id !== payload.delegateId) return d;
+            const nextStatus: NOCStatus =
+              d.parentConsentNOC === 'verified' ? 'pending' : 'verified';
+            return { ...d, parentConsentNOC: nextStatus };
+          }),
+        };
+      }
+      if (payload.kind === 'TOGGLE_MEDICAL') {
+        return {
+          ...ev,
+          delegates: ev.delegates.map((d) =>
+            d.id === payload.delegateId ? { ...d, medicalClearance: !d.medicalClearance } : d
+          ),
+        };
+      }
+      if (payload.kind === 'DISPATCH') {
+        return { ...ev, status: 'dispatched' as const };
+      }
+      const pts = (payload.position ? POSITION_POINTS[payload.position] : undefined) || 1;
+      return {
+        ...ev,
+        status: 'completed' as const,
+        result: {
+          position: payload.position,
+          trophyWon: payload.trophyWon,
+          points: pts,
+          certificateIssued: true,
+          remarks: payload.remarks,
+        },
+      };
+    });
+    await this.commitDomain(this.sahodayaEventsByTenant, tenantId, 'sahodaya_events', next);
+    return structuredClone(next);
+  }
+
+  async getHubsOfLearningState(tenantId: string): Promise<PortalHubsState> {
+    const state = await this.hydrateDomain(
+      this.hubsStateByTenant,
+      tenantId,
+      'hubs_of_learning_state',
+      (): PortalHubsState => ({
+        bookings: structuredClone(INITIAL_RESOURCE_BOOKINGS),
+        moderations: structuredClone(INITIAL_PREBOARD_MODERATIONS),
+        observations: structuredClone(INITIAL_PEER_OBSERVATIONS),
+      })
+    );
+    return structuredClone(state);
+  }
+
+  async saveHubsOfLearningState(
+    tenantId: string,
+    next: PortalHubsState
+  ): Promise<PortalHubsState> {
+    await this.commitDomain(this.hubsStateByTenant, tenantId, 'hubs_of_learning_state', next);
+    return structuredClone(next);
+  }
+
+  async getAlumniMentorshipSessions(tenantId: string): Promise<MentorshipSessionRequest[]> {
+    const list = await this.hydrateDomain(
+      this.alumniSessionsByTenant,
+      tenantId,
+      'alumni_mentorship_sessions',
+      (): MentorshipSessionRequest[] => structuredClone(INITIAL_MENTORSHIP_SESSIONS)
+    );
+    return structuredClone(list);
+  }
+
+  async bookAlumniMentorshipSession(
+    tenantId: string,
+    payload: {
+      mentorId: string;
+      studentAdmissionNo: string;
+      studentName: string;
+      studentGrade: string;
+      statementOfPurpose: string;
+      preferredSlot: string;
+    }
+  ): Promise<{ created: MentorshipSessionRequest; sessions: MentorshipSessionRequest[] }> {
+    const mentor = INITIAL_ALUMNI_ROSTER.find((m) => m.id === payload.mentorId);
+    if (!mentor) {
+      throw new Error('Selected alumni mentor profile not found.');
+    }
+    const created = createMentorshipRequest(mentor, {
+      studentAdmissionNo: payload.studentAdmissionNo,
+      studentName: payload.studentName,
+      studentGrade: payload.studentGrade,
+      statementOfPurpose: payload.statementOfPurpose,
+      preferredSlot: payload.preferredSlot,
+    });
+    const current = await this.getAlumniMentorshipSessions(tenantId);
+    const next = [created, ...current];
+    await this.commitDomain(
+      this.alumniSessionsByTenant,
+      tenantId,
+      'alumni_mentorship_sessions',
+      next
+    );
+    return { created: structuredClone(created), sessions: structuredClone(next) };
   }
 }
 

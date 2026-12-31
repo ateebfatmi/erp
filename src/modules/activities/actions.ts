@@ -1,0 +1,170 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { assertAuthorized, hasRolePermission } from '@/lib/permissions/evaluator';
+import { repository, type PortalEbsbState } from '@/lib/database/repository';
+import type { EBSBPillar } from './ebsb';
+import type { AgeGroup, SahodayaCategory, SahodayaEvent } from './sahodaya';
+
+function isEducatorOrAdmin(roleKey: string): boolean {
+  return (
+    hasRolePermission(roleKey, 'classes:manage') ||
+    hasRolePermission(roleKey, 'attendance:mark') ||
+    hasRolePermission(roleKey, 'announcements:broadcast')
+  );
+}
+
+function safeRevalidateActivities() {
+  try {
+    revalidatePath('/portal/admin/activities');
+    revalidatePath('/portal/admin/activities/ebsb');
+    revalidatePath('/portal/admin/activities/sahodaya');
+    revalidatePath('/portal/student/ebsb');
+    revalidatePath('/portal/student/activities');
+  } catch {
+    // Safe no-op in tests
+  }
+}
+
+export async function createEbsbActivityAction(payload: {
+  title: string;
+  pillar: EBSBPillar;
+  scheduledDate: string;
+  participantCount: number;
+  pairedStateFocus: string;
+  description: string;
+}): Promise<{ success: boolean; state?: PortalEbsbState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    if (!isEducatorOrAdmin(auth.roleKey)) {
+      return { success: false, error: 'Only faculty or administrators can schedule EBSB events.' };
+    }
+    if (!payload.title.trim()) {
+      return { success: false, error: 'Activity title is mandatory.' };
+    }
+
+    const state = await repository.createEbsbActivity(auth.tenantId, {
+      title: payload.title.trim(),
+      pillar: payload.pillar,
+      scheduledDate: payload.scheduledDate,
+      targetGrades: ['Class 9', 'Class 10'],
+      participantCount: Math.max(1, Number(payload.participantCount) || 30),
+      pairedStateFocus: payload.pairedStateFocus,
+      description: payload.description.trim(),
+    });
+    safeRevalidateActivities();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to create EBSB activity.',
+    };
+  }
+}
+
+export async function completeEbsbActivityAction(
+  activityId: string
+): Promise<{ success: boolean; state?: PortalEbsbState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    if (!isEducatorOrAdmin(auth.roleKey)) {
+      return { success: false, error: 'Only faculty or administrators can file EBSB completion.' };
+    }
+    const state = await repository.completeEbsbActivity(auth.tenantId, activityId);
+    safeRevalidateActivities();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to complete EBSB activity.',
+    };
+  }
+}
+
+export async function logEbsbBhashaPracticeAction(
+  studentLogId: string,
+  delta = 5
+): Promise<{ success: boolean; state?: PortalEbsbState; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    const state = await repository.logEbsbBhashaPractice(auth.tenantId, studentLogId, delta);
+    safeRevalidateActivities();
+    return { success: true, state };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to record language practice.',
+    };
+  }
+}
+
+export async function createSahodayaEventAction(payload: {
+  title: string;
+  clusterName: string;
+  hostSchool: string;
+  venueAddress: string;
+  eventDate: string;
+  reportingTime: string;
+  category: SahodayaCategory;
+  ageGroup: AgeGroup;
+  transportMode: 'school_bus' | 'school_van' | 'direct_parent_drop';
+  vehicleNumber?: string;
+}): Promise<{ success: boolean; created?: SahodayaEvent; events?: SahodayaEvent[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    if (!isEducatorOrAdmin(auth.roleKey)) {
+      return { success: false, error: 'Only faculty or administrators can create Sahodaya events.' };
+    }
+    if (!payload.title.trim() || !payload.hostSchool.trim() || !payload.venueAddress.trim()) {
+      return { success: false, error: 'Event title, host school, and venue are required.' };
+    }
+
+    const res = await repository.createSahodayaEvent(auth.tenantId, payload);
+    safeRevalidateActivities();
+    return { success: true, created: res.created, events: res.events };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to register Sahodaya event.',
+    };
+  }
+}
+
+export async function updateSahodayaEventAction(
+  mutation:
+    | { kind: 'TOGGLE_CONSENT'; eventId: string; delegateId: string }
+    | { kind: 'TOGGLE_MEDICAL'; eventId: string; delegateId: string }
+    | { kind: 'DISPATCH'; eventId: string }
+    | {
+        kind: 'RESULT';
+        eventId: string;
+        position: NonNullable<SahodayaEvent['result']>['position'];
+        trophyWon: string;
+        remarks: string;
+      }
+): Promise<{ success: boolean; events?: SahodayaEvent[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'students:view');
+    if (!isEducatorOrAdmin(auth.roleKey)) {
+      return {
+        success: false,
+        error: 'Only faculty or administrators can update Sahodaya delegation records.',
+      };
+    }
+
+    const events = await repository.updateSahodayaEventMutation(auth.tenantId, mutation);
+    safeRevalidateActivities();
+    return { success: true, events };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to update Sahodaya event.',
+    };
+  }
+}

@@ -1,9 +1,14 @@
 import React from 'react';
 import { Network, Award } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { getVerifiedAuthContext } from '@/lib/auth/session';
+import { repository } from '@/lib/database/repository';
 import { HubsOfLearningManager } from '@/components/modules/academics/hubs-of-learning-manager';
 
-export default function AdminHubsOfLearningPage() {
+export default async function AdminHubsOfLearningPage() {
+  const auth = await getVerifiedAuthContext();
+  const state = await repository.getHubsOfLearningState(auth.tenantId);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -26,7 +31,11 @@ export default function AdminHubsOfLearningPage() {
       </div>
 
       {/* Main Interactive Suite */}
-      <HubsOfLearningManager />
+      <HubsOfLearningManager
+        initialBookings={state.bookings}
+        initialModerations={state.moderations}
+        initialObservations={state.observations}
+      />
     </div>
   );
 }
