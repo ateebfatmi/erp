@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,12 +21,21 @@ import {
   INITIAL_TRANSPORT_ROUTES,
   calculateTransportFeeSlab,
   evaluateCapacityCompliance,
-  addStopToRoute,
 } from '@/modules/transport/routes';
+import { addTransportRouteStopAction } from '@/modules/transport/actions';
 
-export function BusRoutesManager() {
-  const [routes, setRoutes] = useState<TransportRouteRecord[]>(INITIAL_TRANSPORT_ROUTES);
-  const [selectedRouteId, setSelectedRouteId] = useState<string>(routes[0].routeId);
+interface BusRoutesManagerProps {
+  initialRoutes?: TransportRouteRecord[];
+}
+
+export function BusRoutesManager({ initialRoutes }: BusRoutesManagerProps) {
+  const [routes, setRoutes] = useState<TransportRouteRecord[]>(
+    () => initialRoutes ?? INITIAL_TRANSPORT_ROUTES
+  );
+  const [selectedRouteId, setSelectedRouteId] = useState<string>(
+    () => (initialRoutes ?? INITIAL_TRANSPORT_ROUTES)[0]?.routeId ?? INITIAL_TRANSPORT_ROUTES[0].routeId
+  );
+  const [isPending, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<'stops' | 'addStop' | 'slabs'>('stops');
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -43,26 +53,35 @@ export function BusRoutesManager() {
 
   const handleAddStop = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newStopName.trim()) return;
+    if (!newStopName.trim() || isPending) return;
 
-    const updatedRoute = addStopToRoute(currentRoute, {
-      stopName: newStopName,
-      landmark: newLandmark,
-      morningPickupTime: newMorningTime,
-      afternoonDropTime: newAfternoonTime,
-      distanceFromSchoolKm: newDistanceKm,
-      enrolledStudentsCount: newStudentsCount,
+    const routeSnapshot = currentRoute;
+    const stopSnapshot = newStopName.trim();
+    const slabSnapshot = previewFeeSlab;
+    startTransition(async () => {
+      const res = await addTransportRouteStopAction({
+        routeId: routeSnapshot.routeId,
+        stopName: stopSnapshot,
+        landmark: newLandmark.trim(),
+        morningPickupTime: newMorningTime,
+        afternoonDropTime: newAfternoonTime,
+        distanceFromSchoolKm: newDistanceKm,
+        enrolledStudentsCount: newStudentsCount,
+      });
+      if (!res.success || !res.routes) {
+        toast.error(res.error || 'Failed to add bus stop');
+        return;
+      }
+
+      setRoutes(res.routes);
+      const msg = `Stop "${stopSnapshot}" added to ${routeSnapshot.routeName}! Distance: ${newDistanceKm} km (Fee: ₹${slabSnapshot.monthlyFeeInr}/mo).`;
+      setFeedback(msg);
+      toast.success(msg);
+      setNewStopName('');
+      setNewLandmark('');
+      setActiveTab('stops');
+      setTimeout(() => setFeedback(null), 5000);
     });
-
-    setRoutes((prev) =>
-      prev.map((r) => (r.routeId === currentRoute.routeId ? updatedRoute : r))
-    );
-
-    setFeedback(`Stop "${newStopName}" added to ${currentRoute.routeName}! Distance: ${newDistanceKm} km (Fee: ₹${previewFeeSlab.monthlyFeeInr}/mo).`);
-    setNewStopName('');
-    setNewLandmark('');
-    setActiveTab('stops');
-    setTimeout(() => setFeedback(null), 5000);
   };
 
   return (
@@ -396,10 +415,11 @@ export function BusRoutesManager() {
 
               <Button
                 type="submit"
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs flex items-center justify-center gap-2"
+                disabled={isPending}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 <PlusCircle className="h-4 w-4" />
-                Add Stop to Route
+                {isPending ? 'Saving Stop...' : 'Add Stop to Route'}
               </Button>
             </form>
           </CardContent>

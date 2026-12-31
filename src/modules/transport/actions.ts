@@ -12,6 +12,7 @@ import {
 import type { FuelLogEntry } from './maintenance';
 import type { DelayReason, TransportAlert } from './delay-broadcast';
 import type { FuelRefillLog, TransportTripSheet, TripShift } from './trip-sheets';
+import type { TransportRouteRecord } from './routes';
 
 function safeRevalidateTransport() {
   try {
@@ -298,6 +299,44 @@ export async function broadcastTransportAlertAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to broadcast transport alert.',
+    };
+  }
+}
+
+export async function addTransportRouteStopAction(payload: {
+  routeId: string;
+  stopName: string;
+  landmark: string;
+  morningPickupTime: string;
+  afternoonDropTime: string;
+  distanceFromSchoolKm: number;
+  enrolledStudentsCount: number;
+}): Promise<{
+  success: boolean;
+  routes?: TransportRouteRecord[];
+  error?: string;
+}> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'transport:manage');
+    if (!payload.stopName.trim()) {
+      return { success: false, error: 'Stop name is required.' };
+    }
+    const res = await repository.addTransportRouteStop(auth.tenantId, payload);
+    if (!res.route) {
+      return { success: false, error: 'Route not found.' };
+    }
+    safeRevalidateTransport();
+    try {
+      revalidatePath('/portal/admin/transport/routes');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, routes: res.routes };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to add stop to bus route.',
     };
   }
 }

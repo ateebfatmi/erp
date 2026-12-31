@@ -122,13 +122,20 @@ import {
   type SyllabusUnit,
 } from '@/modules/academics/syllabus';
 import {
+  INITIAL_SAFETY_CHECKLIST,
   INITIAL_SAFETY_INCIDENTS,
   fileSafetyIncident,
   updateIncidentStatus,
   type IncidentSeverity,
+  type SafetyAuditItem,
   type SafetyIncidentReport,
   type SafetyIncidentType,
 } from '@/modules/security/pocso-safety';
+import {
+  INITIAL_TRANSPORT_ROUTES,
+  addStopToRoute,
+  type TransportRouteRecord,
+} from '@/modules/transport/routes';
 import {
   createVisitorPass,
   issueStudentEarlyGatepass,
@@ -684,6 +691,8 @@ class ErpRepository {
   private rteApplicantsByTenant = new Map<string, RteApplicant[]>();
   private nepLessonPlansByTenant = new Map<string, NepLessonPlan[]>();
   private shwpWellnessByTenant = new Map<string, PortalShwpWellnessState>();
+  private transportRoutesByTenant = new Map<string, TransportRouteRecord[]>();
+  private safetyAuditByTenant = new Map<string, SafetyAuditItem[]>();
 
   private async hydrateDomain<T>(
     map: Map<string, T>,
@@ -774,6 +783,8 @@ class ErpRepository {
       this.rteApplicantsByTenant,
       this.nepLessonPlansByTenant,
       this.shwpWellnessByTenant,
+      this.transportRoutesByTenant,
+      this.safetyAuditByTenant,
       this.transferCertificatesByTenant,
       this.leaveRequestsByTenant,
       this.schoolNoticesByTenant,
@@ -5993,6 +6004,77 @@ class ErpRepository {
       ),
     };
     await this.commitDomain(this.shwpWellnessByTenant, tenantId, 'shwp_wellness_state', next);
+    return structuredClone(next);
+  }
+
+  async getTransportRouteCatalog(tenantId: string): Promise<TransportRouteRecord[]> {
+    const routes = await this.hydrateDomain<TransportRouteRecord[]>(
+      this.transportRoutesByTenant,
+      tenantId,
+      'transport_routes_state',
+      () => structuredClone(INITIAL_TRANSPORT_ROUTES)
+    );
+    return structuredClone(routes);
+  }
+
+  async addTransportRouteStop(
+    tenantId: string,
+    payload: {
+      routeId: string;
+      stopName: string;
+      landmark: string;
+      morningPickupTime: string;
+      afternoonDropTime: string;
+      distanceFromSchoolKm: number;
+      enrolledStudentsCount: number;
+    }
+  ): Promise<{ route: TransportRouteRecord | null; routes: TransportRouteRecord[] }> {
+    const current = await this.getTransportRouteCatalog(tenantId);
+    let updatedRoute: TransportRouteRecord | null = null;
+    const next = current.map((route) => {
+      if (route.routeId !== payload.routeId) return route;
+      updatedRoute = addStopToRoute(route, {
+        stopName: payload.stopName.trim(),
+        landmark: payload.landmark.trim(),
+        morningPickupTime: payload.morningPickupTime.trim() || '07:15 AM',
+        afternoonDropTime: payload.afternoonDropTime.trim() || '02:20 PM',
+        distanceFromSchoolKm: payload.distanceFromSchoolKm,
+        enrolledStudentsCount: payload.enrolledStudentsCount,
+      });
+      return updatedRoute;
+    });
+    if (updatedRoute) {
+      await this.commitDomain(this.transportRoutesByTenant, tenantId, 'transport_routes_state', next);
+    }
+    return { route: updatedRoute ? structuredClone(updatedRoute) : null, routes: structuredClone(next) };
+  }
+
+  async getSafetyAuditChecklist(tenantId: string): Promise<SafetyAuditItem[]> {
+    const items = await this.hydrateDomain<SafetyAuditItem[]>(
+      this.safetyAuditByTenant,
+      tenantId,
+      'pocso_audit_checklist',
+      () => structuredClone(INITIAL_SAFETY_CHECKLIST)
+    );
+    return structuredClone(items);
+  }
+
+  async toggleSafetyAuditItem(tenantId: string, checkId: string): Promise<SafetyAuditItem[]> {
+    const current = await this.getSafetyAuditChecklist(tenantId);
+    const today = new Date().toISOString().split('T')[0];
+    const next = current.map((c) =>
+      c.id === checkId
+        ? {
+            ...c,
+            isCompliant: !c.isCompliant,
+            lastAuditedDate: today,
+            auditorNotes: !c.isCompliant
+              ? 'Re-verified compliant by Child Protection Officer'
+              : 'Flagged for immediate corrective rectification',
+          }
+        : c
+    );
+    await this.commitDomain(this.safetyAuditByTenant, tenantId, 'pocso_audit_checklist', next);
     return structuredClone(next);
   }
 }

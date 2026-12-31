@@ -31,11 +31,13 @@ import {
 import {
   fileSafetyIncidentAction,
   resolveSafetyIncidentAction,
+  toggleSafetyAuditCheckAction,
 } from '@/modules/security/actions';
 
 interface PocsoSafetyManagerProps {
   role?: 'admin' | 'parent';
   initialIncidents?: SafetyIncidentReport[];
+  initialChecklist?: SafetyAuditItem[];
 }
 
 const SEVERITY_BADGES: Record<IncidentSeverity, { label: string; badge: string }> = {
@@ -48,14 +50,17 @@ const SEVERITY_BADGES: Record<IncidentSeverity, { label: string; badge: string }
 export function PocsoSafetyManager({
   role = 'admin',
   initialIncidents,
+  initialChecklist,
 }: PocsoSafetyManagerProps) {
   const [activeTab, setActiveTab] = useState<'committee' | 'incidents' | 'audit'>('committee');
   const [members] = useState<CpcMember[]>(INITIAL_CPC_MEMBERS);
   const [incidents, setIncidents] = useState<SafetyIncidentReport[]>(
     initialIncidents && initialIncidents.length > 0 ? initialIncidents : INITIAL_SAFETY_INCIDENTS
   );
-  const [checklist, setChecklist] = useState<SafetyAuditItem[]>(INITIAL_SAFETY_CHECKLIST);
-  const [, startTransition] = useTransition();
+  const [checklist, setChecklist] = useState<SafetyAuditItem[]>(
+    () => initialChecklist && initialChecklist.length > 0 ? initialChecklist : INITIAL_SAFETY_CHECKLIST
+  );
+  const [isPending, startTransition] = useTransition();
 
   // New Incident Modal State
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -415,25 +420,20 @@ export function PocsoSafetyManager({
                         type="button"
                         size="sm"
                         variant="outline"
+                        disabled={isPending}
                         onClick={() => {
-                          const today = new Date().toISOString().split('T')[0];
-                          setChecklist((prev) =>
-                            prev.map((c) =>
-                              c.id === item.id
-                                ? {
-                                    ...c,
-                                    isCompliant: !c.isCompliant,
-                                    lastAuditedDate: today,
-                                    auditorNotes: !c.isCompliant
-                                      ? 'Re-verified compliant by Child Protection Officer'
-                                      : 'Flagged for immediate corrective rectification',
-                                  }
-                                : c
-                            )
-                          );
-                          toast.success(`Updated safety check "${item.checkTitle}"`);
+                          if (isPending) return;
+                          startTransition(async () => {
+                            const res = await toggleSafetyAuditCheckAction(item.id);
+                            if (!res.success || !res.checklist) {
+                              toast.error(res.error || 'Failed to save safety audit update');
+                              return;
+                            }
+                            setChecklist(res.checklist);
+                            toast.success(`Updated safety check "${item.checkTitle}"`);
+                          });
                         }}
-                        className="h-7 text-[10px] border-slate-300 cursor-pointer"
+                        className="h-7 text-[10px] border-slate-300 cursor-pointer disabled:opacity-60"
                       >
                         {item.isCompliant ? 'Flag Deficient' : 'Mark Compliant'}
                       </Button>
@@ -462,6 +462,7 @@ export function PocsoSafetyManager({
               </div>
               <button
                 type="button"
+                aria-label="Close safety report modal"
                 onClick={() => setIsReportModalOpen(false)}
                 className="text-slate-400 hover:text-slate-700 font-bold text-lg"
               >
@@ -619,6 +620,7 @@ export function PocsoSafetyManager({
               </div>
               <button
                 type="button"
+                aria-label="Close incident resolution modal"
                 onClick={() => setResolvingIncident(null)}
                 className="text-slate-400 hover:text-slate-700 font-bold text-lg"
               >

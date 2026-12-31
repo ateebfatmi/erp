@@ -11,6 +11,7 @@ import type {
 } from './disaster-management';
 import type {
   IncidentSeverity,
+  SafetyAuditItem,
   SafetyIncidentReport,
   SafetyIncidentType,
 } from './pocso-safety';
@@ -258,6 +259,27 @@ export async function toggleFireEquipmentConditionAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Unable to toggle equipment inspection state.',
+    };
+  }
+}
+
+export async function toggleSafetyAuditCheckAction(
+  checkId: string
+): Promise<{ success: boolean; checklist?: SafetyAuditItem[]; error?: string }> {
+  try {
+    const auth = await getVerifiedAuthContext();
+    await assertAuthorized(auth, 'visitors:manage');
+    const checklist = await repository.toggleSafetyAuditItem(auth.tenantId, checkId);
+    try {
+      revalidatePath('/portal/admin/security');
+    } catch {
+      // Safe no-op in tests
+    }
+    return { success: true, checklist };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Unable to update POCSO safety checklist item.',
     };
   }
 }

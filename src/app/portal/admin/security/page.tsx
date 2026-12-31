@@ -7,15 +7,23 @@ import { buildTenantAuditEvents } from '@/modules/security/dpdp-compliance';
 
 export default async function AdminSecurityPage() {
   const auth = await getVerifiedAuthContext();
-  const [transactions, enrollments, employees, safetyIncidents, gateState, disasterState] =
-    await Promise.all([
-      repository.getFeeTransactions(auth.tenantId),
-      repository.getEnrollments(auth.tenantId),
-      repository.getEmployees(auth.tenantId),
-      repository.getSafetyIncidents(auth.tenantId),
-      repository.getSecurityGateState(auth.tenantId),
-      repository.getDisasterManagementState(auth.tenantId),
-    ]);
+  const [
+    transactions,
+    enrollments,
+    employees,
+    safetyIncidents,
+    safetyChecklist,
+    gateState,
+    disasterState,
+  ] = await Promise.all([
+    repository.getFeeTransactions(auth.tenantId),
+    repository.getEnrollments(auth.tenantId),
+    repository.getEmployees(auth.tenantId),
+    repository.getSafetyIncidents(auth.tenantId),
+    repository.getSafetyAuditChecklist(auth.tenantId),
+    repository.getSecurityGateState(auth.tenantId),
+    repository.getDisasterManagementState(auth.tenantId),
+  ]);
 
   const auditEvents = buildTenantAuditEvents({
     tenantId: auth.tenantId,
@@ -30,6 +38,7 @@ export default async function AdminSecurityPage() {
       <AdminSecurityDesk
         auditEvents={auditEvents}
         initialSafetyIncidents={safetyIncidents}
+        initialSafetyChecklist={safetyChecklist}
         initialVisitors={gateState.visitors}
         initialGatepasses={gateState.gatepasses}
         initialDisasterState={disasterState}
