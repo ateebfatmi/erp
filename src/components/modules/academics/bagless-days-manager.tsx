@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   Sparkles,
   CheckCircle2,
@@ -59,6 +60,8 @@ export function BaglessDaysManager({ role = 'admin', initialState }: Props) {
   const [selectedSessionId, setSelectedSessionId] = useState<string>(sessions[0]?.id || '');
   const [selectedCertLog, setSelectedCertLog] = useState<StudentSkillLog | null>(null);
   const [isRubricModalOpen, setIsRubricModalOpen] = useState(false);
+  useEscapeKey(Boolean(selectedCertLog), () => setSelectedCertLog(null));
+  useEscapeKey(isRubricModalOpen, () => setIsRubricModalOpen(false));
   const [rubricStudentName, setRubricStudentName] = useState('');
   const [rubricStudentId, setRubricStudentId] = useState('DPGA-2026-812');
   const [rubricCraft, setRubricCraft] = useState('');

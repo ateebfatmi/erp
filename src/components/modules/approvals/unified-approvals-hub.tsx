@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useTransition } from 'react';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   CheckSquare,
   History,
@@ -217,6 +218,10 @@ export function UnifiedApprovalsHub({
   const [moduleFilter, setModuleFilter] = useState<'all' | ApprovalTask['module']>('all');
   const [selectedTask, setSelectedTask] = useState<ApprovalTask | null>(null);
   const [actionType, setActionType] = useState<'approve' | 'reject' | null>(null);
+  useEscapeKey(Boolean(selectedTask && actionType), () => {
+    setSelectedTask(null);
+    setActionType(null);
+  });
   const [remarks, setRemarks] = useState('');
 
   const visibleTasks =

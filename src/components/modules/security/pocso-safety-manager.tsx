@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -64,6 +65,7 @@ export function PocsoSafetyManager({
 
   // New Incident Modal State
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  useEscapeKey(isReportModalOpen, () => setIsReportModalOpen(false));
   const [incidentType, setIncidentType] = useState<SafetyIncidentType>('BULLYING_AND_HARASSMENT');
   const [severity, setSeverity] = useState<IncidentSeverity>('MEDIUM');
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -75,6 +77,7 @@ export function PocsoSafetyManager({
 
   // Resolution Action Modal State
   const [resolvingIncident, setResolvingIncident] = useState<SafetyIncidentReport | null>(null);
+  useEscapeKey(Boolean(resolvingIncident), () => setResolvingIncident(null));
   const [actionNotes, setActionNotes] = useState('');
 
   const auditScore = evaluateCampusSafetyScore(checklist);

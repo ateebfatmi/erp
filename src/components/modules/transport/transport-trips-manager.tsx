@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -65,6 +66,7 @@ export function TransportTripsManager({
 
   // Delay & Geofence Broadcast Modal State
   const [isDelayModalOpen, setIsDelayModalOpen] = useState(false);
+  useEscapeKey(isDelayModalOpen, () => setIsDelayModalOpen(false));
   const [delayBusNumber, setDelayBusNumber] = useState('DL-01-AB-1044');
   const [delayRouteId, setDelayRouteId] = useState('ROUTE-04');
   const [delayMinutes, setDelayMinutes] = useState(15);
@@ -74,6 +76,7 @@ export function TransportTripsManager({
 
   // Dispatch Trip Modal State
   const [isDispatchModalOpen, setIsDispatchModalOpen] = useState(false);
+  useEscapeKey(isDispatchModalOpen, () => setIsDispatchModalOpen(false));
   const [busId, setBusId] = useState('BUS-03');
   const [regNo, setRegNo] = useState('UP 16 BT 5520');
   const [routeNo, setRouteNo] = useState('Route 3 (Crossing Republik / Gaur City)');
@@ -88,11 +91,13 @@ export function TransportTripsManager({
 
   // Conclude Trip Modal State
   const [concludingTrip, setConcludingTrip] = useState<TransportTripSheet | null>(null);
+  useEscapeKey(Boolean(concludingTrip), () => setConcludingTrip(null));
   const [endKm, setEndKm] = useState(0);
   const [arrTime, setArrTime] = useState('07:50 AM');
 
   // Fuel Modal State
   const [isFuelModalOpen, setIsFuelModalOpen] = useState(false);
+  useEscapeKey(isFuelModalOpen, () => setIsFuelModalOpen(false));
   const [fuelBusId, setFuelBusId] = useState('BUS-01');
   const [fuelRegNo, setFuelRegNo] = useState('UP 16 BT 4410');
   const [fuelOdometer, setFuelOdometer] = useState(42450);

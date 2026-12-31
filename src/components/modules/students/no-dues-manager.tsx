@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useTransition } from 'react';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -143,6 +144,7 @@ export function NoDuesManager({
 }) {
   const [clearances, setClearances] = useState<StudentClearanceRecord[]>(initialClearances);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  useEscapeKey(isNewModalOpen, () => setIsNewModalOpen(false));
   const [studentName, setStudentName] = useState('');
   const [admissionNo, setAdmissionNo] = useState('');
   const [gradeSection, setGradeSection] = useState('Grade 9-B');

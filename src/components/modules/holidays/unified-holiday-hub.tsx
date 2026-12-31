@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useTransition } from 'react';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   Calendar,
   Sparkles,
@@ -41,6 +42,7 @@ export function UnifiedHolidayHub({
 
   // Modal State for adding new custom holiday
   const [isModalOpen, setIsModalOpen] = useState(false);
+  useEscapeKey(isModalOpen, () => setIsModalOpen(false));
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [newHoliday, setNewHoliday] = useState({

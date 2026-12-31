@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   CalendarEvent,
   CalendarEventType,
@@ -114,6 +115,7 @@ export function AcademicCalendarManager({
 
   // New Event Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  useEscapeKey(isAddModalOpen, () => setIsAddModalOpen(false));
   const [newTitle, setNewTitle] = useState('');
   const [newType, setNewType] = useState<CalendarEventType>('SCHOOL_EVENT');
   const [newStart, setNewStart] = useState('2026-04-15');

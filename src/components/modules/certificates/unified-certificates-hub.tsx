@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   Award,
   Printer,
@@ -111,6 +112,8 @@ export function UnifiedCertificatesHub({
 
   // New Certificate Issue Modal State
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
+  useEscapeKey(Boolean(previewCert), () => setPreviewCert(null));
+  useEscapeKey(isIssueModalOpen, () => setIsIssueModalOpen(false));
   const [newCert, setNewCert] = useState({
     studentName: '',
     admissionNumber: '',

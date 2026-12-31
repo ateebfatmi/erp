@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useTransition } from 'react';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -67,6 +68,7 @@ export function StudentAlumniMentorship({
 
   // Booking Modal State
   const [bookingMentor, setBookingMentor] = useState<AlumniProfile | null>(null);
+  useEscapeKey(Boolean(bookingMentor), () => setBookingMentor(null));
   const [statement, setStatement] = useState('');
   const [selectedSlot, setSelectedSlot] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);

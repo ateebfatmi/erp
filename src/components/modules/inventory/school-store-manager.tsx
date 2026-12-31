@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   StoreItem,
   StoreOrder,
@@ -73,6 +74,8 @@ export function SchoolStoreManager({
   const [activeTab, setActiveTab] = useState<'catalog' | 'my-orders' | 'all-orders'>('catalog');
   const [selectedOrderForSlip, setSelectedOrderForSlip] = useState<StoreOrder | null>(null);
   const [showOrderSuccessModal, setShowOrderSuccessModal] = useState<StoreOrder | null>(null);
+  useEscapeKey(Boolean(selectedOrderForSlip), () => setSelectedOrderForSlip(null));
+  useEscapeKey(Boolean(showOrderSuccessModal), () => setShowOrderSuccessModal(null));
   const [quickStockDelta, setQuickStockDelta] = useState<{ [itemId: string]: number }>({});
 
   // Filtered catalog

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useTransition } from 'react';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -40,6 +41,7 @@ export function CwsnIepManager({ role = 'admin', initialProfiles }: CwsnIepManag
 
   // Goal update modal
   const [editingGoal, setEditingGoal] = useState<IepTermGoal | null>(null);
+  useEscapeKey(Boolean(editingGoal), () => setEditingGoal(null));
   const [goalStatus, setGoalStatus] = useState<IepGoalStatus>('IN_PROGRESS');
   const [goalProgress, setGoalProgress] = useState(75);
   const [educatorNotes, setEducatorNotes] = useState('');

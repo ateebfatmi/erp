@@ -2,6 +2,7 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   FileText,
   Plus,
@@ -272,6 +273,7 @@ export function UnifiedHomeworkHub({
 
   // Evaluation modal state
   const [evaluatingSub, setEvaluatingSub] = useState<StudentSubmission | null>(null);
+  useEscapeKey(Boolean(evaluatingSub), () => setEvaluatingSub(null));
   const [evalMarks, setEvalMarks] = useState<number>(0);
   const [evalFeedback, setEvalFeedback] = useState<string>('');
 
@@ -672,7 +674,12 @@ export function UnifiedHomeworkHub({
                 <FileCheck className="h-4 w-4 text-indigo-600" />
                 Grade Student Submission
               </CardTitle>
-              <button onClick={() => setEvaluatingSub(null)} className="text-slate-400 hover:text-slate-600">
+              <button
+                type="button"
+                aria-label="Close grading modal"
+                onClick={() => setEvaluatingSub(null)}
+                className="text-slate-400 hover:text-slate-600"
+              >
                 ✕
               </button>
             </CardHeader>

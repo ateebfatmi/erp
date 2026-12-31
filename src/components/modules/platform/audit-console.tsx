@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useRef, useState } from 'react';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -76,6 +77,7 @@ export function AuditConsole({
   const [searchQuery, setSearchQuery] = useState('');
   const [mitigatedAnomalyIds, setMitigatedAnomalyIds] = useState<string[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<AuditEvent | null>(null);
+  useEscapeKey(Boolean(selectedEvent), () => setSelectedEvent(null));
   const seqRef = useRef(1);
 
   const scorecard = useMemo(() => generateDpdpComplianceScorecard(events), [events]);

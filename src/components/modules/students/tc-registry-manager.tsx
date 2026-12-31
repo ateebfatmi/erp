@@ -3,6 +3,7 @@
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   TransferCertificateRecord,
   TcReasonForLeaving,
@@ -54,9 +55,10 @@ export function TcRegistryManager({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTcForView, setSelectedTcForView] = useState<TransferCertificateRecord | null>(null);
   const [revokeTargetId, setRevokeTargetId] = useState<string | null>(null);
-
-  // New TC Modal State
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
+  useEscapeKey(Boolean(selectedTcForView), () => setSelectedTcForView(null));
+  useEscapeKey(Boolean(revokeTargetId), () => setRevokeTargetId(null));
+  useEscapeKey(isIssueModalOpen, () => setIsIssueModalOpen(false));
   const [admNo, setAdmNo] = useState('DPGA/2021/1150');
   const [studentName, setStudentName] = useState('Kabir Sengupta');
   const [motherName, setMotherName] = useState('Mrs. Ananya Sengupta');

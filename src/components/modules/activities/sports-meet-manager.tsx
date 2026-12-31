@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -80,6 +81,7 @@ export function SportsMeetManager({ role = 'admin', initialState }: SportsMeetMa
 
   // Result entry modal state
   const [recordingHeat, setRecordingHeat] = useState<RaceHeat | null>(null);
+  useEscapeKey(Boolean(recordingHeat), () => setRecordingHeat(null));
   const [finishInputs, setFinishInputs] = useState<Record<string, string>>({});
   const [notification, setNotification] = useState<string | null>(null);
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -56,6 +57,7 @@ export function TeacherCpdManager({
 
   // New Training Form Modal State
   const [isLoggingModalOpen, setIsLoggingModalOpen] = useState(false);
+  useEscapeKey(isLoggingModalOpen, () => setIsLoggingModalOpen(false));
   const [title, setTitle] = useState('');
   const [agency, setAgency] = useState<CpdAgencyType>('CBSE_COE_ONLINE');
   const [theme, setTheme] = useState<CpdTheme>('NEP_2020_HOLISTIC_ASSESSMENT');

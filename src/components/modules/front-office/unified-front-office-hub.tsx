@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   Users,
   PhoneCall,
@@ -135,6 +136,11 @@ export function UnifiedFrontOfficeHub({ initialTab = 'visitors' }: UnifiedFrontO
   const [isCallModalOpen, setIsCallModalOpen] = useState(false);
   const [isPostalModalOpen, setIsPostalModalOpen] = useState(false);
   const [isEnquiryModalOpen, setIsEnquiryModalOpen] = useState(false);
+  useEscapeKey(Boolean(printingVisitor), () => setPrintingVisitor(null));
+  useEscapeKey(isVisitorModalOpen, () => setIsVisitorModalOpen(false));
+  useEscapeKey(isCallModalOpen, () => setIsCallModalOpen(false));
+  useEscapeKey(isPostalModalOpen, () => setIsPostalModalOpen(false));
+  useEscapeKey(isEnquiryModalOpen, () => setIsEnquiryModalOpen(false));
 
   const [newVisitor, setNewVisitor] = useState({
     visitorName: '',

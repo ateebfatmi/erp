@@ -27,6 +27,7 @@ import {
   advanceAdmissionLeadAction,
 } from '@/modules/admissions/actions';
 import { formatCurrency } from '@/lib/utils';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 
 function mapTargetClassToIds(targetClass: string): { classId: string; sectionId: string } {
   const lower = targetClass.toLowerCase();
@@ -97,6 +98,7 @@ export function AdmissionsPipelineBoard({
   const [searchQuery, setSearchQuery] = useState('');
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  useEscapeKey(isNewModalOpen, () => setIsNewModalOpen(false));
 
   // New inquiry form fields
   const [studentName, setStudentName] = useState('');
@@ -404,6 +406,7 @@ export function AdmissionsPipelineBoard({
               <CardTitle className="text-base font-bold text-slate-900">Register Admission Applicant</CardTitle>
               <button
                 type="button"
+                aria-label="Close registration dialog"
                 onClick={() => setIsNewModalOpen(false)}
                 className="text-slate-400 hover:text-slate-600 cursor-pointer"
               >

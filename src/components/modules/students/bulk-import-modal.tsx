@@ -6,10 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { parseStudentCsv, StudentImportRow } from '@/modules/imports/importer';
 import { createStudentAction } from '@/modules/students/actions';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Upload, FileSpreadsheet, CheckCircle2, AlertTriangle, X, Download } from 'lucide-react';
 
 export function BulkImportModal({ classId, sectionId, campusId }: { classId: string; sectionId: string; campusId: string }) {
   const [isOpen, setIsOpen] = useState(false);
+  useEscapeKey(isOpen, () => setIsOpen(false));
   const [parsedRows, setParsedRows] = useState<StudentImportRow[]>([]);
   const [errors, setErrors] = useState<Array<{ row: number; errors: string[] }>>([]);
   const [isImporting, setIsImporting] = useState(false);
@@ -80,6 +82,8 @@ export function BulkImportModal({ classId, sectionId, campusId }: { classId: str
             </p>
           </div>
           <button
+            type="button"
+            aria-label="Close bulk import dialog"
             onClick={() => setIsOpen(false)}
             className="text-slate-400 hover:text-slate-600 cursor-pointer"
           >

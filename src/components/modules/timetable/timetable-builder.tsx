@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TimetableSlot } from '@/lib/database/types';
 import { checkTimetableConflict } from '@/modules/timetable/conflict-checker';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { saveTimetableSlotAction } from '@/modules/timetable/actions';
 import {
   Calendar,
@@ -52,6 +53,7 @@ export function TimetableBuilder({
   const [selectedDay, setSelectedDay] = useState<(typeof DAYS)[number]>('monday');
   const [slots, setSlots] = useState<TimetableSlot[]>(initialSlots);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  useEscapeKey(isModalOpen, () => setIsModalOpen(false));
   const [saving, setSaving] = useState(false);
 
   // Form state

@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   GraduationCap,
   Layers,
@@ -68,6 +69,7 @@ interface UnifiedAcademicSetupHubProps {
 export function UnifiedAcademicSetupHub({ initialTab = 'classes' }: UnifiedAcademicSetupHubProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [modalKind, setModalKind] = useState<'class' | 'subject' | 'room' | null>(null);
+  useEscapeKey(Boolean(modalKind), () => setModalKind(null));
   const [newClassName, setNewClassName] = useState('Class 9');
   const [newSectionName, setNewSectionName] = useState('Section B');
   const [newCapacity, setNewCapacity] = useState('40');

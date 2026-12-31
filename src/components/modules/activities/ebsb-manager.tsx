@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   Globe,
   Sparkles,
@@ -62,6 +63,7 @@ export function EBSBManager({ role = 'admin', initialActivities, initialStudentL
   const [activeTab, setActiveTab] = useState<'immersion' | 'bhasha' | 'portfolio' | 'dossier'>('immersion');
   const [selectedBhashaCategory, setSelectedBhashaCategory] = useState<string>('all');
   const [showCertificateFor, setShowCertificateFor] = useState<StudentLanguageProgress | null>(null);
+  useEscapeKey(Boolean(showCertificateFor), () => setShowCertificateFor(null));
   const [, startTransition] = useTransition();
 
   // New Activity form

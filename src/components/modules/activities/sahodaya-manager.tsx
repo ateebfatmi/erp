@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   Trophy,
   Award,
@@ -45,6 +46,8 @@ export function SahodayaManager({ initialEvents }: { initialEvents?: SahodayaEve
   const [selectedEventId, setSelectedEventId] = useState<string>(events[0]?.id || '');
   const [showTravelOrder, setShowTravelOrder] = useState<boolean>(false);
   const [showResultModal, setShowResultModal] = useState<boolean>(false);
+  useEscapeKey(showTravelOrder, () => setShowTravelOrder(false));
+  useEscapeKey(showResultModal, () => setShowResultModal(false));
 
   // Result entry state
   const [resPosition, setResPosition] = useState<

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useRef, useState } from 'react';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -79,6 +80,7 @@ export function DoubleEntryLedgerViewer({
 
   // Manual Voucher Composer modal state
   const [isComposerOpen, setIsComposerOpen] = useState(false);
+  useEscapeKey(isComposerOpen, () => setIsComposerOpen(false));
   const [voucherType, setVoucherType] = useState<'receipt' | 'payment' | 'journal'>('journal');
   const [voucherDate, setVoucherDate] = useState('2026-12-02');
   const [narration, setNarration] = useState('');

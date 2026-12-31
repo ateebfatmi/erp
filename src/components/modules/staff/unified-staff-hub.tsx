@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { toast } from 'sonner';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   Briefcase,
   Clock,
@@ -103,6 +104,7 @@ export function UnifiedStaffHub({
   const [staffList, setStaffList] = useState<EmployeeRecord[]>(employees);
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [showOnboardModal, setShowOnboardModal] = useState(false);
+  useEscapeKey(showOnboardModal, () => setShowOnboardModal(false));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Onboarding form state

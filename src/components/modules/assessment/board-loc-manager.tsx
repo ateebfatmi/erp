@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useTransition } from 'react';
+import React, { useRef, useState, useTransition } from 'react';
+import { useEscapeKey } from '@/lib/hooks/use-escape-key';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -46,16 +47,7 @@ export function BoardLOCManager({ initialCandidates }: BoardLOCManagerProps) {
   const [isPending, startTransition] = useTransition();
   const exportSeqRef = useRef(1);
 
-  useEffect(() => {
-    if (!inspectingCandidateId) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setInspectingCandidateId(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [inspectingCandidateId]);
+  useEscapeKey(Boolean(inspectingCandidateId), () => setInspectingCandidateId(null));
 
   // Edit fields for candidate being inspected
   const [editPEN, setEditPEN] = useState<string>('');
