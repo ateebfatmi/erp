@@ -436,6 +436,8 @@ export function StudentParentCertificateDesk({
                   Apply for Institutional Certificate
                 </CardTitle>
                 <button
+                  type="button"
+                  aria-label="Close certificate request dialog"
                   onClick={() => setShowRequestModal(false)}
                   className="text-slate-400 hover:text-slate-600"
                 >

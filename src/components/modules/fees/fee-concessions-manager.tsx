@@ -426,12 +426,14 @@ export function FeeConcessionsManager({
                                 <span>Sanction</span>
                               </button>
                               <button
+                                type="button"
                                 onClick={() => {
                                   setRejectTarget(app);
                                   setRejectReason('');
                                 }}
                                 className="px-2 py-1 text-destructive hover:bg-destructive/10 rounded text-xs font-semibold"
                                 title="Reject with Auditor Remarks"
+                                aria-label="Reject concession application with auditor remarks"
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>
